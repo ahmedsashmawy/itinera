@@ -131,3 +131,12 @@ How should I update docs/design/itineraries.md to match the updated cityGroups c
 
 How the output was used:
 Revised docs/design/itineraries.md across the header, cityGroups definition, recalculate() pseudocode, FX exception note, ITN-25 check-out rule, and resolved decisions, then checked the file to ensure no stale groups/checkOut/subtotalMinor references remained.
+Date: 2026-11-17
+Student: Deema
+Related Requirement: FLT-01, FLT-08, FLT-09
+
+Prompt:
+Help me model the P3 flight catalog in Mongoose and NestJS: an airline profile whose baggage policy and cancellation tiers are written by its owning moderator, a read-only airport list built from the seeded reference rows, and flight/cabin/seat documents where a controller never writes capacity counters and booked seats are always derived.
+
+How the output was used:
+Created backend/src/database/schemas/flight-catalog.schema.ts with the airline, flight, cabin and seat shapes and their indexes, plus the airlines module (DTOs, service, controller) for FLT-01, FLT-08 and FLT-09. Moved the ownership check onto the user row because the session claims carry the role but not the airline binding.
