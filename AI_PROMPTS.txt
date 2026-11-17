@@ -115,7 +115,7 @@ Created docs/design/gap-report.md. 104 mandatory IDs split 77 primary + 10 secon
 
 Date: 2026-11-17
 Student: Tala
-Tool: OpenCode (Big Pickle)
+Tool: OpenCode (DeepSeek V4.1 Flash Free)
 Related Requirement: ITN-01 (P8 Gate A design)
 
 Prompt:
