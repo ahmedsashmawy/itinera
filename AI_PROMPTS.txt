@@ -22,3 +22,14 @@ Rules:
 - The log is maintained throughout development, not reconstructed at the end (11.2e).
 
 -------------------------------------------------------------------------------
+
+Date: 2026-11-17
+Student: Sayed
+Tool: OpenCode (DeepSeek V4.1 Flash Free)
+Related Requirement: M1 planning
+
+Prompt:
+Write docs/design/data-model.md for Milestone 1 from PLAN.md sections 5, 6 and 8. Cover every collection in section 5, the exact index table, schema ownership per lane, writer lanes, and the transaction boundaries. Do not invent indexes or field shapes; list anything the plan leaves open as an open question. No application code.
+
+How the output was used:
+Created docs/design/data-model.md on branch docs/data-model. Verified 28 collections in plan order, 20 index rows matching PLAN.md section 5 verbatim, 28 ownership rows and 12 open questions. Applied the lead decisions from 17/11: partial unique booking references, per-segment baggage snapshots, passengerCounts at hold, policy snapshot shapes, webhook outcome values and the transport mode cap. No field table adds an index the plan does not list.
