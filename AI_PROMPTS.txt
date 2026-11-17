@@ -111,3 +111,15 @@ How can I boot the real NestJS app in Supertest against MongoMemoryReplSet, clea
 
 How the output was used:
 Added test/e2e/ and test/vertical/01-auth-cookies.e2e-spec.ts using deleteMany collection resets so Atlas readWrite users work too. The Swagger audit caught that addCookieAuth('access') needed the third securityName parameter to bind @ApiCookieAuth('access'), which I fixed in src/app.setup.ts.
+Created docs/design/gap-report.md. 104 mandatory IDs split 77 primary + 10 secondary-only + 17 no route; 11 bonus IDs, 10 routed and GEN-01-B with no route. Lists the 17 no-route IDs, the 10 secondary-only IDs and the 21 shared endpoints. Verified 141 unique rows, 123 mandatory + 16 bonus + 1 convenience + 1 dev-only, 97 cited IDs all in the plans, 184 dependency references resolved, 0 owner/lane mismatches, 0 kind/class conflicts. Found one documentation conflict: PLAN.md 0.1 item 7 says GEN-01-B stays a comment on GEN-01, while section 3 and docs/plan/README.md include it as an issue; the report records it without editing PLAN.md.
+
+Date: 2026-11-17
+Student: Tala
+Tool: OpenCode (Big Pickle)
+Related Requirement: ITN-01 (P8 Gate A design)
+
+Prompt:
+Write the Gate A design document for my P8 lane: the itinerary aggregate schema, what is stored versus derived, and the single recalculation rule for days, dates, city groups and budget totals. Follow data-model.md section 20, PLAN.md section 7 and api-conventions.md. Cover FX conversion at read time with the per-currency exponent, the clone rules, route order and validation limits. No application code.
+
+How the output was used:
+Created docs/design/itineraries.md on branch docs/ITN-itinerary-design. Recorded the full itinerary schema from data-model.md section 20, the six mandatory indexes, and the embedded day/activity/budget/transport shapes. Fixed that dayDate, city groups and all totals are derived on read by one pure recalculate() function and are never stored, so derived values cannot disagree with entries. Documented the reorder version guard (409 VERSION_CONFLICT), budget composition (entries + activity costs in Activities, transport only in the grand total), read-time FX conversion against P1's cache with the JPY exponent and rate date, public/clone rules, route declaration order, and validation limits. Did not implement handlers.
