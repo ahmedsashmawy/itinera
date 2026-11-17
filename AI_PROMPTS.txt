@@ -44,3 +44,14 @@ Write scripts/open-issues.ps1 to open the Milestone 1 issues from docs/plan/P1.m
 
 How the output was used:
 Created scripts/open-issues.ps1. The dry run printed 104 mandatory issues, lane counts 17/12/12/9/13/11/15/15, 17 labels, milestone M1 and the sample ACC-01 body. Verified the 18 no-route IDs, 141 CSV rows and 190 points. A fake gh session exercised the execute path without network access: 104 issue bodies, 17 labels, 1 milestone, 0 failures. No issue, label or milestone was created on GitHub.
+
+Date: 2026-11-17
+Student: Sayed
+Tool: OpenCode (DeepSeek V4.1 Flash Free)
+Related Requirement: M1 planning
+
+Prompt:
+Write docs/design/gap-report.md: the coverage gap between the 115 requirement IDs in docs/plan/P1.md through P8.md and the 141 endpoint rows in docs/api/endpoints.csv, after the 104 mandatory issues were opened. List every mandatory ID with no endpoint, every ID covered only through an endpoint another ID owns, and every endpoint shared by two or more mandatory IDs. Report the checks that found no gap, and any conflict between the plan documents found while auditing.
+
+How the output was used:
+Created docs/design/gap-report.md. 104 mandatory IDs split 77 primary + 10 secondary-only + 17 no route; 11 bonus IDs, 10 routed and GEN-01-B with no route. Lists the 17 no-route IDs, the 10 secondary-only IDs and the 21 shared endpoints. Verified 141 unique rows, 123 mandatory + 16 bonus + 1 convenience + 1 dev-only, 97 cited IDs all in the plans, 184 dependency references resolved, 0 owner/lane mismatches, 0 kind/class conflicts. Found one documentation conflict: PLAN.md 0.1 item 7 says GEN-01-B stays a comment on GEN-01, while section 3 and docs/plan/README.md include it as an issue; the report records it without editing PLAN.md.
