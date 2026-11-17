@@ -1,0 +1,25 @@
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# environment
+.env
+.env.*
+!.env.example
+
+# runtime output
+backend/tmp/
+backend/uploads/
+*.log
+
+# 12 MB of page renders; the PDF and the workbook are committed instead
+docs/requirements/Project Description PNGs/
+
+# agent workspace
+.opencode/
+
+# OS noise
+.DS_Store
+Thumbs.db

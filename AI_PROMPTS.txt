@@ -1,0 +1,24 @@
+AI Prompt Log
+Travel Planning & Booking Platform — Software Project I, Winter 2026
+
+Format required by section 11.1 of the brief. Append entries chronologically; do not edit earlier entries.
+One entry per prompt or per multi-turn conversation that materially contributed to the project.
+
+Date: YYYY-MM-DD
+Student: <full name>
+Tool: <tool and model>
+Related Requirement: <requirement ID, e.g. FLT-22; use "M1 planning" only for non-code work>
+
+Prompt:
+<the prompt, verbatim or the important turns>
+
+How the output was used:
+<what changed, what was rejected, where it landed>
+
+Rules:
+- Never paste secrets, tokens, passwords or credentials into an AI tool (11.2d).
+- Review AI output before merging it (11.2c).
+- Every member must be able to explain their own code in the discussion (11.2b).
+- The log is maintained throughout development, not reconstructed at the end (11.2e).
+
+-------------------------------------------------------------------------------
