@@ -33,3 +33,14 @@ Write docs/design/data-model.md for Milestone 1 from PLAN.md sections 5, 6 and 8
 
 How the output was used:
 Created docs/design/data-model.md on branch docs/data-model. Verified 28 collections in plan order, 20 index rows matching PLAN.md section 5 verbatim, 28 ownership rows and 12 open questions. Applied the lead decisions from 17/11: partial unique booking references, per-segment baggage snapshots, passengerCounts at hold, policy snapshot shapes, webhook outcome values and the transport mode cap. No field table adds an index the plan does not list.
+
+Date: 2026-11-17
+Student: Sayed
+Tool: OpenCode (DeepSeek V4.1 Flash Free)
+Related Requirement: M1 planning
+
+Prompt:
+Write scripts/open-issues.ps1 to open the Milestone 1 issues from docs/plan/P1.md through P8.md and docs/api/endpoints.csv. One issue per requirement ID, with the requirement text, lane, module, complexity, points, dependencies, and every route that cites the ID as a checklist. The 18 IDs with no route need an e2e checklist instead. Add a -DryRun switch that makes no network calls and creates nothing, and a -Bonus switch for the 11 bonus issues. Validate the counts before writing: 115 IDs, 104 mandatory + 11 bonus, the per-lane points and the 190 total.
+
+How the output was used:
+Created scripts/open-issues.ps1. The dry run printed 104 mandatory issues, lane counts 17/12/12/9/13/11/15/15, 17 labels, milestone M1 and the sample ACC-01 body. Verified the 18 no-route IDs, 141 CSV rows and 190 points. A fake gh session exercised the execute path without network access: 104 issue bodies, 17 labels, 1 milestone, 0 failures. No issue, label or milestone was created on GitHub.
