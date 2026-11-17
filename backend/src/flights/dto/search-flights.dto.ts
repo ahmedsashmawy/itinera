@@ -1,0 +1,78 @@
+import { Type } from 'class-transformer';
+import {
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Min,
+} from 'class-validator';
+
+import { CABIN_CLASSES, type CabinClass } from '../booking.enums';
+
+/**
+ * FLT-11, FLT-12, FLT-15 — `GET /api/flights/search`.
+ *
+ * Public and cookie-free (`api-conventions.md` 7). The client sends ids, dates
+ * and choices only; it never sends a price (`api-conventions.md` 11).
+ *
+ * The date is a calendar date at the departure airport, converted to a UTC range
+ * by P1's timezone utility (`api-conventions.md` 8), not here.
+ */
+
+const ISO_CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const IATA_CODE = /^[A-Z]{3}$/;
+
+export const FLIGHT_SORTS = ['price', 'duration', 'departure'] as const;
+export type FlightSort = (typeof FLIGHT_SORTS)[number];
+
+export class SearchFlightsQueryDto {
+  /** `airports._id` is the IATA code (`api-conventions.md` 3). */
+  @IsString()
+  @Matches(IATA_CODE, { message: 'must be a three-letter IATA code' })
+  departureAirportId!: string;
+
+  @IsString()
+  @Matches(IATA_CODE, { message: 'must be a three-letter IATA code' })
+  arrivalAirportId!: string;
+
+  @IsString()
+  @Matches(ISO_CALENDAR_DATE, { message: 'must be a YYYY-MM-DD calendar date' })
+  departureDate!: string;
+
+  /** FLT-12: present means a round trip, and the response carries return options. */
+  @IsOptional()
+  @IsString()
+  @Matches(ISO_CALENDAR_DATE, { message: 'must be a YYYY-MM-DD calendar date' })
+  returnDate?: string;
+
+  /** FLT-11: the number of passengers the seats must cover. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  passengers!: number;
+
+  /** FLT-12 (c): an optional cabin-class filter. */
+  @IsOptional()
+  @IsEnum(CABIN_CLASSES as unknown as object)
+  cabinClass?: CabinClass;
+
+  /** FLT-15: inclusive bounds, both in minor units. min > max is a 400. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  minPriceMinor?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  maxPriceMinor?: number;
+
+  /** FLT-15: sort by price, duration or departure time. */
+  @IsOptional()
+  @IsIn(FLIGHT_SORTS)
+  sort?: FlightSort;
+}
