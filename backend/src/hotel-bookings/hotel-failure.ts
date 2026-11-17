@@ -1,0 +1,71 @@
+/**
+ * Typed failures raised by the hotel booking modules.
+ *
+ * `modules.md` 9: modules raise a code and details, and `ErrorFilter` (P1) is
+ * the only place that turns one into a status and an envelope. The codes are
+ * listed once, in `hotel-error-codes.ts`.
+ */
+import type { HotelFailureCode } from './hotel-error-codes';
+
+export type { HotelFailureCode };
+
+/** `details` shape fixed by `api-conventions.md` 6. */
+export interface FailureDetail {
+  field?: string;
+  issue?: string;
+  [key: string]: unknown;
+}
+
+export class HotelFailure extends Error {
+  readonly code: HotelFailureCode;
+  readonly details: FailureDetail[];
+
+  constructor(code: HotelFailureCode, message: string, details: FailureDetail[] = []) {
+    super(message);
+    this.name = 'HotelFailure';
+    this.code = code;
+    this.details = details;
+  }
+
+  static validation(field: string, issue: string): HotelFailure {
+    return new HotelFailure('VALIDATION_FAILED', `${field} ${issue}.`, [{ field, issue }]);
+  }
+
+  static notFound(what: string): HotelFailure {
+    return new HotelFailure('NOT_FOUND', `${what} not found.`);
+  }
+
+  static roomUnavailable(roomIds: string[] = []): HotelFailure {
+    return new HotelFailure(
+      'ROOM_UNAVAILABLE',
+      'One or more rooms are not available for every night of that stay.',
+      roomIds.map((roomId) => ({ roomId })),
+    );
+  }
+
+  static noHold(bookingId: string): HotelFailure {
+    return new HotelFailure('NO_HOLD', 'That booking has no live hold.', [{ bookingId }]);
+  }
+
+  static forbidden(message = 'You do not have access to that resource.'): HotelFailure {
+    return new HotelFailure('FORBIDDEN', message);
+  }
+
+  /** HTL-23: one review per reservation; the unique bookingId index is the guarantee. */
+  static reviewExists(bookingId: string): HotelFailure {
+    return new HotelFailure('DUPLICATE', 'That reservation already has a review.', [{ bookingId }]);
+  }
+
+  static reviewNotEligible(bookingId: string, currentStatus: string): HotelFailure {
+    return new HotelFailure(
+      'REVIEW_NOT_ELIGIBLE',
+      'Only a completed reservation can be reviewed.',
+      [{ bookingId, currentStatus }],
+    );
+  }
+
+  /** Raised by `confirm` when the hold's rows are no longer all there to flip. */
+  static holdExpired(bookingId: string): HotelFailure {
+    return new HotelFailure('HOLD_EXPIRED', 'That hold has expired.', [{ bookingId }]);
+  }
+}
