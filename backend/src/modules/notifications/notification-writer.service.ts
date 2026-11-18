@@ -1,0 +1,67 @@
+import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
+import { AppError } from '../../common/errors/app-error';
+import { parseObjectId } from '../../common/validation/object-id';
+import {
+  NOTIFICATION_PAYLOAD_KEYS,
+  NOTIFICATION_TYPES,
+  Notification,
+  NotificationDocument,
+  NotificationPayload,
+  NotificationType,
+} from '../../database/schemas/notification.schema';
+
+const ALLOWED_PAYLOAD_KEYS: ReadonlySet<string> = new Set(NOTIFICATION_PAYLOAD_KEYS);
+
+export interface WriterOptions {
+  session?: ClientSession;
+}
+
+/**
+ * docs/design/modules.md 8: `notify(userId, type, payload)`.
+ * Writes the in-app row and queues its email by leaving emailStatus pending;
+ * the mail channel (P2) drains pending rows. Six types, six payload keys, no
+ * seventh of either. Accepts an optional Mongo session for transactional paths.
+ */
+@Injectable()
+export class NotificationWriter {
+  constructor(
+    @InjectModel(Notification.name) private readonly notifications: Model<NotificationDocument>,
+  ) {}
+
+  async notify(
+    userId: Types.ObjectId | string,
+    type: NotificationType,
+    payload: NotificationPayload,
+    options?: WriterOptions,
+  ): Promise<void> {
+    if (!NOTIFICATION_TYPES.includes(type)) {
+      throw new AppError('VALIDATION_FAILED', 'Unknown notification type.', [
+        { field: 'type', issue: `must be one of ${NOTIFICATION_TYPES.join(', ')}` },
+      ]);
+    }
+
+    const keys = Object.keys(payload ?? {});
+    const unknown = keys.filter((key) => !ALLOWED_PAYLOAD_KEYS.has(key));
+    if (unknown.length > 0) {
+      throw new AppError('VALIDATION_FAILED', 'Unknown notification payload key.', [
+        ...unknown.map((key) => ({ field: `payload.${key}`, issue: 'is not a notification payload key' })),
+      ]);
+    }
+
+    const doc = {
+      userId: parseObjectId(userId, 'userId'),
+      type,
+      payload,
+      emailStatus: 'pending' as const,
+      createdAt: new Date(),
+    };
+
+    if (options?.session) {
+      await this.notifications.create([doc], { session: options.session });
+    } else {
+      await this.notifications.create(doc);
+    }
+  }
+}
