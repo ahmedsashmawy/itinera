@@ -61,3 +61,53 @@ Check our Milestone 1 docs against the project description and requirements shee
 
 How the output was used:
 Reviewed the flagged mismatches and updated the contract, data model, ADRs, and lane docs before implementation.
+
+Date: 2026-11-18
+Student: Sayed
+Related Requirement: GEN-02, GEN-13
+
+Prompt:
+How should I structure NestJS config validation, a global ValidationPipe that rejects unknown body fields while ignoring extra query params, and a single global ExceptionFilter envelope?
+
+How the output was used:
+Implemented src/config/env.ts, src/app.setup.ts, src/common/validation/, and src/common/filters/error.filter.ts. Extended the filter to handle typed domain errors from other modules, Mongoose validation/cast errors, duplicate keys, and body-parser syntax errors, and covered it with unit tests.
+
+Date: 2026-11-18
+Student: Sayed
+Related Requirement: GEN-05, GEN-06, GEN-11
+
+Prompt:
+Show me how to implement a Mongoose withTransaction wrapper, DST-safe IANA date-range conversion with Intl.DateTimeFormat, fixed-size pagination helpers, and integer minor-unit math that supports zero-decimal currencies like JPY.
+
+How the output was used:
+Built TransactionRunner, TimezoneService, pagination.ts, currency.math.ts, and booking-status.ts. Added instant/zone validation in dateInZone, decimal-overflow checks in toMinor, and aggregation helpers (pageQuery/buildPage), then verified DST and JPY cases in unit tests.
+
+Date: 2026-11-18
+Student: Sayed
+Related Requirement: GEN-12
+
+Prompt:
+Help me write a BOM/CRLF-safe CSV parser for idempotent Mongoose seeding and a MongoDB lease pattern for caching daily FX rates with fallback on upstream failures.
+
+How the output was used:
+Created src/seed/, src/modules/reference/, and src/modules/fx/. Normalized FXRatesAPI ISO timestamps to YYYY-MM-DD, added per-code fallback from the prior snapshot plus an in-process single-flight guard, and added a --reset-admin seed option.
+
+Date: 2026-11-18
+Student: Sayed
+Related Requirement: ACC-01, ACC-04, ACC-05, ACC-06, ACC-07a, ACC-08, ACC-09, ACC-10, ACC-11, ACC-12, ACC-18, ACC-19
+
+Prompt:
+What is the cleanest way in NestJS to implement two httpOnly cookies (access + rotating refresh), status-before-password lockout checks, a 60-second throttled session activity update, and an active-booking check before account deactivation?
+
+How the output was used:
+Implemented src/modules/auth/, src/modules/users/, NotificationWriter, and AuditWriter. Switched refresh rotation to an atomic findOneAndUpdate to prevent concurrent token reuse, blocked admin self-deactivation and resets on deactivated accounts, and added optional ClientSession support to both writers.
+
+Date: 2026-11-18
+Student: Sayed
+Related Requirement: ACC-04, ACC-19, GEN-02, GEN-05, GEN-12
+
+Prompt:
+How can I boot the real NestJS app in Supertest against MongoMemoryReplSet, clear collections without dropDatabase permissions, and test the Swagger OpenAPI spec against an endpoints CSV?
+
+How the output was used:
+Added test/e2e/ and test/vertical/01-auth-cookies.e2e-spec.ts using deleteMany collection resets so Atlas readWrite users work too. The Swagger audit caught that addCookieAuth('access') needed the third securityName parameter to bind @ApiCookieAuth('access'), which I fixed in src/app.setup.ts.
