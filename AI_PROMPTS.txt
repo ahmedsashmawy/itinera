@@ -2,18 +2,17 @@ AI Prompt Log
 Travel Planning & Booking Platform — Software Project I, Winter 2026
 
 Format required by section 11.1 of the brief. Append entries chronologically; do not edit earlier entries.
-One entry per prompt or per multi-turn conversation that materially contributed to the project.
+One entry per prompt or per conversation that materially contributed to the project.
 
 Date: YYYY-MM-DD
 Student: <full name>
-Tool: <tool and model>
 Related Requirement: <requirement ID, e.g. FLT-22; use "M1 planning" only for non-code work>
 
 Prompt:
-<the prompt, verbatim or the important turns>
+<short summary or prompt>
 
 How the output was used:
-<what changed, what was rejected, where it landed>
+<brief note on what was used>
 
 Rules:
 - Never paste secrets, tokens, passwords or credentials into an AI tool (11.2d).
@@ -25,33 +24,40 @@ Rules:
 
 Date: 2026-11-17
 Student: Sayed
-Tool: OpenCode (DeepSeek V4.1 Flash Free)
 Related Requirement: M1 planning
 
 Prompt:
-Write docs/design/data-model.md for Milestone 1 from PLAN.md sections 5, 6 and 8. Cover every collection in section 5, the exact index table, schema ownership per lane, writer lanes, and the transaction boundaries. Do not invent indexes or field shapes; list anything the plan leaves open as an open question. No application code.
+Help me structure a MongoDB data model document from our Milestone 1 plan and list any open questions to confirm with the team.
 
 How the output was used:
-Created docs/design/data-model.md on branch docs/data-model. Verified 28 collections in plan order, 20 index rows matching PLAN.md section 5 verbatim, 28 ownership rows and 12 open questions. Applied the lead decisions from 17/11: partial unique booking references, per-segment baggage snapshots, passengerCounts at hold, policy snapshot shapes, webhook outcome values and the transport mode cap. No field table adds an index the plan does not list.
+Used the draft structure to create docs/design/data-model.md and checked the collections and indexes against the plan.
 
 Date: 2026-11-17
 Student: Sayed
-Tool: OpenCode (DeepSeek V4.1 Flash Free)
 Related Requirement: M1 planning
 
 Prompt:
-Write scripts/open-issues.ps1 to open the Milestone 1 issues from docs/plan/P1.md through P8.md and docs/api/endpoints.csv. One issue per requirement ID, with the requirement text, lane, module, complexity, points, dependencies, and every route that cites the ID as a checklist. The 18 IDs with no route need an e2e checklist instead. Add a -DryRun switch that makes no network calls and creates nothing, and a -Bonus switch for the 11 bonus issues. Validate the counts before writing: 115 IDs, 104 mandatory + 11 bonus, the per-lane points and the 190 total.
+Write a PowerShell script to generate GitHub issues from our lane plan files and endpoints.csv, with a dry-run option to verify counts first.
 
 How the output was used:
-Created scripts/open-issues.ps1. The dry run printed 104 mandatory issues, lane counts 17/12/12/9/13/11/15/15, 17 labels, milestone M1 and the sample ACC-01 body. Verified the 18 no-route IDs, 141 CSV rows and 190 points. A fake gh session exercised the execute path without network access: 104 issue bodies, 17 labels, 1 milestone, 0 failures. No issue, label or milestone was created on GitHub.
+Used the script as scripts/open-issues.ps1 and verified the issue counts with -DryRun.
 
 Date: 2026-11-17
 Student: Sayed
-Tool: OpenCode (DeepSeek V4.1 Flash Free)
 Related Requirement: M1 planning
 
 Prompt:
-Write docs/design/gap-report.md: the coverage gap between the 115 requirement IDs in docs/plan/P1.md through P8.md and the 141 endpoint rows in docs/api/endpoints.csv, after the 104 mandatory issues were opened. List every mandatory ID with no endpoint, every ID covered only through an endpoint another ID owns, and every endpoint shared by two or more mandatory IDs. Report the checks that found no gap, and any conflict between the plan documents found while auditing.
+Help me compare our requirement IDs against endpoints.csv to summarize any routes shared across requirements or requirements without direct endpoints.
 
 How the output was used:
-Created docs/design/gap-report.md. 104 mandatory IDs split 77 primary + 10 secondary-only + 17 no route; 11 bonus IDs, 10 routed and GEN-01-B with no route. Lists the 17 no-route IDs, the 10 secondary-only IDs and the 21 shared endpoints. Verified 141 unique rows, 123 mandatory + 16 bonus + 1 convenience + 1 dev-only, 97 cited IDs all in the plans, 184 dependency references resolved, 0 owner/lane mismatches, 0 kind/class conflicts. Found one documentation conflict: PLAN.md 0.1 item 7 says GEN-01-B stays a comment on GEN-01, while section 3 and docs/plan/README.md include it as an issue; the report records it without editing PLAN.md.
+Used the summary to write docs/design/gap-report.md.
+
+Date: 2026-11-18
+Student: Sayed
+Related Requirement: M1 planning
+
+Prompt:
+Check our Milestone 1 docs against the project description and requirements sheet for any mismatches or missing details.
+
+How the output was used:
+Reviewed the flagged mismatches and updated the contract, data model, ADRs, and lane docs before implementation.

@@ -2,7 +2,7 @@
 
 This file is the shared MongoDB document model for Milestone 1. It records every collection `PLAN.md` section 5 names, in the plan's order, with the fields the plan fixes, the indexes it lists, the lane that owns each schema, the lanes that write it, and the transaction boundaries from `PLAN.md` section 8. `PLAN.md` section 5 wins any difference; where this file and the plan disagree, the plan is right and the difference is a bug. Changes to this file need the same review rule as `docs/api-conventions.md`: a PR that touches only this file, acknowledged by all eight owners in that PR. This file does not restate the endpoint contract in `PLAN.md` section 7 or the module interfaces in `docs/design/modules.md`.
 
-Conventions used in the field tables: `_id` is implicit except where `PLAN.md` fixes it (`airports`, `attractions`); `__v` is not listed. `*At` is a UTC `Date`; `*Minor` is an integer in minor units; `*Id` is an `ObjectId` reference unless the target is a CSV-keyed reference collection; `x | null` means the field is absent or null. Enums use the wire tokens in `docs/api-conventions.md` section 9 and `docs/design/modules.md` section 8. A shape or value that `PLAN.md` does not fix is marked `OQ-n` and explained under **Open questions**; it is not guessed here. `(lead decision)` marks a shape approved by the project lead on 17/11 where `PLAN.md` section 5 is silent.
+Conventions used in the field tables: `_id` is implicit except where `PLAN.md` fixes it (`airports`, `attractions`); `__v` is not listed. `*At` is a UTC `Date`; `*Minor` is an integer in minor units; `*Id` is an `ObjectId` reference unless the target is a CSV-keyed reference collection; `x | null` means the field is absent or null. Enums use the wire tokens in `docs/api-conventions.md` section 9 and `docs/design/modules.md` section 8. Decisions approved by the project lead where `PLAN.md` §5 originally left details open are recorded in **Resolved design decisions** below (`OQ-1` through `OQ-12`).
 
 ## 1. users
 
@@ -42,8 +42,8 @@ One row per login session; the guard reads it on every request and refresh rotat
 | lastActivityAt | Date (UTC) | required | written at most once per 60 seconds |
 | expiresAt | Date (UTC) | required | TTL; refresh lifetime is 7 days |
 | revokedAt | Date (UTC) | optional | absent while active |
-| ip | string | optional | OQ-4 |
-| userAgent | string | optional | OQ-4 |
+| ip | string | optional | stored when supplied by request (`OQ-4`) |
+| userAgent | string | optional | stored when supplied by request (`OQ-4`) |
 
 Indexes: `{userId, revokedAt}, TTL {expiresAt}`.
 
@@ -60,7 +60,7 @@ Single-use email verification tokens.
 | expiresAt | Date (UTC) | required | 24-hour link |
 | usedAt | Date (UTC) | optional | absent until used |
 
-Indexes: no index specified (OQ-1). `PLAN.md` section 5 says `tokenHash` unique and TTL, but the section 5 index table lists no index for this collection.
+Indexes: `{tokenHash} unique, TTL {expiresAt}` (`OQ-1`).
 
 Schema owner: P1. Writer: P1. Writing requirements: ACC-01, ACC-02.
 
@@ -76,7 +76,7 @@ Single-use password reset tokens, superseded by a newer request.
 | usedAt | Date (UTC) | optional | absent until used |
 | supersededAt | Date (UTC) | optional | absent unless a newer request invalidated it |
 
-Indexes: no index specified (OQ-1). `PLAN.md` section 5 says TTL, but the section 5 index table lists no index for this collection.
+Indexes: `{tokenHash} unique, TTL {expiresAt}` (`OQ-1`).
 
 Schema owner: P1. Writer: P1. Writing requirement: ACC-07.
 
@@ -90,11 +90,11 @@ Airline profile, baggage defaults and cancellation policy.
 | code | string | required | unique |
 | logoUrl | string (URL) | optional | - |
 | isActive | boolean | required | default true |
-| baggagePolicy | object | required | `{freeBags: int >= 0, maxBagKg: int > 0, extraBagPriceMinor: int > 0, maxExtraBags: int >= 0}`; defaults copied into a cabin at creation (OQ-2) |
-| cancellationTiers | array<object> | required | `[{daysBefore: int >= 0 unique, refundPercent: int 0-100}]`; selection rule FLT-09 |
+| baggagePolicy | object | optional | `{freeBags: int >= 0, maxBagKg: int > 0, extraBagPriceMinor: int >= 0, maxExtraBags: int >= 0}`; optional at `POST /api/airlines` (`FLT-01`), required before flight creation; `PUT .../baggage-policy` enforces `extraBagPriceMinor > 0` (`FLT-08`); copied into a cabin at creation (`OQ-2`, `OQ-8`) |
+| cancellationTiers | array<object> | required | default `[]`; `[{daysBefore: int >= 0 unique, refundPercent: int 0-100}]`; selection rule FLT-09 (`OQ-8`) |
 | policyVersion | integer | required | starts at 1; increments on every policy write |
 
-Indexes: no index specified (OQ-1). The field constraint `code unique` is not in the section 5 index table (OQ-1).
+Indexes: `{code} unique` (`OQ-1`).
 
 Schema owner: P3. Writers: P3, P2. Writing requirements: FLT-01, FLT-04, FLT-08, FLT-09, ACC-15, GEN-08.
 
@@ -110,9 +110,9 @@ Read-only IATA airport reference, including the only IANA zone source for flight
 | countryCode | string | required | from `Countries.csv` |
 | timeZone | string (IANA) | required | from `Airports.csv` |
 
-Indexes: no index specified (OQ-1). `_id` is the primary key.
+Indexes: `_id` primary key only (`OQ-1`).
 
-Schema owner: P3. Writer: P1 (seed script only; no runtime writer). Writing requirement: FLT-02 (seed).
+Schema owner: P3. Writers: P3, P1 (seed). Writing requirement: FLT-02.
 
 ## 7. flights
 
@@ -148,7 +148,7 @@ Assigned seats only; unassigned seats are generated from cabin capacity.
 
 Indexes: `{flightId, cabinId, seatNo} unique, {bookingId}`.
 
-Schema owner: P3. Writer: P3. Writing requirement: FLT-28 (bonus).
+Schema owner: P3. Writer: P3. Writing requirement: FLT-28.
 
 ## 9. flight_bookings
 
@@ -159,20 +159,20 @@ Flight booking aggregate: segments, passengers, hold, policy acceptance, payment
 | reference | string | optional | unique; absent on holds, never null; issued at confirmation (OQ-3) |
 | userId | ObjectId (ref users) | required | - |
 | type | enum(one_way, round_trip) | required | validated against the segment count: 1 or 2 (lead decision) |
-| segments | array<object> | required | `[{flightId: ObjectId, cabinId: ObjectId, cabinClass: enum(economy, premium_economy, business, first), departureUtc: Date, arrivalUtc: Date, priceMinor: int, baggage: {freeBags: int >= 0, maxBagKg: int > 0, extraBagPriceMinor: int > 0, maxExtraBags: int >= 0}}]` (lead decision) |
-| passengers | array<object> | required | `[]` at hold; `[{name: string, dob: YYYY-MM-DD, passengerType: enum(adult, child, infant), passportNo: string, extraBags: [{weightKg: int}], feeMinor: int, seatNo: string optional}]` (lead decision for `extraBags`) |
+| segments | array<object> | required | `[{flightId: ObjectId, cabinId: ObjectId, cabinClass: enum(economy, premium_economy, business, first), departureUtc: Date, arrivalUtc: Date, priceMinor: int, baggage: {freeBags: int >= 0, maxBagKg: int > 0, extraBagPriceMinor: int >= 0, maxExtraBags: int >= 0}}]` (lead decision) |
+| passengers | array<object> | required | `[]` at hold; `[{name: string, dob: YYYY-MM-DD, passengerType: enum(adult, child, infant), passportNo: string, extraBags: [{weightKg: int}], feeMinor: int, seatNo: string optional}]`; `extraBags` applies per segment (validated against each segment's `baggage` limits) and `feeMinor` is the passenger's extra-baggage fee total across segments (`>= 0`) |
 | passengerCounts | object | required | `{adults: int >= 0, children: int >= 0, infants: int >= 0}` at hold; completion validates passengers against it (lead decision) |
 | totalMinor | integer | required | computed from fares at hold; overwritten with the final passenger and baggage total at completion (lead decision) |
 | status | enum(pending_payment, confirmed, completed, expired, cancelled) | required | - |
 | holdExpiresAt | Date (UTC) | required | 10 minutes from hold |
 | held | boolean | required | true while counter holds are outstanding; false after confirm or release |
 | heldSeats | array<object> | required | `[{flightId: ObjectId, cabinId: ObjectId, count: int}]`; written by reserve and the only record release reads |
-| policySnapshot | object | optional | flight shape in OQ-5; absent until acceptance |
+| policySnapshot | object | optional | flight shape in `OQ-5`; absent until acceptance |
 | policyAcceptedAt | Date (UTC) | optional | absent until acceptance |
 | paymentId | ObjectId (ref payments) | optional | absent until a PaymentIntent exists |
 | cancellation | object | optional | `{feeMinor: int, refundPercent: int, refundId: ObjectId optional, at: Date}` |
 | changeHistory | array<object> | required | `[]` until a change; `[{at: Date, segments: [{segmentIndex: int, from: object, to: object}], deltaMinor: int, paymentId: ObjectId optional, refundId: ObjectId optional}]` (lead decision) |
-| changePending | object or null | optional | `{targets: [{segmentIndex: int, targetFlightId: ObjectId, targetCabinId: ObjectId, count: int}], paymentId: ObjectId optional, expiresAt: Date}`; null when none. `paymentId` is set only for a positive delta (OQ-6) |
+| changePending | object or null | optional | `{targets: [{segmentIndex: int, targetFlightId: ObjectId, targetCabinId: ObjectId, count: int}], paymentId: ObjectId optional, refundId: ObjectId optional, expiresAt: Date}`; null when none. `paymentId` set on positive delta, `refundId` set on negative delta (`OQ-6`) |
 | createdAt | Date (UTC) | required | - |
 | updatedAt | Date (UTC) | required | - |
 
@@ -192,15 +192,15 @@ Hotel profile, policies, photos and rating aggregates.
 | countryCode | string | required | from `Countries.csv` |
 | timeZone | string (IANA) | required | airport in the same city, else any airport in the same country, else UTC |
 | description | string | optional | - |
-| photos | string[] (URL) | optional | - |
-| starClass | integer | required | OQ-7 |
-| amenities | string[] | optional | - |
-| checkInTime | string (HH:mm) | required | set by HTL-09; OQ-8 |
-| checkOutTime | string (HH:mm) | required | set by HTL-09; OQ-8 |
+| photos | string[] (URL) | optional | default `[]` (`OQ-11`) |
+| starClass | integer | required | integer 1-5 (`OQ-7`) |
+| amenities | string[] | optional | default `[]` (`OQ-11`) |
+| checkInTime | string (HH:mm) | optional | set by HTL-09 (`PUT /api/hotels/:id/policies`); optional at `POST /api/hotels`, required before search/booking (`OQ-8`) |
+| checkOutTime | string (HH:mm) | optional | set by HTL-09 (`PUT /api/hotels/:id/policies`); optional at `POST /api/hotels`, required before search/booking (`OQ-8`) |
 | isActive | boolean | required | default true |
 | ratingAvg | number | required | >= 0, default 0 |
 | ratingCount | integer | required | >= 0, default 0 |
-| cancellationTiers | array<object> | required | `[{daysBefore: int >= 0 unique, refundPercent: int 0-100}]`; selection rule FLT-09 |
+| cancellationTiers | array<object> | required | default `[]`; `[{daysBefore: int >= 0 unique, refundPercent: int 0-100}]`; selection rule FLT-09 (`OQ-8`) |
 | policyVersion | integer | required | starts at 1; increments on every policy write |
 
 Indexes: `{cityId, isActive}, {countryCode, isActive}`.
@@ -220,9 +220,9 @@ Individually bookable room, availability windows and blocked ranges.
 | maxOccupancy | integer | required | >= 1 |
 | pricePerNightMinor | integer | required | > 0 |
 | isActive | boolean | required | default true |
-| availability | array<object> | required | `[{from: YYYY-MM-DD, to: YYYY-MM-DD}]`; non-overlapping (HTL-04); OQ-9 |
-| blocked | array<object> | required | `[{from: YYYY-MM-DD, to: YYYY-MM-DD, reason: string optional}]`; OQ-9 |
-| everReserved | boolean | required | default false; set when the room is first held (OQ-10); deletion only while false |
+| availability | array<object> | required | `[{from: YYYY-MM-DD, to: YYYY-MM-DD}]`; `from` inclusive, `to` exclusive; non-overlapping (HTL-04, `OQ-9`) |
+| blocked | array<object> | required | `[{from: YYYY-MM-DD, to: YYYY-MM-DD, reason: string optional}]`; `from` inclusive, `to` exclusive (`OQ-9`) |
+| everReserved | boolean | required | default false; set `true` on the first successful hold (`OQ-10`); deletion only while false |
 
 Indexes: `{hotelId, roomNumber} unique, {hotelId, isActive}`.
 
@@ -342,7 +342,7 @@ Idempotency ledger for Stripe events; the unique `stripeEventId` is the dedupe l
 | processedAt | Date (UTC) | required | - |
 | outcome | enum(applied, moved, ignored) | required | a duplicate is rejected by the unique index and its row is never written (lead decision) |
 
-Indexes: no index specified (OQ-1). The field constraint `stripeEventId unique` is not in the section 5 index table (OQ-1).
+Indexes: `{stripeEventId} unique` (`OQ-1`).
 
 Schema owner: P7. Writer: P7. Writing requirements: PAY-01, FLT-27.
 
@@ -371,7 +371,7 @@ Seeded attraction reference; no endpoint and no runtime writer.
 | name | string | required | - |
 | cityId | string | required | from `Cities.csv` |
 
-Indexes: no index specified (OQ-1). `_id` is the primary key.
+Indexes: `_id` primary key only (`OQ-1`).
 
 Schema owner: P1. Writer: P1 (seed script only). Writing requirements: none (section 5.1 seed data).
 
@@ -435,7 +435,7 @@ Chronological comments on published posts.
 | isHidden | boolean | required | default false |
 | createdAt | Date (UTC) | required | - |
 
-Indexes: no index specified (OQ-1).
+Indexes: `{postId, createdAt}` (`OQ-1`).
 
 Schema owner: P7. Writers: P7, P2. Writing requirements: BLG-05, BLG-07, GEN-10.
 
@@ -532,18 +532,21 @@ Stored upload metadata; the file itself is on disk and served by URL.
 | sizeBytes | integer | required | <= 5 MB |
 | createdAt | Date (UTC) | required | - |
 
-Indexes: no index specified (OQ-1).
+Indexes: `{ownerType, ownerId}` (`OQ-1`).
 
-Schema owner: P2. Writers: P2, P3, P5. Writing requirements: GEN-08, BLG-10, ITN-12.
+Schema owner: P2. Writers: P2, P3, P5, P7, P8 (all via P2's `MediaService`). Writing requirements: GEN-08, BLG-10, ITN-12.
 
 ## Index plan
 
-These are the 20 rows of the section 5 index table, verbatim.
+These are the 26 indexed rows matching `PLAN.md` section 5 (`airports` and `attractions` use only their `_id` primary key).
 
 | Collection | Index |
 |---|---|
 | users | {email} unique, {role, status} |
 | sessions | {userId, revokedAt}, TTL {expiresAt} |
+| email_verifications | {tokenHash} unique, TTL {expiresAt} |
+| password_reset_tokens | {tokenHash} unique, TTL {expiresAt} |
+| airlines | {code} unique |
 | flights | {airlineId, flightNumber, departureUtc}, {departureAirportId, arrivalAirportId, status, departureUtc}, {status, departureUtc} |
 | seats | {flightId, cabinId, seatNo} unique, {bookingId} |
 | flight_bookings | {reference} unique, {userId, status, createdAt}, {status, holdExpiresAt} |
@@ -554,7 +557,9 @@ These are the 20 rows of the section 5 index table, verbatim.
 | reviews | {bookingId} unique, {hotelId, createdAt} |
 | payments | {stripePaymentIntentId} unique, {bookingType, bookingId} |
 | refunds | {bookingId}, {stripeRefundId} unique |
+| webhook_events | {stripeEventId} unique |
 | posts | {status, score, createdAt}, {authorId}, {tags} |
+| comments | {postId, createdAt} |
 | itineraries | {userId, updatedAt}, {visibility, startDate}, {days._id}, {days.activities._id}, {days.budgets._id}, {transportCosts._id} |
 | notifications | {userId, readAt, createdAt} |
 | reports | {status, createdAt}, {reporterId, targetType, targetId} unique |
@@ -562,12 +567,13 @@ These are the 20 rows of the section 5 index table, verbatim.
 | likes | {postId, userId} unique |
 | exchange_rates | {date, base} unique |
 | audit_logs | {createdAt} |
+| media | {ownerType, ownerId} |
 
 Equality fields before range fields: flight search filters route and status by equality and departureUtc by range, so status precedes departureUtc. The earlier order had the range field first and would have made the status filter a scan inside the index.
 
 `room_nights` carries no TTL index: a TTL deletes a held row at its expiry, slightly before the sweep marks the booking Expired, and a late webhook would then confirm a stay whose inventory has already been deleted. The sweep deletes expired held rows itself; see 8.3.
 
-Eight collections have no listed index: `email_verifications`, `password_reset_tokens`, `airlines`, `airports`, `webhook_events`, `attractions`, `comments`, `media`. This file writes "no index specified" for each and lists them under **Open questions** rather than inventing an index.
+`airports` and `attractions` need no secondary index beyond their CSV-keyed `_id` primary key.
 
 ## Transaction map
 
@@ -580,9 +586,9 @@ Every inventory mutation runs inside one MongoDB session with `withTransaction` 
 | Flight confirm | `flight_bookings` by `_id` and status `pending_payment`; `heldSeats`; each cabin's `held` | booking status `confirmed`, `reference`, `paymentId`, `held=false`; `$inc` each cabin `held -= n` | `confirm` guards `held >= n` and asserts `modifiedCount` equals the number of lines; a zero or partial match throws and aborts the transaction. |
 | Hotel confirm | `hotel_bookings` by `_id`; every `room_nights` row for that booking | every row `state=booked` and `expiresAt` unset; booking status `confirmed`, `reference`, `paymentId` | The updated row count must equal the number of nights the booking covers; a mismatch throws and aborts the transaction. |
 | Expiry sweep (8.7) | bookings with status `pending_payment` and `holdExpiresAt <= now`; `heldSeats`; `room_nights` for hotel bookings | booking status `expired`, `held=false`; flight cabins `available += n`, `held -= n`; delete the booking's held `room_nights`; cancel the PaymentIntent before release (Stripe call outside the transaction) | The conditional update on `{_id, status: "pending_payment"}` returns zero modified rows if another path moved the booking; the sweep skips it. Bookings with `held=false` are skipped. |
-| Flight cancel | `flight_bookings` by `_id` and status `confirmed`; segments; cancellation tiers | booking status `cancelled`, `cancellation {feeMinor, refundPercent, refundId, at}`; insert the refund row; `$inc` each cabin `available += n`; queue the notification | A conditional status update that matches zero rows returns `409` with the current status and aborts the transaction, so no refund row or inventory release persists. |
-| Hotel cancel | `hotel_bookings` by `_id` and status `confirmed`; rooms; cancellation tiers | booking status `cancelled`, `cancellation {feeMinor, refundPercent, refundId, at}`; insert the refund row; delete the booking's `booked` `room_nights`; queue the notification | A conditional status update that matches zero rows returns `409` with the current status and aborts the transaction, so no refund row or room release persists. |
-| Change reserve (8.5 step 1) | original `flight_bookings` in Confirmed; target `flights` and cabins | target cabins `available -= n`, `held += n`; booking `changePending.targets` and `changePending.expiresAt` | A null target guard is a typed failure and aborts the transaction; every target increment rolls back and the original booking is untouched. |
+| Flight cancel | `flight_bookings` by `_id` and status `confirmed`; segments; cancellation tiers | booking status `cancelled`, `cancellation {feeMinor, refundPercent, refundId, at}`; if refund amount > 0, issue Stripe refund and insert `refunds` row (`refundId` set); if 0%, omit `refunds` row and `refundId`; `$inc` each cabin `available += n`; queue the notification | A conditional status update that matches zero rows returns `409` with the current status and aborts the transaction, so no refund row or inventory release persists. |
+| Hotel cancel | `hotel_bookings` by `_id` and status `confirmed`; rooms; cancellation tiers | booking status `cancelled`, `cancellation {feeMinor, refundPercent, refundId, at}`; if refund amount > 0, issue Stripe refund and insert `refunds` row (`refundId` set); if 0%, omit `refunds` row and `refundId`; delete the booking's `booked` `room_nights`; queue the notification | A conditional status update that matches zero rows returns `409` with the current status and aborts the transaction, so no refund row or room release persists. |
+| Change reserve (8.5 step 1) | original `flight_bookings` in Confirmed; target `flights` and cabins | target cabins `available -= n`, `held += n`; booking `changePending.targets` and `changePending.expiresAt` (or settle immediately if `deltaMinor === 0`) | A null target guard is a typed failure and aborts the transaction; every target increment rolls back and the original booking is untouched. |
 | Change settle (8.5 step 3) | booking with `changePending`; target and old segments | target cabins `held -= n`; old cabins `available += n`; swap the segment; append `changeHistory`; clear `changePending`; attach the payment or refund outcome | A conditional update that matches zero rows means the state moved; no partial settle persists. |
 | Change expiry or failure (8.5 step 4) | booking `changePending` and targets | target cabins `available += n`, `held -= n`; clear `changePending`; the original booking stays untouched | A conditional update that matches zero rows is a no-op; the target hold is released exactly once. |
 | Webhook transition (8.4) | `webhook_events` by `stripeEventId` (via the unique insert); booking by `_id` and current status; `heldSeats` or `room_nights` | insert the `webhook_events` row; conditional booking status update; flight or hotel confirm counters; refund row for a late payment; notification | A duplicate key on `stripeEventId` is `duplicate`: answer 200 and do nothing. Zero modified rows is `moved`: a late payment is refunded, recorded and notified, and Stripe still receives 200. The transaction aborts rather than committing a partial transition. |
@@ -631,22 +637,22 @@ The availability read (8.3) is **non-transactional**: it is read-only, reads `ro
 | reports | P2 | P2 | GEN-09, GEN-10 |
 | notifications | P1 | P1, P2 | GEN-01, GEN-01-B, ACC-15, ACC-16, FLT-05, FLT-06, FLT-23, FLT-26, HTL-17, HTL-21, PAY-03 |
 | audit_logs | P1 | P1, P2 | ACC-07a, ACC-13, ACC-15, ACC-16, GEN-10 |
-| media | P2 | P2, P3, P5 | GEN-08, BLG-10, ITN-12 |
+| media | P2 | P2, P3, P5, P7, P8 | GEN-08, BLG-10, ITN-12 |
 
-## Open questions
+## Resolved design decisions
 
-- **OQ-1. Eight collections have no index row.** `email_verifications`, `password_reset_tokens`, `airlines`, `airports`, `webhook_events`, `attractions`, `comments` and `media` have no index in the section 5 table. The table is recorded as written and no index is added here. If the team wants the obvious candidates, they would be: `email_verifications {tokenHash} unique` and TTL `{expiresAt}`; `password_reset_tokens {tokenHash} unique` and TTL `{expiresAt}`; `airlines {code} unique`; `webhook_events {stripeEventId} unique`; `comments {postId, createdAt}`; `media {ownerType, ownerId}`; `airports` and `attractions` need only their `_id` primary key. These are proposals, not part of the index plan. The field-level unique constraints in the field tables are authoritative for validation.
-- **OQ-2. Airline baggage defaults versus cabin baggage.** `PLAN.md` section 5 puts `freeBags` and `maxBagKg` on both `airlines.baggagePolicy` and `flights.cabins`, while FLT-08 and P3 section 7 say the cabin's free allowance governs weight and the airline's `maxExtraBags` and price govern extras. The project lead confirmed on 17/11 that the airline values are defaults copied into a cabin at creation and the cabin is authoritative afterwards; an airline edit affects only cabins created later. The field tables follow that decision.
-- **OQ-3. Booking reference uniqueness.** The section 5 index row says `{reference} unique`, but `PLAN.md` section 6 and 8.1b say the reference is issued at confirmation, after holds create bookings. The project lead confirmed on 17/11: `reference` is absent on holds, never null, and the unique index is implemented as `{reference:1}, {unique:true, partialFilterExpression:{reference:{$type:"string"}}}`. Expired and Pending bookings return no reference. The index plan keeps the verbatim row and this note records the implementation.
-- **OQ-4. Optional session fields.** `PLAN.md` section 5 names `ip` and `userAgent` but does not mark them required. I propose storing them when the request supplies them and leaving them optional; they are not part of any invariant.
-- **OQ-5. Policy snapshot shape.** The project lead confirmed on 17/11: flight `policySnapshot` is `{policyVersion:int, cancellationTiers:[{daysBefore:int, refundPercent:int}]}` from the outbound airline (FLT-12), because baggage terms live on each segment; hotel `policySnapshot` is `{policyVersion:int, cancellationTiers:[{daysBefore:int, refundPercent:int}], checkInTime:"HH:mm", checkOutTime:"HH:mm"}`. `policyVersion` starts at 1 and increments on every policy write.
-- **OQ-6. Negative fare difference while a change is pending.** `changePending` names only `paymentId`, and the project lead confirmed it is set only for a positive delta. A negative delta creates a refund, but the plan does not name a field for that refund id while the change is pending. I propose looking the refund up by `bookingId` and `purpose`/reason, or adding a `refundId` to `changePending` in a follow-up; the field table does not add one.
-- **OQ-7. Star class range.** `PLAN.md` section 5 names `starClass` but does not give a range. I propose an integer 1-5, the conventional hotel star scale; the field is marked required but the range needs confirmation.
-- **OQ-8. Hotel times before HTL-09.** `checkInTime` and `checkOutTime` are listed on the hotel, but HTL-09 is the route that sets them. I propose the hotel create/update path requires both, so the document always has them; the alternative is to allow them to be absent until the first policy write. The field table marks them required.
-- **OQ-9. Room date-range bounds.** `rooms.availability` and `rooms.blocked` use `{from, to}` but `PLAN.md` does not say whether `to` is inclusive. I propose `YYYY-MM-DD` with `from` inclusive and `to` exclusive, matching the night-expansion rule for a stay; the non-overlap check must use the same convention.
-- **OQ-10. `everReserved` trigger.** `PLAN.md` says deletion is allowed only for a room that has never been reserved. I propose setting `everReserved=true` on the first successful hold, not on confirmation, because a hold is a reservation attempt that already consumes inventory; the alternative is to set it at confirmation and allow deletion after a lapsed hold.
-- **OQ-11. Optional profile fields.** `PLAN.md` does not mark `phone`, `description`, `photos` or `amenities` required. I propose keeping them optional and letting the feature DTOs decide which are required at creation; none participates in an invariant.
-- **OQ-12. Transport mode cap.** The project lead confirmed on 17/11 that `transportCosts.mode` is a free string, trimmed, 1-50 characters. This is a team choice, not a workbook requirement.
+- **OQ-1. Secondary indexes on the remaining collections.** Resolved: `email_verifications {tokenHash} unique` and TTL `{expiresAt}`; `password_reset_tokens {tokenHash} unique` and TTL `{expiresAt}`; `airlines {code} unique`; `webhook_events {stripeEventId} unique` (required for `modules.md` §6 idempotency); `comments {postId, createdAt}`; `media {ownerType, ownerId}` are added to `PLAN.md` §5 and the Index plan above. `airports` and `attractions` use their `_id` primary key only.
+- **OQ-2. Airline baggage defaults versus cabin baggage.** Resolved: the airline's `baggagePolicy` values are defaults copied into a cabin at creation and the cabin is authoritative afterwards; an airline edit affects only cabins created later.
+- **OQ-3. Booking reference uniqueness.** Resolved: `reference` is absent on holds, never null, issued at confirmation, and the unique index is implemented as `{reference: 1}, {unique: true, partialFilterExpression: {reference: {$type: "string"}}}`. Expired and Pending bookings return no reference.
+- **OQ-4. Optional session fields.** Resolved: `sessions.ip` and `sessions.userAgent` are optional strings stored when supplied by the request and are not part of any invariant.
+- **OQ-5. Policy snapshot shape.** Resolved: flight `policySnapshot` is `{policyVersion: int, cancellationTiers: [{daysBefore: int, refundPercent: int}]}` from the outbound airline (`FLT-12`), because baggage terms live on each segment; hotel `policySnapshot` is `{policyVersion: int, cancellationTiers: [{daysBefore: int, refundPercent: int}], checkInTime: "HH:mm", checkOutTime: "HH:mm"}`. `policyVersion` starts at 1 and increments on every policy write.
+- **OQ-6. Negative fare difference while a change is pending.** Resolved: `flight_bookings.changePending` includes `refundId?: ObjectId` (set only on a negative fare difference), mirroring `paymentId?: ObjectId` (set only on a positive fare difference). A zero-delta change (`deltaMinor === 0`) settles immediately in step 1 without creating a PaymentIntent or Refund.
+- **OQ-7. Star class range.** Resolved: `hotels.starClass` is a required integer `1-5`.
+- **OQ-8. Provider policies before policy routes.** Resolved: `hotels.checkInTime` and `hotels.checkOutTime` are optional on `POST /api/hotels` (`HTL-01`), required once `PUT /api/hotels/:id/policies` (`HTL-09`) runs, and required before a hotel can be searched or booked. `airlines.baggagePolicy` is optional on `POST /api/airlines` (`FLT-01`), required before flight creation (`FLT-03`), with `PUT .../baggage-policy` enforcing `extraBagPriceMinor > 0` (`FLT-08`) while snapshots allow `>= 0`. Both providers default `cancellationTiers` to `[]` and `policyVersion` to `1`.
+- **OQ-9. Room date-range bounds.** Resolved: `rooms.availability` and `rooms.blocked` `{from, to}` use `YYYY-MM-DD` with `from` inclusive and `to` exclusive, matching `[checkIn, checkOut)` night expansion; non-overlap checks use the same `[from, to)` convention.
+- **OQ-10. `everReserved` trigger.** Resolved: `rooms.everReserved` is set to `true` on the first successful hold (`HTL-18`), not only at confirmation, so a room with active or expired reservation history cannot be deleted (`HTL-06`).
+- **OQ-11. Optional profile fields.** Resolved: `users.phone` and `hotels.description` are optional; `hotels.photos` and `hotels.amenities` are optional arrays defaulting to `[]`.
+- **OQ-12. Transport mode cap.** Resolved: `transportCosts.mode` is a free string, trimmed, 1–50 characters.
 
 ## Deviations
 

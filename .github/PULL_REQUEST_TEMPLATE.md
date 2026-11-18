@@ -29,4 +29,4 @@ npm run e2e:<spec>
 
 ## Reviewer
 
-P5 reviews before merge. `develop` is the target; `main` only at release.
+Sayed reviews before merge; Mohannad (P5) reviews Sayed's own PRs. `develop` is the target; `main` only at release.

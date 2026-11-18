@@ -39,4 +39,4 @@ Provider subresources (hotel images, airline logo) keep their routes in the prov
 ## References
 
 - `docs/PLAN.md` sections 2 (the GEN-01/07/08 split), 5 (users), 6 (ACC-13)
-- `docs/api-conventions.md` section 4 (auth matrix)
+- `docs/api-conventions.md` section 7 (auth matrix)

@@ -301,14 +301,14 @@ function Get-PlanLanes {
         }
         $text = Get-Content -LiteralPath $file -Raw
 
-        $header = [regex]::Match($text, '(?m)^> Lane \*\*(P\d)\*\* of 8\s+.\s+(.+?)\s*$')
+        $header = [regex]::Match($text, '(?m)^> Lane \*\*(P\d)\*\* of 8\s+(\S+)\s+(.+?)\s*$')
         if (-not $header.Success) {
             throw "$file has no matching lane header."
         }
         if ($header.Groups[1].Value -ne $laneId) {
             throw "$file declares lane $($header.Groups[1].Value); expected $laneId."
         }
-        $member = $header.Groups[2].Value.Trim()
+        $member = ($header.Groups[3].Value -split [regex]::Escape($header.Groups[2].Value))[0].Trim()
 
         $tableMatches = [regex]::Matches(
             $text,

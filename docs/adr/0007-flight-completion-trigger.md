@@ -33,4 +33,4 @@ Cancellation and refund rules do not depend on Completed; they depend on Confirm
 ## References
 
 - `docs/PLAN.md` section 6 (completed trigger), section 8.7 (background jobs)
-- `docs/api-conventions.md` section 2 (lifecycle)
+- `docs/api-conventions.md` section 9 (statuses / lifecycle)
