@@ -4,6 +4,8 @@
 > This document fixes the aggregate shape and the single recalculation rule before handler code is written.
 > Sources: `docs/design/data-model.md` §18 & §20, `docs/PLAN.md` §7 and §8.9, `docs/api-conventions.md`, `docs/plan/P8.md`.
 > Where this document differs from those sources, the sources win and the difference is a bug.
+>
+> Revised 18/11 to match `PLAN.md` §7 as merged in PR #110 (`25feaa0`): read responses return `cityGroups` with `groupIndex`/`fromDate`/`toDate`/`dayIds`/`subtotalByCurrency`, and ITN-25 selects a group with `?groupIndex=&guests=&rooms=`. The earlier `groups`/`startDate`/`endDate`/`checkOut`/`subtotalMinor` shape is withdrawn.
 
 ## 1. The aggregate
 
@@ -79,7 +81,7 @@ transportCosts[]: {
 The plan's rule: **do not store derived totals that can disagree with the entries.** `dayDate`, city groups and every total are computed on read by the recalculation function and returned in the response; they are not fields in the document. `order` *is* stored, because add/delete/reorder rewrite it and the version guard depends on it.
 
 - `dayDate = startDate + (order − 1)` calendar days. Itinerary days are calendar dates with no zone (§7).
-- **City group** (ITN-09): a maximal run of consecutive days with the same `cityId`. Each group exposes its day count, first/last `dayDate`, and a budget subtotal. Reordering can split or merge groups, so groups are always recomputed, never cached.
+- **City group** (ITN-09): a maximal run of consecutive days with the same `cityId`. Every read returns `cityGroups`, and each group is `{ groupIndex, cityId, fromDate, toDate, dayCount, dayIds, subtotalByCurrency }` — the shape fixed in `PLAN.md` §7 and used by ITN-25 as `?groupIndex=`. `fromDate` is the first `dayDate`, `toDate` the last, `dayIds` the days in the run, and `subtotalByCurrency` is the group's planned subtotal **per currency, unconverted** (§5). Reordering can split or merge groups, so groups are always recomputed, never cached.
 - **Budget totals** (ITN-14/16/18): computed, see §5.
 
 ## 3. The one recalculation function
@@ -101,17 +103,20 @@ function recalculate(doc):
   for each (day, index) in sorted:
     day.dayDate = addCalendarDays(doc.startDate, index)   // startDate + index
 
-  groups = []                                        // ITN-09
+  cityGroups = []                                    // ITN-09
   for each consecutive run of equal cityId in sorted:
-    groups.push({
-      cityId, dayCount: run.length,
-      startDate: run[0].dayDate,
-      endDate: run[last].dayDate,                    // check-out = endDate + 1 day (ITN-25)
-      subtotal: sum of day totals in run             // in the display currency
+    cityGroups.push({
+      groupIndex: run index in this list,             // stable for ?groupIndex=
+      cityId,
+      fromDate: run[0].dayDate,
+      toDate: run[last].dayDate,                      // check-out = toDate + 1 day (ITN-25)
+      dayCount: run.length,
+      dayIds: run.map(day => day._id),
+      subtotalByCurrency: { [code]: minor units }     // budgets + activity costs, unconverted
     })
 
   totals = computeBudgets(doc)                       // §5
-  return { ...doc, days: sorted, groups, totals }
+  return { ...doc, days: sorted, cityGroups, totals }
 ```
 
 ### Mutation rules that call it
@@ -144,6 +149,8 @@ The response labels **planned vs actual**: budget entries are planned, linked bo
 - Reject an unsupported code with 400 `INVALID_CURRENCY` (api-conventions §6). Booking prices are **never** converted (PAY-04).
 - P8 consumes P1's cache; it does not fetch FXRatesAPI itself and does not convert on write.
 
+**Group subtotals are the exception to conversion.** `cityGroups[].subtotalByCurrency` in §2 is deliberately left in each entry's own currency (one key per currency present in the run, in that currency's minor units) — a city group is the unit a hotel or flight search prices against, so collapsing it into the display currency first would hide what the traveller is actually budgeting in. It sums the same entries as `totals.byCategory` (budget entries and activity costs, transport excluded), so the two always reconcile; `totals` remains fully converted and carries `rateDate` and `conversionAvailable`.
+
 ## 6. Visibility, public search and clone (ITN-20, ITN-21)
 
 - Private by default. Private detail/read returns **403 for another user** (`FORBIDDEN`); the service enforces it, never the UI.
@@ -170,12 +177,12 @@ PATCH  /api/itineraries/:id/days/reorder   ← before /days/:dayId
 DELETE /api/itineraries/:id/days/:dayId
 ...
 GET    /api/itineraries/:id/budget-summary
-GET    /api/itineraries/:id/hotels          (ITN-25, thin caller of P6)
-GET    /api/itineraries/:id/flights         (ITN-26, thin caller of P4)
+GET    /api/itineraries/:id/hotels          (ITN-25, ?groupIndex=&guests=&rooms=1, thin caller of P6)
+GET    /api/itineraries/:id/flights         (ITN-26, thin caller of P3/P4)
 GET    /api/reference/exchange-rates        (ITN-18, reads P1 cache)
 ```
 
-ITN-25 derives hotel check-in from the city group's first `dayDate` and check-out from the day after its last; it calls P6's `GET /api/hotels/search`, it does not reimplement search. ITN-26 calls P4's `GET /api/flights/search` with origin, first-day city's airports, outbound = `startDate`, return = last `dayDate`.
+ITN-25 takes `?groupIndex=&guests=&rooms=` (default 1) and resolves the group from the itinerary's own `cityGroups`; it derives hotel check-in from that group's `fromDate` and check-out from `toDate + 1 day` (the stay is `[checkIn, checkOut)`), then calls P6's `GET /api/hotels/search`. It does not reimplement search. ITN-26 calls P4's `GET /api/flights/search` with origin, first-day city's airports (from P3's `GET /api/airports`), outbound = `startDate`, return = last `dayDate`.
 
 ## 8. Validation limits (ITN-01/05/09)
 
@@ -187,3 +194,4 @@ ITN-25 derives hotel check-in from the city group's first `dayDate` and check-ou
 - Attribution on clone is stored as ids, so it survives source deletion.
 - Reorder uses `version`, mismatch is 409 `VERSION_CONFLICT`, not a silent resort.
 - One FX cache (P1's), read-time conversion, per-currency exponent, rate date in the response.
+- The city-group shape is the one `PLAN.md` §7 now fixes (`cityGroups`, `groupIndex`), so ITN-25 and the read endpoints cannot drift apart; group subtotals stay per currency because the group is a search input, not a displayed total.

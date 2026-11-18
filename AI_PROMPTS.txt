@@ -123,3 +123,14 @@ Write the Gate A design document for my P8 lane: the itinerary aggregate schema,
 
 How the output was used:
 Created docs/design/itineraries.md on branch docs/ITN-itinerary-design. Recorded the full itinerary schema from data-model.md section 20, the six mandatory indexes, and the embedded day/activity/budget/transport shapes. Fixed that dayDate, city groups and all totals are derived on read by one pure recalculate() function and are never stored, so derived values cannot disagree with entries. Documented the reorder version guard (409 VERSION_CONFLICT), budget composition (entries + activity costs in Activities, transport only in the grand total), read-time FX conversion against P1's cache with the JPY exponent and rate date, public/clone rules, route declaration order, and validation limits. Did not implement handlers.
+
+Date: 2026-11-18
+Student: Tala
+Tool: OpenCode (DeepSeek V4.1 Flash Free)
+Related Requirement: ITN-09, ITN-25 (P8 documentation)
+
+Prompt:
+PLAN.md section 7 changed in PR #110: itinerary reads now return cityGroups (groupIndex, cityId, fromDate, toDate, dayCount, dayIds, subtotalByCurrency) and ITN-25 takes ?groupIndex=&guests=&rooms=. Update the Gate A design document so it states the same contract, nowhere else in the document contradicts it, and the old groups/startDate/endDate/checkOut/subtotalMinor shape is explicitly withdrawn. Also state why a group subtotal stays per currency and unconverted while totals stay converted.
+
+How the output was used:
+Revised docs/design/itineraries.md: the header records the contract change, section 2 defines cityGroups field by field, section 3's pseudocode emits cityGroups with dayIds and subtotalByCurrency, section 5 explains that group subtotals are the one deliberate exception to display-currency conversion and reconcile with totals.byCategory, section 7 gives ITN-25 its query parameters and check-out rule, and section 9 records the decision. Checked the document for stale `groups`, `checkOut` and `subtotalMinor` references; none remain. Cross-read against PLAN.md section 7 and docs/plan/P8.md section 7 as merged in #110.
