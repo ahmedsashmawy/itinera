@@ -142,8 +142,8 @@ The response labels **planned vs actual**: budget entries are planned, linked bo
 
 **Conversion is read-time only.** Convert each entry from its own `currency` into the user's preferred display currency (`ACC-09`) using the rate cached in `exchange_rates`:
 
-- Find the row `{date: <latest cached date>, base: <from currency>}`; use `rates[displayCurrency]`.
-- Convert in **minor units using the per-currency exponent** (JPY = 0 decimals, most others = 2). Convert amount → major with the source exponent, multiply by rate, convert to major in the display currency with that exponent. **A fixed ×100 is the JPY bug and is forbidden** (api-conventions §2).
+- Read the latest cached row `{date: <latest cached date>, base: <platform currency, USD>}` from P1's `FxService` snapshot and compute the cross-rate `rates[displayCurrency] / rates[from]` (via `crossRate`).
+- Convert in **minor units using the per-currency exponent** (JPY = 0 decimals, most others = 2). Convert amount → major with the source exponent, multiply by rate, convert to minor units in the display currency with that exponent. **A fixed ×100 is the JPY bug and is forbidden** (api-conventions §2).
 - Return the **rate date** in the response (ITN-18: "show the rate date").
 - **Fallback:** if the provider is unavailable, use the last cached row; if no usable rate exists, mark the conversion **unavailable** in the response rather than inventing one. Never return a made-up number.
 - Reject an unsupported code with 400 `INVALID_CURRENCY` (api-conventions §6). Booking prices are **never** converted (PAY-04).

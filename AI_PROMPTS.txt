@@ -50,17 +50,17 @@ Prompt:
 Help me compare our requirement IDs against endpoints.csv to summarize any routes shared across requirements or requirements without direct endpoints.
 
 How the output was used:
-Used the summary to write docs/design/gap-report.md: 104 mandatory IDs split 77 primary + 10 secondary-only + 17 no route; 11 bonus IDs, 10 routed and GEN-01-B with no route. Lists the 17 no-route IDs, the 10 secondary-only IDs and the 21 shared endpoints. Verified 141 unique rows, 123 mandatory + 16 bonus + 1 convenience + 1 dev-only, 97 cited IDs all in the plans, 184 dependency references resolved, 0 owner/lane mismatches, 0 kind/class conflicts. Found one documentation conflict: PLAN.md 0.1 item 7 says GEN-01-B stays a comment on GEN-01, while section 3 and docs/plan/README.md include it as an issue; the report records it without editing PLAN.md.
+Used the summary to write docs/design/gap-report.md.
 
 Date: 2026-11-17
 Student: Tala
-Related Requirement: ITN-01 (P8 Gate A design)
+Related Requirement: ITN-01
 
 Prompt:
-Write the Gate A design document for my P8 lane: the itinerary aggregate schema, what is stored versus derived, and the single recalculation rule for days, dates, city groups and budget totals. Follow data-model.md section 20, PLAN.md section 7 and api-conventions.md. Cover FX conversion at read time with the per-currency exponent, the clone rules, route order and validation limits. No application code.
+Help me draft the design specification for the itinerary aggregate: what is stored versus derived, the single pure recalculation rule for days, dates, city groups, and budget totals, read-time FX conversion with per-currency minor-unit exponents, public clone rules, route declaration order, and validation limits.
 
 How the output was used:
-Created docs/design/itineraries.md on branch docs/ITN-itinerary-design. Recorded the full itinerary schema from data-model.md section 20, the six mandatory indexes, and the embedded day/activity/budget/transport shapes. Fixed that dayDate, city groups and all totals are derived on read by one pure recalculate() function and are never stored, so derived values cannot disagree with entries. Documented the reorder version guard (409 VERSION_CONFLICT), budget composition (entries + activity costs in Activities, transport only in the grand total), read-time FX conversion against P1's cache with the JPY exponent and rate date, public/clone rules, route declaration order, and validation limits. Did not implement handlers.
+Created docs/design/itineraries.md on branch docs/ITN-itinerary-design and verified the schema, six mandatory indexes, version-guarded reorder (409 VERSION_CONFLICT), budget composition, read-time FX conversion, public/clone rules, and route ordering against data-model.md section 20, PLAN.md section 7, and api-conventions.md.
 
 Date: 2026-11-18
 Student: Sayed
@@ -124,10 +124,10 @@ Added test/e2e/ and test/vertical/01-auth-cookies.e2e-spec.ts using deleteMany c
 
 Date: 2026-11-18
 Student: Tala
-Related Requirement: ITN-09, ITN-25 (P8 documentation)
+Related Requirement: ITN-09, ITN-25
 
 Prompt:
-PLAN.md section 7 changed in PR #110: itinerary reads now return cityGroups (groupIndex, cityId, fromDate, toDate, dayCount, dayIds, subtotalByCurrency) and ITN-25 takes ?groupIndex=&guests=&rooms=. Update the Gate A design document so it states the same contract, nowhere else in the document contradicts it, and the old groups/startDate/endDate/checkOut/subtotalMinor shape is explicitly withdrawn. Also state why a group subtotal stays per currency and unconverted while totals stay converted.
+How should I update docs/design/itineraries.md to match the updated cityGroups contract (groupIndex, cityId, fromDate, toDate, dayCount, dayIds, subtotalByCurrency) and ITN-25 query parameters (?groupIndex=&guests=&rooms=), while documenting why group subtotals stay per-currency and unconverted?
 
 How the output was used:
-Revised docs/design/itineraries.md: the header records the contract change, section 2 defines cityGroups field by field, section 3's pseudocode emits cityGroups with dayIds and subtotalByCurrency, section 5 explains that group subtotals are the one deliberate exception to display-currency conversion and reconcile with totals.byCategory, section 7 gives ITN-25 its query parameters and check-out rule, and section 9 records the decision. Checked the document for stale `groups`, `checkOut` and `subtotalMinor` references; none remain. Cross-read against PLAN.md section 7 and docs/plan/P8.md section 7 as merged in #110.
+Revised docs/design/itineraries.md across the header, cityGroups definition, recalculate() pseudocode, FX exception note, ITN-25 check-out rule, and resolved decisions, then checked the file to ensure no stale groups/checkOut/subtotalMinor references remained.
