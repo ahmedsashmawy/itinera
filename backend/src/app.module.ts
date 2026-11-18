@@ -25,6 +25,8 @@ import { ReferenceModule } from './modules/reference/reference.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { UsersModule } from './modules/users/users.module';
 
+import { ItinerariesModule } from './itineraries/itineraries.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -62,6 +64,7 @@ import { UsersModule } from './modules/users/users.module';
     HotelsModule,
     AdminModule,
     ReportsModule,
+    ItinerariesModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
