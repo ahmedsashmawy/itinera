@@ -9,8 +9,8 @@ import {
   seatCountFor,
   segmentTotalMinor,
   validateComposition,
-} from './flight-pricing';
-import type { BaggageTerms, PassengerFareRequest } from './flight-pricing';
+} from '../../src/modules/flights/pricing/flight-pricing';
+import type { BaggageTerms, PassengerFareRequest } from '../../src/modules/flights/pricing/flight-pricing';
 
 /**
  * `docs/plan/P4.md` 6, unit list: hold arithmetic, the infant's 10%, baggage

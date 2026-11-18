@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { ClientSession, Model, Types } from 'mongoose';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Collection, Connection, Model, Types } from 'mongoose';
 
-import { DEPARTURE_LAG_MS } from '../booking.enums';
-import { FlightFailure } from '../flight-failure';
+import { AppError } from '../../../common/errors/app-error';
+import { DEPARTURE_LAG_MS } from '../flight-vocabulary';
+import { FLIGHT_BOOKING_MODEL, FlightBookingModel } from '../schemas/flight-booking.schema';
 
 /**
  * Flight inventory — `docs/design/modules.md` 3, owner P4. The seat arithmetic
@@ -22,18 +23,11 @@ import { FlightFailure } from '../flight-failure';
  *   only record `release` reads — nobody recomputes what was taken.
  * - `booked` is never stored. The invariant is `available + held <= capacity`
  *   with neither value negative, and `booked := capacity - available - held`.
- * - Failures are typed. The disambiguating read happens only after a null
- *   result, inside the same session.
+ * - Failures are typed: AppError with a code from `api-conventions.md` 6, and
+ *   the disambiguating read happens only after a null result, in the session.
  */
 
-export const FLIGHT_MODEL = 'Flight';
-export const FLIGHT_BOOKING_MODEL = 'FlightBooking';
-
-/**
- * The part of `flights` this module touches. P3 owns the collection; importing
- * its schema here would couple the two lanes, and every field read below is
- * fixed by `data-model.md` 7.
- */
+/** The part of `flights` this module touches. P3 owns the collection and its schema. */
 export interface FlightCabinCounters {
   _id: Types.ObjectId;
   cabinClass: string;
@@ -68,17 +62,26 @@ function toObjectId(value: Types.ObjectId | string, field: string): Types.Object
     return value;
   }
   if (!Types.ObjectId.isValid(value)) {
-    throw FlightFailure.validation(field, 'must be a 24-character hex id');
+    throw new AppError('VALIDATION_FAILED', `${field} must be a booking id.`, [
+      { field, issue: 'must be a 24-character hex id' },
+    ]);
   }
   return new Types.ObjectId(value);
 }
 
 @Injectable()
 export class FlightInventoryService {
+  private readonly flights: Collection<FlightCounterDocument>;
+
   constructor(
-    @InjectModel(FLIGHT_MODEL) private readonly flights: Model<FlightCounterDocument>,
-    @InjectModel(FLIGHT_BOOKING_MODEL) private readonly bookings: Model<BookingHoldState>,
-  ) {}
+    @InjectConnection() connection: Connection,
+    @InjectModel(FLIGHT_BOOKING_MODEL) private readonly bookings: Model<FlightBookingModel>,
+  ) {
+    // P3 owns the flights schema in its own lane. Reading the collection through
+    // the connection keeps one owner of the type and avoids a second model
+    // registration that would collide the moment their module lands.
+    this.flights = connection.collection<FlightCounterDocument>('flights');
+  }
 
   /**
    * Takes every seat line, or none. The caller has already inserted the
@@ -94,7 +97,9 @@ export class FlightInventoryService {
     session: ClientSession,
   ): Promise<void> {
     if (lines.length === 0) {
-      throw FlightFailure.validation('segments', 'must contain at least one segment');
+      throw new AppError('VALIDATION_FAILED', 'A hold needs at least one segment.', [
+        { field: 'segments', issue: 'must contain at least one segment' },
+      ]);
     }
 
     const heldSeats = lines.map((line) => ({
@@ -109,7 +114,9 @@ export class FlightInventoryService {
       { session },
     );
     if (written.matchedCount !== 1) {
-      throw FlightFailure.noHold(String(bookingId));
+      throw new AppError('NO_HOLD', 'Complete the passengers against a live hold first.', [
+        { bookingId: String(bookingId) },
+      ]);
     }
 
     for (const line of heldSeats) {
@@ -125,16 +132,20 @@ export class FlightInventoryService {
    */
   async confirm(bookingId: Types.ObjectId, session: ClientSession): Promise<void> {
     const booking = (await this.bookings
-      .findOne({ _id: bookingId, status: 'pending_payment' })
+      .findOne({ _id: bookingId })
       .select({ held: 1, heldSeats: 1 })
       .session(session)
       .lean()) as BookingHoldState | null;
 
     if (!booking) {
-      throw FlightFailure.noHold(String(bookingId));
+      throw new AppError('NO_HOLD', 'That booking has no live hold.', [
+        { bookingId: String(bookingId) },
+      ]);
     }
     if (!booking.held) {
-      throw FlightFailure.holdExpired(String(bookingId));
+      throw new AppError('HOLD_EXPIRED', 'That hold has expired.', [
+        { bookingId: String(bookingId) },
+      ]);
     }
 
     for (const seat of booking.heldSeats) {
@@ -147,23 +158,30 @@ export class FlightInventoryService {
         { session },
       );
       if (updated.modifiedCount !== 1) {
-        throw FlightFailure.holdExpired(String(bookingId));
+        throw new AppError('HOLD_EXPIRED', 'That hold no longer matches the seat counters.', [
+          { bookingId: String(bookingId), flightId: String(seat.flightId) },
+        ]);
       }
     }
 
-    await this.bookings.updateOne(
-      { _id: bookingId, status: 'pending_payment' },
+    const cleared = await this.bookings.updateOne(
+      { _id: bookingId, held: true },
       { $set: { held: false } },
       { session },
     );
+    if (cleared.modifiedCount !== 1) {
+      throw new AppError('HOLD_EXPIRED', 'That hold was already confirmed.', [
+        { bookingId: String(bookingId) },
+      ]);
+    }
   }
 
   /**
    * Follows the booking's state, so one function covers both directions
    * (`modules.md` 3): a held booking returns held seats (`available += n`,
    * `held -= n`); a Confirmed booking being cancelled returns sold seats
-   * (`available += n`). Both clear `held`, which makes the sweep's second pass
-   * a no-op.
+   * (`available += n`). Both clear `held`, which makes the sweep's second pass a
+   * no-op.
    */
   async release(bookingId: Types.ObjectId, session: ClientSession): Promise<void> {
     const booking = (await this.bookings
@@ -173,10 +191,14 @@ export class FlightInventoryService {
       .lean()) as BookingHoldState | null;
 
     if (!booking) {
-      throw FlightFailure.notFound('Booking');
+      throw new AppError('NOT_FOUND', 'Booking not found.', [{ bookingId: String(bookingId) }]);
     }
 
-    const returningHeldSeats = booking.held === true && booking.status === 'pending_payment';
+    // `held` is the discriminator, not the status: confirm clears it, so a
+    // Confirmed booking being cancelled returns sold seats and an expiring hold
+    // returns held seats. A status test would miss the expiry path and drive
+    // `available + held` above capacity.
+    const returningHeldSeats = booking.held === true;
 
     for (const seat of booking.heldSeats ?? []) {
       const inc = returningHeldSeats
@@ -205,15 +227,16 @@ export class FlightInventoryService {
     newCapacity: number,
     session: ClientSession,
   ): Promise<void> {
-    const flight = (await this.flights
-      .findOne({ _id: flightId })
-      .select({ cabins: 1 })
-      .session(session)
-      .lean()) as FlightCounterDocument | null;
+    const flight = (await this.flights.findOne(
+      { _id: flightId },
+      { projection: { cabins: 1 }, session },
+    )) as FlightCounterDocument | null;
 
     const cabin = flight?.cabins.find((candidate) => candidate._id.equals(cabinId));
     if (!cabin) {
-      throw FlightFailure.notFound('Cabin');
+      throw new AppError('NOT_FOUND', 'Cabin not found.', [
+        { flightId: String(flightId), cabinId: String(cabinId) },
+      ]);
     }
 
     const delta = newCapacity - cabin.capacity;
@@ -221,25 +244,20 @@ export class FlightInventoryService {
       return;
     }
     if (cabin.available + delta < 0) {
-      throw FlightFailure.capacityBelowBooked(String(flightId), String(cabinId));
+      throw new AppError('CAPACITY_BELOW_BOOKED', 'That capacity is below the seats already booked.', [
+        { flightId: String(flightId), cabinId: String(cabinId) },
+      ]);
     }
 
     const updated = await this.flights.updateOne(
       { _id: flightId, cabins: { $elemMatch: { _id: cabinId, capacity: cabin.capacity } } },
-      {
-        $inc: {
-          'cabins.$.capacity': delta,
-          'cabins.$.available': delta,
-        },
-      },
+      { $inc: { 'cabins.$.capacity': delta, 'cabins.$.available': delta } },
       { session },
     );
     if (updated.modifiedCount !== 1) {
-      throw new FlightFailure(
-        'CAPACITY_BELOW_BOOKED',
-        'That capacity changed while the edit was being applied; retry.',
-        [{ flightId: String(flightId), cabinId: String(cabinId) }],
-      );
+      throw new AppError('CAPACITY_BELOW_BOOKED', 'That cabin changed while the edit was applied.', [
+        { flightId: String(flightId), cabinId: String(cabinId) },
+      ]);
     }
   }
 
@@ -259,25 +277,30 @@ export class FlightInventoryService {
         cabins: { $elemMatch: { _id: cabinId, available: { $gte: count } } },
       },
       { $inc: { 'cabins.$.available': -count, 'cabins.$.held': count } },
-      { new: true, session },
+      { returnDocument: 'after', session },
     );
 
     if (taken) {
       return;
     }
 
-    const flight = (await this.flights
-      .findOne({ _id: flightId })
-      .select({ status: 1, departureUtc: 1, cabins: 1 })
-      .session(session)
-      .lean()) as FlightCounterDocument | null;
+    const flight = (await this.flights.findOne(
+      { _id: flightId },
+      { projection: { status: 1, departureUtc: 1, cabins: 1 }, session },
+    )) as FlightCounterDocument | null;
 
     if (!flight || flight.status !== 'scheduled') {
-      throw FlightFailure.notBookable(String(flightId));
+      throw new AppError('FLIGHT_NOT_BOOKABLE', 'That flight is not scheduled.', [
+        { flightId: String(flightId) },
+      ]);
     }
     if (flight.departureUtc.getTime() <= now.getTime() + DEPARTURE_LAG_MS) {
-      throw FlightFailure.departing(String(flightId));
+      throw new AppError('FLIGHT_DEPARTING', 'That flight is departing.', [
+        { flightId: String(flightId) },
+      ]);
     }
-    throw FlightFailure.insufficientSeats(String(flightId), String(cabinId), count);
+    throw new AppError('INSUFFICIENT_SEATS', 'Not enough seats remain in that cabin.', [
+      { flightId: String(flightId), cabinId: String(cabinId), requested: count },
+    ]);
   }
 }

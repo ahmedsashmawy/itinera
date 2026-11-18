@@ -3,8 +3,8 @@ import {
   CHILD_MIN_AGE_YEARS,
   INFANT_FARE_PERCENT,
   type PassengerType,
-} from '../booking.enums';
-import { FlightFailure } from '../flight-failure';
+} from '../flight-vocabulary';
+import { AppError } from '../../../common/errors/app-error';
 
 /**
  * FLT-12, FLT-19, FLT-21: the fare model. Pure arithmetic over snapshotted
@@ -47,7 +47,7 @@ const ISO_CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
  */
 export function fareMinorFor(cabinPriceMinor: number, passengerType: PassengerType): number {
   if (!Number.isInteger(cabinPriceMinor) || cabinPriceMinor < 0) {
-    throw FlightFailure.validation('priceMinor', 'must be a non-negative integer of minor units');
+    throw validationError('priceMinor', 'must be a non-negative integer of minor units');
   }
   if (passengerType !== 'infant') {
     return cabinPriceMinor;
@@ -74,14 +74,14 @@ export function extraBagFeeMinor(
   terms: BaggageTerms,
 ): number {
   if (extraBags.length > terms.maxExtraBags) {
-    throw FlightFailure.validation(
+    throw validationError(
       'extraBags',
       `must not exceed ${terms.maxExtraBags} per passenger`,
     );
   }
   for (const bag of extraBags) {
     if (!Number.isInteger(bag.weightKg) || bag.weightKg < 1 || bag.weightKg > terms.maxBagKg) {
-      throw FlightFailure.validation('extraBags.weightKg', `must be between 1 and ${terms.maxBagKg}`);
+      throw validationError('extraBags.weightKg', `must be between 1 and ${terms.maxBagKg}`);
     }
   }
   return extraBags.length * terms.extraBagPriceMinor;
@@ -132,7 +132,7 @@ export function ageYearsOn(dob: string, localDate: string): number {
     years -= 1;
   }
   if (years < 0) {
-    throw FlightFailure.validation('dob', 'must not be after the departure date');
+    throw validationError('dob', 'must not be after the departure date');
   }
   return years;
 }
@@ -159,15 +159,15 @@ export function passengerTypeOn(dob: string, localDepartureDate: string): Passen
  */
 export function validateComposition(types: readonly PassengerType[]): void {
   if (types.length === 0) {
-    throw FlightFailure.validation('passengerCounts', 'must contain at least one passenger');
+    throw validationError('passengerCounts', 'must contain at least one passenger');
   }
   const adults = types.filter((type) => type === 'adult').length;
   const infants = types.filter((type) => type === 'infant').length;
   if (adults === 0) {
-    throw FlightFailure.validation('passengerCounts', 'must contain at least one adult');
+    throw validationError('passengerCounts', 'must contain at least one adult');
   }
   if (infants > adults) {
-    throw FlightFailure.validation('passengerCounts', 'must not contain more infants than adults');
+    throw validationError('passengerCounts', 'must not contain more infants than adults');
   }
 }
 
@@ -178,7 +178,7 @@ export function assertPassengerTypeMatchesAge(
 ): void {
   const expected = passengerTypeOn(passenger.dob, localDepartureDate);
   if (expected !== passenger.passengerType) {
-    throw FlightFailure.validation(
+    throw validationError(
       'passengerType',
       `must be ${expected} for a date of birth of ${passenger.dob} on ${localDepartureDate}`,
     );
@@ -188,8 +188,13 @@ export function assertPassengerTypeMatchesAge(
 function parseCalendarDate(value: string, field: string): { year: number; month: number; day: number } {
   const match = ISO_CALENDAR_DATE.exec(value);
   if (!match) {
-    throw FlightFailure.validation(field, 'must be a YYYY-MM-DD calendar date');
+    throw validationError(field, 'must be a YYYY-MM-DD calendar date');
   }
   const [, year, month, day] = match;
   return { year: Number(year), month: Number(month), day: Number(day) };
+}
+
+/** AppError is the only error type a module raises (`docs/design/modules.md` 9). */
+function validationError(field: string, issue: string): AppError {
+  return new AppError('VALIDATION_FAILED', `${field} ${issue}.`, [{ field, issue }]);
 }

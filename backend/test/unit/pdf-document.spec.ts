@@ -1,5 +1,5 @@
-import { PdfDocumentService, type TicketBooking } from './pdf-document.service';
-import { escapeText, PDF_PAGE, PdfWriter } from './pdf-writer';
+import { PdfDocumentService, type TicketBooking } from '../../src/common/pdf/pdf-document.service';
+import { escapeText, PDF_PAGE, PdfWriter } from '../../src/common/pdf/pdf-writer';
 
 /**
  * `docs/design/modules.md` 10: FLT-23's e-ticket is a PDF, not JSON. These tests

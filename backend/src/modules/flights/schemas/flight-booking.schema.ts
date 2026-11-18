@@ -1,15 +1,13 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
+import { BOOKING_STATUSES, type BookingStatus } from '../../../common/enums/booking-status';
 import {
-  BOOKING_STATUSES,
   BOOKING_TYPES,
   CABIN_CLASSES,
   PASSENGER_TYPES,
-  type BookingStatus,
   type BookingType,
-  type PassengerType,
-} from '../booking.enums';
+} from '../flight-vocabulary';
 import type {
   BaggageSnapshot,
   ChangeHistoryEntry,
@@ -166,6 +164,9 @@ const ChangePendingSchema = new MongooseSchema<ChangePending>(
   },
   { _id: false },
 );
+
+/** The registration name every injector uses, so no lane spells it twice. */
+export const FLIGHT_BOOKING_MODEL = 'FlightBooking';
 
 @Schema({ collection: 'flight_bookings', timestamps: true, versionKey: false })
 export class FlightBookingModel {

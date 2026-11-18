@@ -10,12 +10,11 @@ import {
   IsString,
   Length,
   Matches,
-  Max,
   Min,
   ValidateNested,
 } from 'class-validator';
 
-import { PASSENGER_TYPES, type PassengerType } from '../booking.enums';
+import { PASSENGER_TYPES, type PassengerType } from '../flight-vocabulary';
 
 /**
  * FLT-19, FLT-21 — `POST /api/flight-bookings`.

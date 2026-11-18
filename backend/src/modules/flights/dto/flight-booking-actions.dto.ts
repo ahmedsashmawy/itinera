@@ -1,7 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, Min } from 'class-validator';
 
-import { BOOKING_GROUPS, type BookingGroup } from '../booking.enums';
+import { BOOKING_GROUPS, type BookingGroup } from '../flight-vocabulary';
 
 /**
  * FLT-26 — `POST /api/flight-bookings/:id/cancel`.

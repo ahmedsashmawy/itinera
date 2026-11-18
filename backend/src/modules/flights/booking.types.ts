@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 
-import type { BookingStatus, BookingType, CabinClass, PassengerType } from './booking.enums';
+import type { BookingStatus } from '../../common/enums/booking-status';
+import type { BookingType, CabinClass, PassengerType } from './flight-vocabulary';
 
 /**
  * The flight booking aggregate, field for field as `docs/design/data-model.md`

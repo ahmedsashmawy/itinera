@@ -9,7 +9,8 @@ import {
   Min,
 } from 'class-validator';
 
-import { CABIN_CLASSES, type CabinClass } from '../booking.enums';
+import { CABIN_CLASSES, type CabinClass } from '../flight-vocabulary';
+import { PageQueryDto } from '../../../common/pagination/pagination';
 
 /**
  * FLT-11, FLT-12, FLT-15 — `GET /api/flights/search`.
@@ -19,6 +20,10 @@ import { CABIN_CLASSES, type CabinClass } from '../booking.enums';
  *
  * The date is a calendar date at the departure airport, converted to a UTC range
  * by P1's timezone utility (`api-conventions.md` 8), not here.
+ *
+ * `api-conventions.md` 5 and `docs/plan/P4.md` 7: the request accepts
+ * `passengers` or `adults`/`children`/`infants`; required seats are
+ * `adults + children`, and an infant pays 10% of the fare and occupies no seat.
  */
 
 const ISO_CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -27,7 +32,7 @@ const IATA_CODE = /^[A-Z]{3}$/;
 export const FLIGHT_SORTS = ['price', 'duration', 'departure'] as const;
 export type FlightSort = (typeof FLIGHT_SORTS)[number];
 
-export class SearchFlightsQueryDto {
+export class SearchFlightsQueryDto extends PageQueryDto {
   /** `airports._id` is the IATA code (`api-conventions.md` 3). */
   @IsString()
   @Matches(IATA_CODE, { message: 'must be a three-letter IATA code' })
@@ -47,11 +52,31 @@ export class SearchFlightsQueryDto {
   @Matches(ISO_CALENDAR_DATE, { message: 'must be a YYYY-MM-DD calendar date' })
   returnDate?: string;
 
-  /** FLT-11: the number of passengers the seats must cover. */
+  /** FLT-11: the total number of passengers, when the client sends one figure. */
+  @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  passengers!: number;
+  passengers?: number;
+
+  /** FLT-12: the per-type form of the passenger count; infants take no seat. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  adults?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  children?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  infants?: number;
 
   /** FLT-12 (c): an optional cabin-class filter. */
   @IsOptional()
