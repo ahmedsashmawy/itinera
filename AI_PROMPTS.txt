@@ -238,3 +238,41 @@ How can I build the paged room status report for a hotel, add an idempotent demo
 
 How the output was used:
 I used the output for the status report in rooms.service.ts, the demo data in seed.service.ts, the hotels e2e specs and swagger-hotels.e2e-spec.ts, and documented the time zone and range rules in docs/api-conventions.md section 8. Hotel images, favourites and the itinerary PDF are not built because they depend on other lanes.
+Student: Ghamry
+Related Requirement: GEN-08
+
+Prompt:
+How should I structure a single media service in NestJS so magic-byte validation, a 5 MB limit and per-owner image caps live in one place, while the upload routes stay in the modules that own each resource?
+
+How the output was used:
+Created src/modules/media/ with MediaService.store/remove/urlsFor, the MediaUpload interceptor and the media schema. Kept every upload route out of the production module graph and verified rejection envelopes, owner caps and file removal in dedicated tests.
+
+Date: 2026-11-18
+Student: Ghamry
+Related Requirement: GEN-01, GEN-01-B
+
+Prompt:
+What is the cleanest way in NestJS to expose an unread counter in a paginated response and to drain queued notification emails on a leased schedule without ever failing the request that created the row?
+
+How the output was used:
+Added the notification read endpoints with meta.unreadCount, a file-based mail channel and a leased email dispatcher that retries failures and skips deactivated recipients. Adapted the read and write paths to the shared pagination and job-lease primitives already on the branch.
+
+Date: 2026-11-18
+Student: Ghamry
+Related Requirement: ACC-13, ACC-14, ACC-15, ACC-16, ACC-17, BON-01
+
+Prompt:
+How do I implement suspension separately from deactivation in a transactional NestJS admin module, and how should deactivating a provider release its open holds while keeping confirmed bookings valid?
+
+How the output was used:
+Created src/modules/admin/ with account moderation, moderator creation, read-only booking listing, per-provider analytics and provider lifecycle. Suspension revokes sessions in the admin transaction; deactivation releases pending-payment holds, notifies affected parties and writes the audit row, while deactivated accounts are refused reactivation.
+
+Date: 2026-11-18
+Student: Ghamry
+Related Requirement: GEN-07, GEN-09, GEN-10
+
+Prompt:
+What is a reliable way in a NestJS moderation service to make report decisions conditional and to keep parent aggregates correct when a review or a comment is hidden or deleted?
+
+How the output was used:
+Added the report intake and admin moderation endpoints with the admin role guard on the audit read. Each decision is conditional on the report status, and hiding or deleting a review recomputes hotel rating aggregates while deleting a comment updates the post counters.
