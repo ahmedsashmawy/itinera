@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AppError } from '../errors/app-error';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const WALL_CLOCK_PATTERN = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/;
 
 /**
  * GEN-06: the one timezone utility. No module converts a local date to UTC or
@@ -48,6 +49,40 @@ export class TimezoneService {
     return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`;
   }
 
+  /**
+   * FLT-03 / GEN-06: reads a suffix-free wall clock (`2026-12-01T10:00`) as a
+   * time in `ianaZone` and returns the UTC instant to store. The zone always
+   * comes from the airport record, so a client cannot pick one.
+   *
+   * The offset is resolved twice: the first pass lands on the wrong side of a
+   * DST boundary often enough that one pass is not trustworthy.
+   */
+  fromLocalDateTime(localDateTime: string, ianaZone: string): Date {
+    this.assertZone(ianaZone);
+    const { year, month, day, hour, minute } = this.parseLocalDateTime(localDateTime);
+
+    const wallClock = Date.UTC(year, month - 1, day, hour, minute);
+    const firstOffset = this.offsetMs(new Date(wallClock), ianaZone);
+    const firstCandidate = wallClock - firstOffset;
+    const secondOffset = this.offsetMs(new Date(firstCandidate), ianaZone);
+    return new Date(secondOffset === firstOffset ? firstCandidate : wallClock - secondOffset);
+  }
+
+  /**
+   * FLT-17 / GEN-06: the wall clock and zone an instant falls on in an airport,
+   * shaped for a detail response rather than for storage.
+   */
+  localPartsAt(instant: Date, ianaZone: string): { local: string; timeZone: string } {
+    this.assertZone(ianaZone);
+    this.assertInstant(instant);
+
+    const parts = this.partsAt(instant, ianaZone);
+    return {
+      local: `${parts.year}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}`,
+      timeZone: ianaZone,
+    };
+  }
+
   private assertInstant(instant: Date): void {
     if (!(instant instanceof Date) || Number.isNaN(instant.getTime())) {
       throw new AppError('VALIDATION_FAILED', 'Invalid instant.', [{ field: 'instant', issue: 'invalid date' }]);
@@ -70,6 +105,32 @@ export class TimezoneService {
       ]);
     }
     return { year, month, day };
+  }
+
+  private parseLocalDateTime(value: string): {
+    year: number;
+    month: number;
+    day: number;
+    hour: number;
+    minute: number;
+  } {
+    const match = WALL_CLOCK_PATTERN.exec(value);
+    if (!match) {
+      throw new AppError('VALIDATION_FAILED', 'Expected a local date-time in YYYY-MM-DDTHH:mm form.', [
+        { field: 'localDateTime', issue: `"${value}" is not YYYY-MM-DDTHH:mm` },
+      ]);
+    }
+
+    const { year, month, day } = this.parseDate(match[1]);
+    const hour = Number(match[2]);
+    const minute = Number(match[3]);
+    if (hour > 23 || minute > 59) {
+      throw new AppError('VALIDATION_FAILED', 'That local time does not exist.', [
+        { field: 'localDateTime', issue: 'hour must be 0-23 and minute 0-59' },
+      ]);
+    }
+
+    return { year, month, day, hour, minute };
   }
 
   private zonedMidnightToUtc(year: number, month: number, day: number, zone: string): Date {

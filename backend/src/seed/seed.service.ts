@@ -6,6 +6,8 @@ import { readFile } from 'fs/promises';
 import { Model } from 'mongoose';
 import { resolve } from 'path';
 import { PASSWORD_MESSAGE, passwordMeetsRule } from '../common/security/password.rules';
+import { TimezoneService } from '../common/timezone/timezone.service';
+import { Airline, Flight } from '../database/schemas/flight-catalog.schema';
 import {
   Airport,
   Attraction,
@@ -16,11 +18,30 @@ import { User, UserDocument } from '../database/schemas/user.schema';
 
 const DATA_DIR = resolve(process.cwd(), 'seed', 'data');
 
+/** The demo carrier P4 searches against; one row, keyed by its IATA code. */
+const DEMO_AIRLINE = {
+  name: 'EgyptAir',
+  code: 'MS',
+  isActive: true,
+  baggagePolicy: { freeBags: 1, maxBagKg: 23, extraBagPriceMinor: 2500, maxExtraBags: 2 },
+  cancellationTiers: [
+    { daysBefore: 14, refundPercent: 100 },
+    { daysBefore: 7, refundPercent: 75 },
+    { daysBefore: 2, refundPercent: 25 },
+  ],
+};
+
+/** Departure day offsets kept short so a seed run always yields upcoming flights. */
+const DEMO_FLIGHTS = [
+  { flightNumber: 'MS801', daysAhead: 2 },
+  { flightNumber: 'MS802', daysAhead: 3 },
+] as const;
+
 /**
  * `npm run seed` - idempotent (PLAN.md section 3).
- * Seeded here: the four reference collections and the admin from SEED_ADMIN_*.
- * Other lanes extend this module with their own demo rows (hotel, moderator,
- * flights, payments) and keep the same upsert-by-key rule.
+ * Seeded here: the four reference collections, the admin from SEED_ADMIN_*, and
+ * P3's demo airline and flights. Other lanes extend this module with their own
+ * demo rows (hotel, moderator, payments) and keep the same upsert-by-key rule.
  */
 @Injectable()
 export class SeedService {
@@ -32,6 +53,9 @@ export class SeedService {
     @InjectModel('Airport') private readonly airports: Model<Airport>,
     @InjectModel('Attraction') private readonly attractions: Model<Attraction>,
     @InjectModel(User.name) private readonly users: Model<UserDocument>,
+    @InjectModel('Airline') private readonly airlines: Model<Airline>,
+    @InjectModel('Flight') private readonly flights: Model<Flight>,
+    private readonly timezone: TimezoneService,
     private readonly config: ConfigService,
   ) {}
 
@@ -57,6 +81,86 @@ export class SeedService {
     }
 
     await this.seedAdmin(Boolean(options.resetAdmin));
+    await this.seedFlightCatalog();
+  }
+
+  /**
+   * P3's demo inventory so P4 search and hold tests have a real route. Both
+   * flights share CAI -> JFK and its cabins, and their counters start at
+   * capacity; a test that needs a full cabin fills it through a hold, which
+   * keeps `available + held <= capacity` true instead of seeding a fake
+   * counter.
+   *
+   * Idempotent: the airline is keyed by code, each flight by airline and
+   * number. A second run inserts nothing.
+   */
+  private async seedFlightCatalog(): Promise<void> {
+    const airline = await this.airlines.findOneAndUpdate(
+      { code: DEMO_AIRLINE.code },
+      {
+        $setOnInsert: {
+          ...DEMO_AIRLINE,
+          policyVersion: 1,
+        },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    ).exec();
+    if (!airline) return;
+
+    const [cairo, newYork] = await Promise.all([
+      this.airports.findById('CAI').lean().exec(),
+      this.airports.findById('JFK').lean().exec(),
+    ]);
+    if (!cairo || !newYork) {
+      this.logger.warn('Seed airports CAI/JFK are missing; skipped the demo flights.');
+      return;
+    }
+
+    let inserted = 0;
+    for (const { flightNumber, daysAhead } of DEMO_FLIGHTS) {
+      if (await this.flights.exists({ airlineId: airline._id, flightNumber })) continue;
+
+      const departureDate = new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10);
+      // Zones come from the seeded airport rows, never from a hard-coded offset.
+      const departureUtc = this.timezone.fromLocalDateTime(`${departureDate}T10:00`, cairo.timeZone);
+      const arrivalUtc = this.timezone.fromLocalDateTime(`${departureDate}T14:00`, newYork.timeZone);
+
+      await this.flights.create({
+        airlineId: airline._id,
+        flightNumber,
+        departureAirportId: cairo._id,
+        arrivalAirportId: newYork._id,
+        departureUtc,
+        arrivalUtc,
+        durationMin: Math.round((arrivalUtc.getTime() - departureUtc.getTime()) / 60_000),
+        status: 'scheduled',
+        cabins: [
+          {
+            cabinClass: 'economy',
+            capacity: 180,
+            available: 180,
+            held: 0,
+            priceMinor: 450_000,
+            freeBags: 1,
+            maxBagKg: 23,
+          },
+          {
+            cabinClass: 'business',
+            capacity: 20,
+            available: 20,
+            held: 0,
+            priceMinor: 900_000,
+            freeBags: 2,
+            maxBagKg: 32,
+          },
+        ],
+      });
+      inserted += 1;
+    }
+
+    this.logger.log(
+      `Flights: ${DEMO_FLIGHTS.length} demo rows (${inserted} inserted, ${DEMO_FLIGHTS.length - inserted} already present).`,
+    );
   }
 
   private async seedAdmin(resetAdmin: boolean): Promise<void> {

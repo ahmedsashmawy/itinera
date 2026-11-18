@@ -11,6 +11,7 @@ import { mongooseOptions } from './database/mongoose.config';
 import { AuditModule } from './modules/audit/audit.module';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { FlightsModule } from './modules/flights/flights.module';
 import { FxModule } from './modules/fx/fx.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ReferenceModule } from './modules/reference/reference.module';
@@ -39,6 +40,7 @@ import { UsersModule } from './modules/users/users.module';
     NotificationsModule,
     ReferenceModule,
     AirlinesModule,
+    FlightsModule,
     FxModule,
     AuthModule,
     UsersModule,
