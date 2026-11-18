@@ -180,3 +180,14 @@ Connect to my GitHub project and help me do my part (lane P4). Read docs/plan/P4
 How the output was used:
 Added the P4 Gate A contract on feature/FLT-22-flight-booking-contract: the flight_bookings schema with the two index rows and the OQ-3 partial unique reference, the aggregate types P7 imports, typed failures limited to the codes in api-conventions.md 6, the search, hold, completion, cancel and list DTOs, the inventory adapter with reserve, confirm, release and changeCapacity, the fare model with the infant 10% and baggage caps, and a dependency-free PDF writer behind eTicket and itinerary. The fare model and the PDF writer were run as 31 assertions before the commit (21 pricing, 10 PDF); the schema, DTOs and adapter were not compiled because backend/package.json does not exist yet, so they are reviewed by reading until P1's scaffold lands. Rejected the idea of a second renderer for the itinerary and of a stored booked counter.
 
+Date: 2026-11-18
+Student: Ali
+Tool: OpenCode
+Related Requirement: FLT-11, FLT-12, FLT-15, FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26
+
+Prompt:
+Connect to my GitHub project and wire my P4 flight lane into develop: rebase feature/FLT-22-flight-booking-contract onto origin/develop, build the flight search, hold, completion, list, detail, cancel and e-ticket routes, reuse P1's TransactionRunner, TimezoneService, Pagination, AppError and CurrencyService instead of local copies, move the specs to backend/test/unit, and implement Gate B vertical specs 2, 3, 4, 5 (booking half) and 7. Follow docs/PLAN.md section 7 and docs/api-conventions.md verbatim.
+
+How the output was used:
+Rebased the branch onto develop (PR #111) and restructured the lane into src/modules/flights. Added the search service and its controller, the booking vertical (hold and completion as two calls, list with upcoming/past/cancelled groups, detail, cancel preview then confirm, e-ticket PDF), the inventory adapter's confirm and release paths, and the FlightsModule wiring in AppModule with PdfDocumentService built from CurrencyService. Search now returns returnData and returnMeta beside data and meta and accepts passengers or adults/children/infants. Fixed release to discriminate on the held flag so an expired hold returns held seats while a cancelled confirmed booking returns sold seats, and made confirm clear the held flag without a status filter so P7 can transition first. Moved the pricing and PDF specs to test/unit, added tier-selection and refund unit tests, and added vertical specs 2, 3, 4, 5 (booking half) and 7 with a fixture that seeds airlines, airports and flights until P3's schemas land. npm run lint, npm run build, npm test (102 tests) and npm run e2e:vertical (22 tests) all pass.
+
