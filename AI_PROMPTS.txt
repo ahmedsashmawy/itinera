@@ -52,6 +52,16 @@ Help me compare our requirement IDs against endpoints.csv to summarize any route
 How the output was used:
 Used the summary to write docs/design/gap-report.md.
 
+Date: 2026-11-17
+Student: Tala
+Related Requirement: ITN-01
+
+Prompt:
+Help me draft the design specification for the itinerary aggregate: what is stored versus derived, the single pure recalculation rule for days, dates, city groups, and budget totals, read-time FX conversion with per-currency minor-unit exponents, public clone rules, route declaration order, and validation limits.
+
+How the output was used:
+Created docs/design/itineraries.md on branch docs/ITN-itinerary-design and verified the schema, six mandatory indexes, version-guarded reorder (409 VERSION_CONFLICT), budget composition, read-time FX conversion, public/clone rules, and route ordering against data-model.md section 20, PLAN.md section 7, and api-conventions.md.
+
 Date: 2026-11-18
 Student: Sayed
 Related Requirement: M1 planning
@@ -111,3 +121,13 @@ How can I boot the real NestJS app in Supertest against MongoMemoryReplSet, clea
 
 How the output was used:
 Added test/e2e/ and test/vertical/01-auth-cookies.e2e-spec.ts using deleteMany collection resets so Atlas readWrite users work too. The Swagger audit caught that addCookieAuth('access') needed the third securityName parameter to bind @ApiCookieAuth('access'), which I fixed in src/app.setup.ts.
+
+Date: 2026-11-18
+Student: Tala
+Related Requirement: ITN-09, ITN-25
+
+Prompt:
+How should I update docs/design/itineraries.md to match the updated cityGroups contract (groupIndex, cityId, fromDate, toDate, dayCount, dayIds, subtotalByCurrency) and ITN-25 query parameters (?groupIndex=&guests=&rooms=), while documenting why group subtotals stay per-currency and unconverted?
+
+How the output was used:
+Revised docs/design/itineraries.md across the header, cityGroups definition, recalculate() pseudocode, FX exception note, ITN-25 check-out rule, and resolved decisions, then checked the file to ensure no stale groups/checkOut/subtotalMinor references remained.
