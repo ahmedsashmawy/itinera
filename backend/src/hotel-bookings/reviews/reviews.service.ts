@@ -1,0 +1,280 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
+
+import { HotelBookingService } from '../booking/hotel-booking.service';
+import { StoredBooking } from '../booking/booking-view';
+import { RATING_MAX, RATING_MIN, REVIEW_COMMENT_MAX, REVIEW_REPLY_MAX } from '../hotel-booking.enums';
+import { HOTEL_MODEL, HotelRecord, hotelRatingUpdate } from '../hotel-fields';
+import { HotelFailure } from '../hotel-failure';
+import { isDuplicateKey, toObjectId } from '../ids';
+import { normalizePage, Page, PAGE_SIZE, pageOf, pageSkip } from '../pagination';
+import { REVIEW_MODEL, ReviewModel } from '../schemas/review.schema';
+import { TRANSACTIONS, Transactions } from '../transactions';
+
+interface StoredReview {
+  _id: Types.ObjectId;
+  hotelId: Types.ObjectId;
+  bookingId: Types.ObjectId;
+  userId: Types.ObjectId;
+  rating: number;
+  comment?: string;
+  reply?: { body: string; moderatorId: Types.ObjectId; at: Date } | null;
+  isHidden: boolean;
+  createdAt: Date;
+}
+
+export interface ReviewView {
+  id: string;
+  hotelId: string;
+  bookingId: string;
+  // TODO(P1): author name, or "Deleted user" for a deactivated author (ACC-12), once users land.
+  userId: string;
+  rating: number;
+  comment?: string;
+  reply?: { body: string; at: Date };
+  createdAt: Date;
+}
+
+/**
+ * HTL-24: `{ data, meta }` as every list, plus the hotel's rating summary.
+ * The extra `rating` key is outside the envelope `api-conventions.md` 5 fixes,
+ * so it needs P5's sign-off; the alternative is reading it from P5's hotel detail.
+ */
+export type HotelReviewsPage = Page<ReviewView> & { rating: { average: number; count: number } };
+
+function toReviewView(review: StoredReview): ReviewView {
+  return {
+    id: String(review._id),
+    hotelId: String(review.hotelId),
+    bookingId: String(review.bookingId),
+    userId: String(review.userId),
+    rating: review.rating,
+    ...(review.comment !== undefined && { comment: review.comment }),
+    ...(review.reply && { reply: { body: review.reply.body, at: review.reply.at } }),
+    createdAt: review.createdAt,
+  };
+}
+
+function assertRating(rating: unknown): void {
+  if (!Number.isInteger(rating) || (rating as number) < RATING_MIN || (rating as number) > RATING_MAX) {
+    throw HotelFailure.validation('rating', `must be a whole number from ${RATING_MIN} to ${RATING_MAX}`);
+  }
+}
+
+function cleanComment(comment: string): string {
+  const trimmed = comment.trim();
+  if (trimmed.length > REVIEW_COMMENT_MAX) {
+    throw HotelFailure.validation('comment', `must be at most ${REVIEW_COMMENT_MAX} characters`);
+  }
+  return trimmed;
+}
+
+/** Rounded for display and for the rating filter; the count is exact. */
+function roundAverage(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * HTL-23, HTL-24, HTL-26. Each write recalculates the hotel's rating in the
+ * same transaction, so the stored average never disagrees with the reviews.
+ */
+@Injectable()
+export class HotelReviewsService {
+  constructor(
+    @InjectModel(REVIEW_MODEL) private readonly reviews: Model<ReviewModel>,
+    @InjectModel(HOTEL_MODEL) private readonly hotels: Model<HotelRecord>,
+    private readonly bookingService: HotelBookingService,
+    @Inject(TRANSACTIONS) private readonly transactions: Transactions,
+  ) {}
+
+  /**
+   * HTL-23: one review per Completed reservation, however many rooms it has.
+   * A Confirmed stay whose check-out has already passed is completed first, so
+   * the completion job's lag never refuses an eligible guest.
+   */
+  async createReview(
+    bookingId: Types.ObjectId | string,
+    userId: Types.ObjectId | string,
+    input: { rating: number; comment?: string },
+    now: Date = new Date(),
+  ): Promise<ReviewView> {
+    assertRating(input.rating);
+    const comment = input.comment === undefined ? undefined : cleanComment(input.comment);
+
+    return this.transactions.run(async (session) => {
+      const booking = await this.bookingService.ownBooking(bookingId, userId, session);
+      const status = await this.statusAfterLazyCompletion(booking, now, session);
+      if (status !== 'completed') {
+        throw HotelFailure.reviewNotEligible(String(booking._id), status);
+      }
+
+      let created: StoredReview;
+      try {
+        const [doc] = await this.reviews.create(
+          [
+            {
+              hotelId: booking.hotelId,
+              bookingId: booking._id,
+              userId: booking.userId,
+              rating: input.rating,
+              ...(comment !== undefined && comment !== '' && { comment }),
+            },
+          ],
+          { session },
+        );
+        created = doc.toObject() as StoredReview;
+      } catch (err) {
+        // The unique bookingId index is the guarantee, not a prior read.
+        if (isDuplicateKey(err, 'bookingId')) throw HotelFailure.reviewExists(String(booking._id));
+        throw err;
+      }
+
+      await this.recalculateHotelRating(booking.hotelId, session);
+      return toReviewView(created);
+    });
+  }
+
+  /** HTL-23: the author changes the rating, the comment, or both; `comment: null` removes it. */
+  async updateReview(
+    reviewId: Types.ObjectId | string,
+    userId: Types.ObjectId | string,
+    input: { rating?: number; comment?: string | null },
+  ): Promise<ReviewView> {
+    if (input.rating === undefined && input.comment === undefined) {
+      throw HotelFailure.validation('rating', 'or comment must be given');
+    }
+    if (input.rating !== undefined) assertRating(input.rating);
+    const comment = typeof input.comment === 'string' ? cleanComment(input.comment) : input.comment;
+    const removeComment = comment === null || comment === '';
+
+    return this.transactions.run(async (session) => {
+      const review = await this.authoredReview(reviewId, userId, session);
+      const updated = await this.reviews
+        .findOneAndUpdate(
+          { _id: review._id },
+          {
+            ...((input.rating !== undefined || (comment !== undefined && !removeComment)) && {
+              $set: {
+                ...(input.rating !== undefined && { rating: input.rating }),
+                ...(comment !== undefined && !removeComment && { comment }),
+              },
+            }),
+            ...(removeComment && { $unset: { comment: 1 } }),
+          },
+          { session, new: true, runValidators: true },
+        )
+        .lean<StoredReview>();
+      await this.recalculateHotelRating(review.hotelId, session);
+      return toReviewView(updated!);
+    });
+  }
+
+  /** HTL-23: the author deletes the review; the hotel's rating drops it. */
+  async deleteReview(reviewId: Types.ObjectId | string, userId: Types.ObjectId | string): Promise<void> {
+    await this.transactions.run(async (session) => {
+      const review = await this.authoredReview(reviewId, userId, session);
+      await this.reviews.deleteOne({ _id: review._id }, { session });
+      await this.recalculateHotelRating(review.hotelId, session);
+    });
+  }
+
+  /** HTL-24: public; newest first, hidden reviews excluded, 10 per page. */
+  async listHotelReviews(hotelId: Types.ObjectId | string, page?: number): Promise<HotelReviewsPage> {
+    const id = toObjectId(hotelId, 'hotelId');
+    const hotel = await this.hotels.findById(id).lean<HotelRecord>();
+    if (!hotel) throw HotelFailure.notFound('Hotel');
+
+    const current = normalizePage(page);
+    const visible = { hotelId: id, isHidden: false };
+    const total = await this.reviews.countDocuments(visible);
+    const rows = await this.reviews
+      .find(visible)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(pageSkip(current))
+      .limit(PAGE_SIZE)
+      .lean<StoredReview[]>();
+
+    return {
+      ...pageOf(rows.map(toReviewView), current, total),
+      rating: { average: hotel.ratingAvg, count: hotel.ratingCount },
+    };
+  }
+
+  /**
+   * HTL-26 (bonus): one reply, by the moderator of the review's hotel.
+   * TODO(P1): the controller passes the moderator's id and assigned hotel from the session.
+   * A hidden review cannot be seen by the moderator, so it is NOT_FOUND; its reply hides with it.
+   */
+  async replyToReview(
+    reviewId: Types.ObjectId | string,
+    moderatorId: Types.ObjectId | string,
+    assignedHotelId: Types.ObjectId | string | undefined,
+    body: string,
+    now: Date = new Date(),
+  ): Promise<ReviewView> {
+    const text = body.trim();
+    if (text.length === 0 || text.length > REVIEW_REPLY_MAX) {
+      throw HotelFailure.validation('body', `must be 1 to ${REVIEW_REPLY_MAX} characters`);
+    }
+    const id = toObjectId(reviewId, 'reviewId');
+    const review = await this.reviews.findOne({ _id: id, isHidden: false }).lean<StoredReview>();
+    if (!review) throw HotelFailure.notFound('Review');
+    if (assignedHotelId === undefined || String(assignedHotelId) !== String(review.hotelId)) {
+      throw HotelFailure.forbidden('Only the moderator of this hotel can reply to its reviews.');
+    }
+
+    // Conditional on no reply yet, so two concurrent replies cannot both land.
+    const updated = await this.reviews
+      .findOneAndUpdate(
+        { _id: id, reply: null },
+        { $set: { reply: { body: text, moderatorId: toObjectId(moderatorId, 'moderatorId'), at: now } } },
+        { new: true, runValidators: true },
+      )
+      .lean<StoredReview>();
+    if (!updated) {
+      throw new HotelFailure('DUPLICATE', 'That review already has a reply.', [{ reviewId: String(id) }]);
+    }
+    return toReviewView(updated);
+  }
+
+  /**
+   * The hotel's average and count over its visible reviews (hidden ones are
+   * excluded: CLAUDE.md open question 6, default). Exported for P2: GEN-10
+   * hiding or deleting a review must call this in the same transaction.
+   */
+  async recalculateHotelRating(hotelId: Types.ObjectId, session: ClientSession | null): Promise<void> {
+    const [summary] = await this.reviews
+      .aggregate<{ average: number; count: number }>([
+        { $match: { hotelId, isHidden: false } },
+        { $group: { _id: null, average: { $avg: '$rating' }, count: { $sum: 1 } } },
+      ])
+      .session(session);
+    await this.hotels.updateOne(
+      { _id: hotelId },
+      hotelRatingUpdate(summary ? roundAverage(summary.average) : 0, summary?.count ?? 0),
+      { session: session ?? undefined },
+    );
+  }
+
+  private async statusAfterLazyCompletion(booking: StoredBooking, now: Date, session: ClientSession): Promise<string> {
+    if (booking.status !== 'confirmed') return booking.status;
+    const hotel = await this.hotels.findById(booking.hotelId).session(session).lean<HotelRecord>();
+    if (!hotel) return booking.status;
+    return (await this.bookingService.completeIfFinished(booking, hotel, now, session)) ? 'completed' : booking.status;
+  }
+
+  /** NOT_FOUND when absent; FORBIDDEN when it is someone else's, since reviews are public. */
+  private async authoredReview(
+    reviewId: Types.ObjectId | string,
+    userId: Types.ObjectId | string,
+    session: ClientSession,
+  ): Promise<StoredReview> {
+    const review = await this.reviews.findById(toObjectId(reviewId, 'reviewId')).session(session).lean<StoredReview>();
+    if (!review) throw HotelFailure.notFound('Review');
+    if (String(review.userId) !== String(toObjectId(userId, 'userId'))) {
+      throw HotelFailure.forbidden('Only the author can change this review.');
+    }
+    return review;
+  }
+}

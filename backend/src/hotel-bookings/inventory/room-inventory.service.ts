@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 
 import { HotelFailure } from '../hotel-failure';
+import { isDuplicateKey, toObjectId } from '../ids';
 import { HOTEL_BOOKING_MODEL, HotelBookingModel } from '../schemas/hotel-booking.schema';
 import { ROOM_NIGHT_MODEL, RoomNightModel } from '../schemas/room-night.schema';
 import { isRoomOpenForStay, occupiedFilter } from './availability';
@@ -53,16 +54,6 @@ type BookingKeys = Pick<HotelBookingModel, 'status' | 'hotelId' | 'checkIn' | 'c
   rooms: Array<{ roomId: Types.ObjectId }>;
 };
 
-const DUPLICATE_KEY = 11000;
-
-function toObjectId(value: Types.ObjectId | string, field: string): Types.ObjectId {
-  if (value instanceof Types.ObjectId) return value;
-  if (!Types.ObjectId.isValid(value)) {
-    throw HotelFailure.validation(field, 'must be a 24-character hex id');
-  }
-  return new Types.ObjectId(value);
-}
-
 function stayNights(from: string, to: string): string[] {
   if (!isCalendarDate(from) || !isCalendarDate(to)) {
     throw HotelFailure.validation('checkIn', 'and checkOut must be YYYY-MM-DD dates');
@@ -72,14 +63,6 @@ function stayNights(from: string, to: string): string[] {
     throw HotelFailure.validation('checkOut', 'must be after checkIn');
   }
   return nights;
-}
-
-function isDuplicateKey(err: unknown): boolean {
-  const e = err as { code?: number; writeErrors?: Array<{ code?: number; err?: { code?: number } }> };
-  return (
-    e?.code === DUPLICATE_KEY ||
-    (e?.writeErrors ?? []).some((w) => w.code === DUPLICATE_KEY || w.err?.code === DUPLICATE_KEY)
-  );
 }
 
 @Injectable()

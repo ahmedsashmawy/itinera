@@ -1,0 +1,195 @@
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import mongoose, { Connection, Types } from 'mongoose';
+
+import { HotelFailure } from '../hotel-failure';
+import { addHotel, addRoom, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from '../testing/fixtures';
+import { HotelReservationsService } from './reservations.service';
+
+jest.setTimeout(120_000);
+
+let replSet: MongoMemoryReplSet;
+let conn: Connection;
+let models: TestModels;
+let kit: BookingTestKit;
+let reservations: HotelReservationsService;
+
+const alice = new Types.ObjectId();
+const bob = new Types.ObjectId();
+const MINUTE = 60_000;
+
+beforeAll(async () => {
+  replSet = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
+  conn = await mongoose.createConnection(replSet.getUri('reservations_test')).asPromise();
+  models = await registerModels(conn);
+});
+
+afterAll(async () => {
+  await conn?.close();
+  await replSet?.stop();
+});
+
+beforeEach(async () => {
+  await clearModels(models);
+  kit = bookingKit(conn, models);
+  reservations = new HotelReservationsService(models.bookings, models.hotels, kit.bookingService);
+});
+
+async function failureOf(promise: Promise<unknown>): Promise<HotelFailure> {
+  try {
+    await promise;
+  } catch (err) {
+    expect(err).toBeInstanceOf(HotelFailure);
+    return err as HotelFailure;
+  }
+  throw new Error('expected a failure');
+}
+
+async function book(
+  userId: Types.ObjectId,
+  hotelId: Types.ObjectId,
+  checkIn: string,
+  checkOut: string,
+  opts: { confirm?: boolean; now?: Date } = {},
+) {
+  const room = await addRoom(models, hotelId);
+  const view = await kit.bookingService.createHold(
+    userId,
+    { hotelId: String(hotelId), checkIn, checkOut, rooms: [{ roomId: String(room._id), adults: 2, childAges: [] }] },
+    opts.now,
+  );
+  if (opts.confirm !== false) await kit.bookingService.confirmAfterPayment(view.id, new Types.ObjectId());
+  return view.id;
+}
+
+describe('listMine (HTL-20)', () => {
+  it('groups Upcoming, Past (completed and expired) and Cancelled, in a useful order', async () => {
+    const hotel = await addHotel(models);
+    const upcomingLater = await book(alice, hotel._id, '2030-06-01', '2030-06-03');
+    const upcomingSoon = await book(alice, hotel._id, '2030-05-01', '2030-05-03');
+    const pending = await book(alice, hotel._id, '2030-07-01', '2030-07-02', { confirm: false });
+    const completed = await book(alice, hotel._id, '2030-01-01', '2030-01-03');
+    await kit.bookingService.completeFinishedStays(new Date('2030-02-01T00:00:00Z'));
+    const expired = await book(alice, hotel._id, '2030-08-01', '2030-08-02', {
+      confirm: false,
+      now: new Date(Date.now() - 20 * MINUTE),
+    });
+    await kit.bookingService.expireLapsedHolds();
+    const cancelled = await book(alice, hotel._id, '2030-09-01', '2030-09-02');
+    await kit.bookingService.cancel(cancelled, alice, new Date('2030-03-01T00:00:00Z'));
+    await book(bob, hotel._id, '2030-05-01', '2030-05-02');
+
+    const groups = await reservations.listMine(alice, new Date('2030-03-01T00:00:00Z'));
+    expect(groups.upcoming.map((b) => b.id)).toEqual([upcomingSoon, upcomingLater, pending]);
+    expect(groups.past.map((b) => b.id)).toEqual([expired, completed]);
+    expect(groups.cancelled.map((b) => b.id)).toEqual([cancelled]);
+  });
+
+  it('a Confirmed stay whose check-out passed shows as Past before the job completes it', async () => {
+    const hotel = await addHotel(models);
+    const id = await book(alice, hotel._id, '2030-05-01', '2030-05-03');
+    const groups = await reservations.listMine(alice, new Date('2030-05-04T00:00:00Z'));
+    expect(groups.past.map((b) => b.id)).toEqual([id]);
+    expect(groups.past[0].status).toBe('confirmed');
+  });
+
+  it('each item carries reference, hotel, rooms, dates, guests, total and status', async () => {
+    const hotel = await addHotel(models, { name: 'Nile View' });
+    await book(alice, hotel._id, '2030-05-01', '2030-05-03');
+    const [item] = (await reservations.listMine(alice, new Date('2030-03-01T00:00:00Z'))).upcoming;
+    expect(item).toMatchObject({
+      status: 'confirmed',
+      hotel: { id: String(hotel._id), name: 'Nile View', timeZone: 'UTC' },
+      checkIn: '2030-05-01',
+      checkOut: '2030-05-03',
+      nights: 2,
+      guests: { adults: 2, children: 0 },
+      totalMinor: 20_000,
+    });
+    expect(item.reference).toMatch(/^HB-/);
+    expect(item.rooms).toHaveLength(1);
+  });
+});
+
+describe('getMine (HTL-20, HTL-17, HTL-21)', () => {
+  it('returns full details with the cancellation preview for a Confirmed booking', async () => {
+    const hotel = await addHotel(models);
+    const id = await book(alice, hotel._id, '2030-05-01', '2030-05-03');
+    const details = await reservations.getMine(id, alice, new Date('2030-04-01T00:00:00Z'));
+    expect(details.id).toBe(id);
+    expect(details.cancellationPreview).toMatchObject({ allowed: true, refundPercent: 100, refundMinor: 20_000 });
+  });
+
+  it('has no preview for a booking that is not Confirmed', async () => {
+    const hotel = await addHotel(models);
+    const id = await book(alice, hotel._id, '2030-05-01', '2030-05-03', { confirm: false });
+    expect((await reservations.getMine(id, alice)).cancellationPreview).toBeUndefined();
+  });
+
+  it("another user's booking is NOT_FOUND", async () => {
+    const hotel = await addHotel(models);
+    const id = await book(alice, hotel._id, '2030-05-01', '2030-05-03');
+    expect((await failureOf(reservations.getMine(id, bob))).code).toBe('NOT_FOUND');
+  });
+});
+
+describe('listForHotel (HTL-22)', () => {
+  it('a moderator of another hotel is refused', async () => {
+    const hotel = await addHotel(models);
+    const other = await addHotel(models);
+    expect((await failureOf(reservations.listForHotel(hotel._id, other._id))).code).toBe('FORBIDDEN');
+    expect((await failureOf(reservations.listForHotel(hotel._id, undefined))).code).toBe('FORBIDDEN');
+  });
+
+  it("shows guest, dates, rooms and status of this hotel's reservations only", async () => {
+    const hotel = await addHotel(models);
+    const other = await addHotel(models);
+    const id = await book(alice, hotel._id, '2030-05-01', '2030-05-03');
+    await book(bob, other._id, '2030-05-01', '2030-05-03');
+
+    const page = await reservations.listForHotel(hotel._id, String(hotel._id));
+    expect(page.meta).toEqual({ page: 1, limit: 10, total: 1, totalPages: 1 });
+    expect(page.data[0]).toMatchObject({
+      id,
+      status: 'confirmed',
+      guest: { userId: String(alice) },
+      checkIn: '2030-05-01',
+      checkOut: '2030-05-03',
+    });
+  });
+
+  it('filters by status and by overlapping dates', async () => {
+    const hotel = await addHotel(models);
+    const may = await book(alice, hotel._id, '2030-05-01', '2030-05-03');
+    const june = await book(alice, hotel._id, '2030-06-01', '2030-06-03', { confirm: false });
+
+    const byStatus = await reservations.listForHotel(hotel._id, hotel._id, { status: 'pending_payment' });
+    expect(byStatus.data.map((r) => r.id)).toEqual([june]);
+
+    // The May stay's last night is 05-02; it checks out on 05-03, so a range starting on 05-03 does not include it.
+    const byDates = await reservations.listForHotel(hotel._id, hotel._id, { from: '2030-05-02', to: '2030-05-31' });
+    expect(byDates.data.map((r) => r.id)).toEqual([may]);
+    const afterCheckout = await reservations.listForHotel(hotel._id, hotel._id, { from: '2030-05-03', to: '2030-05-31' });
+    expect(afterCheckout.data).toEqual([]);
+  });
+
+  it('pages 10 at a time, and an empty page is data [] with meta', async () => {
+    const hotel = await addHotel(models);
+    for (let day = 1; day <= 12; day++) {
+      const d = String(day).padStart(2, '0');
+      await book(alice, hotel._id, `2030-05-${d}`, `2030-05-${String(day + 1).padStart(2, '0')}`, { confirm: false });
+    }
+    const first = await reservations.listForHotel(hotel._id, hotel._id, { page: 1 });
+    const second = await reservations.listForHotel(hotel._id, hotel._id, { page: 2 });
+    const third = await reservations.listForHotel(hotel._id, hotel._id, { page: 3 });
+    expect(first.data).toHaveLength(10);
+    expect(second.data).toHaveLength(2);
+    expect(second.meta).toEqual({ page: 2, limit: 10, total: 12, totalPages: 2 });
+    expect(third).toEqual({ data: [], meta: { page: 3, limit: 10, total: 12, totalPages: 2 } });
+  });
+
+  it('rejects a reversed date range', async () => {
+    const hotel = await addHotel(models);
+    const failure = await failureOf(reservations.listForHotel(hotel._id, hotel._id, { from: '2030-06-01', to: '2030-05-01' }));
+    expect(failure.code).toBe('VALIDATION_FAILED');
+  });
+});

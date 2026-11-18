@@ -64,8 +64,27 @@ export class HotelFailure extends Error {
     );
   }
 
+  /** `modules.md` 9: checked from the hotel's isActive before `reserve`. */
+  static providerDeactivated(hotelId: string): HotelFailure {
+    return new HotelFailure('PROVIDER_DEACTIVATED', 'That hotel is not taking bookings.', [{ hotelId }]);
+  }
+
+  /**
+   * HTL-21 refusal: not Confirmed, or on/after the check-in date.
+   * `api-conventions.md` 9 says a refused transition is a 409 with the current
+   * status in details, but no canonical code names it; VALIDATION_FAILED is the
+   * closest existing code until P5 decides (do not add one here).
+   */
+  static notCancellable(bookingId: string, currentStatus: string, issue: string): HotelFailure {
+    return new HotelFailure('VALIDATION_FAILED', `That reservation cannot be cancelled: ${issue}.`, [
+      { bookingId, currentStatus, issue },
+    ]);
+  }
+
   /** Raised by `confirm` when the hold's rows are no longer all there to flip. */
-  static holdExpired(bookingId: string): HotelFailure {
-    return new HotelFailure('HOLD_EXPIRED', 'That hold has expired.', [{ bookingId }]);
+  static holdExpired(bookingId: string, currentStatus?: string): HotelFailure {
+    return new HotelFailure('HOLD_EXPIRED', 'That hold has expired.', [
+      { bookingId, ...(currentStatus !== undefined && { currentStatus }) },
+    ]);
   }
 }
