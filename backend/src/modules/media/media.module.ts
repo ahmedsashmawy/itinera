@@ -16,3 +16,6 @@ import { Media, MediaSchema } from './schemas/media.schema';
   exports: [MediaService],
 })
 export class MediaModule {}
+
+/** The one upload interceptor every owning lane reuses. */
+export { MediaUpload } from './media-upload.interceptor';
