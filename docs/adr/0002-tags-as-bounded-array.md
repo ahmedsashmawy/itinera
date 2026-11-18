@@ -35,4 +35,4 @@ There is no tags collection and no post_tags join.
 ## References
 
 - `docs/PLAN.md` section 5 (posts, indexes) and section 6 (blog rules)
-- `docs/api-conventions.md` section 5
+- `docs/api-conventions.md` sections 5 (lists) and 12 (paths)

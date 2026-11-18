@@ -4,12 +4,12 @@ Milestone 1 of Software Project I (Winter 2026): a NestJS + MongoDB backend for 
 
 | | |
 |---|---|
-| Team | 8 members, Sayed (P5) leads |
+| Team | 8 members, Sayed (P1) leads |
 | M1 — backend | Friday 20/11/2026 |
 | M2 — frontend | Friday 11/12/2026 |
 | Scope | 104 mandatory requirements (169 points), 11 bonus (21 points), 141 routes |
 
-**State:** documents and seed data only — no `package.json` yet. The application lands at Gate A, 17/11 22:00. Once `backend/package.json` exists, everything below is live.
+**State:** contracts, data model, ADRs, and seed CSVs are finalized — no `backend/package.json` on `develop` yet. Once `backend/package.json` lands, everything below is live.
 
 ## Where the truth lives
 
@@ -40,7 +40,7 @@ npm run start:dev
 
 Run everything from `backend/`: the env file, `UPLOAD_DIR` and the mail outbox resolve from the working directory. `package.json` is the authority on script names; `seed` and `e2e:vertical` are the two the plan fixes.
 
-**Atlas.** One user with read/write on the application database, never an Atlas admin. Allowlist your IP, or `0.0.0.0/0` for the build week. `MONGODB_URI` is the SRV string with the database name in the path; P5 shares it privately. An M0 is a three-node replica set, which is what makes `withTransaction` available — `Transaction numbers are only allowed on a replica set member or mongos` means the URI points at a standalone server, not a code fault.
+**Atlas.** One user with read/write on the application database, never an Atlas admin. Allowlist your IP, or `0.0.0.0/0` for the build week. `MONGODB_URI` is the SRV string with the database name in the path; Sayed shares it privately. An M0 is a three-node replica set, which is what makes `withTransaction` available — `Transaction numbers are only allowed on a replica set member or mongos` means the URI points at a standalone server, not a code fault.
 
 **Stripe.** `winget install Stripe.StripeCLI`, `stripe login`, then `stripe listen --forward-to localhost:3000/api/payments/webhook`. The `whsec_...` it prints is `STRIPE_WEBHOOK_SECRET` — per device, not the dashboard value. One member runs it at a time, or every event is processed twice. Test card `4242 4242 4242 4242`, any future expiry and CVC.
 
@@ -101,10 +101,10 @@ Smoke test in Swagger: log in as the admin (two httpOnly cookies), `GET /api/aut
 ## Working on it
 
 - Read your lane file first: `docs/plan/P<n>.md` — your requirements, routes, days and dependencies.
-- `feature/<ID>-<description>` from the latest `develop`; PR into `develop`; P5 reviews. Never commit to `develop` or `main`; `main` takes one merge commit at release.
+- `feature/<ID>-<description>` from the latest `develop`; PR into `develop`; Sayed reviews (Mohannad from P5 reviews Sayed's own PRs). Never commit to `develop` or `main`; `main` takes one merge commit at release.
 - Conventional Commits, and every member commits on each of the four build days.
 - `AI_PROMPTS.txt`: one appended entry per change, template at the top of the file, earlier entries never rewritten (`merge=union` in `.gitattributes`). No secrets in a prompt.
-- `PLAN.md` §7 is the contract — minor units, UTC instants with zones, one error envelope, page size 10, one auth matrix — and is pasted verbatim into prompts.
+- `PLAN.md` §7 is the shared contract — minor units, UTC instants with zones, one error envelope, page size 10, one auth matrix.
 
 ```bash
 git checkout develop && git pull

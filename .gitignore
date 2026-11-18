@@ -1,8 +1,13 @@
 # dependencies and build output
 node_modules/
 dist/
+build/
+.next/
+out/
 coverage/
 *.tsbuildinfo
+.cache/
+.eslintcache
 
 # environment
 .env
@@ -12,14 +17,23 @@ coverage/
 # runtime output
 backend/tmp/
 backend/uploads/
+tmp/
+uploads/
 *.log
 
 # 12 MB of page renders; the PDF and the workbook are committed instead
 docs/requirements/Project Description PNGs/
 
-# agent workspace
+# editors and local tools
 .opencode/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
 
-# OS noise
+# OS and Office lock files
 .DS_Store
 Thumbs.db
+Desktop.ini
+~$*

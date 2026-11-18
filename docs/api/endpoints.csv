@@ -37,7 +37,7 @@ POST,/api/posts/:id/like,BLG-06,BLG-06,P7,Blog,section8-mandatory
 GET,/api/posts/mine,BLG-03,BLG-03,P7,Blog,section8-mandatory
 GET,/api/tags,BLG-08,BLG-08,P7,Blog,convenience
 GET,/api/tags/:tag/posts,BLG-08,BLG-08,P7,Blog,section8-mandatory
-GET,/api/admin/analytics,BON-01,BON-01,P2,Cross-cutting,added-bonus
+GET,/api/admin/analytics,BON-01,BON-01,P2,Accounts & Admin,added-bonus
 GET,/api/admin/audit-logs,GEN-07,GEN-07,P2,Cross-cutting,section8-mandatory
 DELETE,/api/admin/content/:type/:id,GEN-10,GEN-10,P2,Cross-cutting,section8-mandatory
 PATCH,/api/admin/content/:type/:id/hide,GEN-10,GEN-10,P2,Cross-cutting,added-mandatory

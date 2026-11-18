@@ -140,7 +140,7 @@ Total IDs with no route, mandatory and bonus, is 18: the 17 above plus GEN-01-B.
 
 No bonus issue is open. `pwsh ./scripts/open-issues.ps1 -Bonus` opens the 11 when the bonus is unlocked, in the order in `docs/plan/README.md`.
 
-One documentation conflict: `PLAN.md` section 0.1 item 7 says "GEN-01-B stays a comment on GEN-01", while section 3 says the 11 bonus issues include GEN-01-B. The approved issue set follows section 3, and `docs/plan/README.md` lists GEN-01-B as bonus 8. Section 0.1 item 7 is stale and should be corrected the next time `PLAN.md` is edited; this report does not edit it.
+Note: `PLAN.md` section 0.1 item 7 previously stated "GEN-01-B stays a comment on GEN-01" while section 3 and `docs/plan/README.md` treated it as bonus issue #8; `PLAN.md` 0.1 item 7 has been aligned with section 3 and `docs/plan/README.md`.
 
 ## 8. Checks that found no gap
 
@@ -166,5 +166,5 @@ One documentation conflict: `PLAN.md` section 0.1 item 7 says "GEN-01-B stays a 
 ## 9. Limits
 
 - The route table is the contract: `endpoints.csv`. A requirement whose endpoint is missing from the CSV would be invisible here, so the CSV and `PLAN.md` section 1 were reconciled first; they agree at 141.
-- `docs/design/data-model.md` has 12 open questions that block field-level work. They are data-model decisions, not coverage gaps, and are tracked there rather than duplicated here.
+- `docs/design/data-model.md` originally logged 12 open questions (`OQ-1` to `OQ-12`); those decisions are now resolved in `docs/design/data-model.md` under **Resolved design decisions** and synced into `docs/PLAN.md`.
 - The TA is not a collaborator yet; read access is added after the team, not before. This affects visibility, not coverage.
