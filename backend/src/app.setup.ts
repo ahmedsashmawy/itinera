@@ -7,6 +7,12 @@ import { existsSync } from 'fs';
 import { resolve } from 'path';
 
 const SEED_IMAGES_DIR = resolve(process.cwd(), 'seed', 'images');
+const UPLOADS_DIR = resolve(process.cwd(), configUploadDir());
+
+/** UPLOAD_DIR is validated by validateEnv; this is only used to resolve the static mount. */
+function configUploadDir(): string {
+  return process.env.UPLOAD_DIR?.trim() || './uploads';
+}
 
 /**
  * Shared HTTP configuration used by both main.ts and the e2e test harness so
@@ -29,6 +35,10 @@ export function configureApp(app: INestApplication): void {
   if (existsSync(SEED_IMAGES_DIR)) {
     app.use('/uploads/seed', express.static(SEED_IMAGES_DIR));
   }
+  // Mount the specific seed path first so /uploads/seed/<name> is never shadowed.
+  if (existsSync(UPLOADS_DIR)) {
+    app.use('/uploads', express.static(UPLOADS_DIR));
+  }
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Travel Planning & Booking Platform API')
@@ -40,6 +50,10 @@ export function configureApp(app: INestApplication): void {
     .addTag('Auth')
     .addTag('Users')
     .addTag('Admin')
+    .addTag('Notifications')
+    .addTag('Reports')
+    .addTag('Media')
+    .addTag('Audit')
     .addTag('Reference')
     .addTag('Flights')
     .addTag('Hotels')

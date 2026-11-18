@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { ClientSession, Model, Types } from 'mongoose';
 import { Request } from 'express';
 import { AppError } from '../../common/errors/app-error';
 import {
@@ -97,14 +97,23 @@ export class SessionsService {
       .exec();
   }
 
-  /** Suspension, deactivation, password change: every session but this one dies. */
-  async revokeAll(userId: Types.ObjectId | string, exceptSessionId?: string): Promise<number> {
+  /**
+   * Suspension, deactivation, password change: every session but this one dies.
+   * An optional session lets ACC-15/16 revocation join the admin transaction.
+   */
+  async revokeAll(
+    userId: Types.ObjectId | string,
+    exceptSessionId?: string,
+    session?: ClientSession,
+  ): Promise<number> {
     const filter: Record<string, unknown> = {
       userId: new Types.ObjectId(String(userId)),
       revokedAt: { $exists: false },
     };
     if (exceptSessionId) filter._id = { $ne: new Types.ObjectId(exceptSessionId) };
-    const result = await this.sessions.updateMany(filter, { $set: { revokedAt: new Date() } }).exec();
+    const result = await this.sessions
+      .updateMany(filter, { $set: { revokedAt: new Date() } }, { session })
+      .exec();
     return result.modifiedCount;
   }
 
