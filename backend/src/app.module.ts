@@ -8,14 +8,18 @@ import { ErrorFilter } from './common/filters/error.filter';
 import { AppValidationPipe } from './common/validation/app-validation.pipe';
 import { validateEnv } from './config/env';
 import { mongooseOptions } from './database/mongoose.config';
+import { AdminModule } from './modules/admin/admin.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { FlightsModule } from './modules/flights/flights.module';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { FxModule } from './modules/fx/fx.module';
+import { MailModule } from './modules/mail/mail.module';
+import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ReferenceModule } from './modules/reference/reference.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -37,6 +41,8 @@ import { UsersModule } from './modules/users/users.module';
     // machine a no-op rather than a duplicate run.
     ScheduleModule.forRoot(),
     CommonModule,
+    MailModule,
+    MediaModule,
     AuditModule,
     NotificationsModule,
     ReferenceModule,
@@ -48,6 +54,8 @@ import { UsersModule } from './modules/users/users.module';
     // Route order (api-conventions.md 12): P6's literal `hotels/search` must be registered
     // before this module's `hotels/:id`, so the hotel-bookings module is imported ABOVE this line.
     HotelsModule,
+    AdminModule,
+    ReportsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
