@@ -137,7 +137,10 @@ export async function insertBooking(harness: Harness, fixture: BookingFixture): 
 
   await harness.connection.collection('flight_bookings').insertOne({
     _id: id,
-    reference: fixture.reference ?? `TRV${id.toHexString().slice(0, 6).toUpperCase()}`,
+    // The last six hex characters are ObjectId's counter, so two fixtures in the
+    // same second still get distinct references; the first six are the timestamp
+    // and would collide on the unique index.
+    reference: fixture.reference ?? `TRV${id.toHexString().slice(-6).toUpperCase()}`,
     userId: new Types.ObjectId(fixture.userId ?? new Types.ObjectId().toHexString()),
     status: fixture.status ?? 'confirmed',
     held: fixture.held ?? false,

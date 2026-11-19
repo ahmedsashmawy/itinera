@@ -167,3 +167,34 @@ How do I generate a seat map from a cabin's capacity, keep seat assignments in t
 
 How the output was used:
 Added seat-map.ts (row and letter bounds from capacity, ints only), the seat DTOs, flight-seat.service.ts and the seat controllers behind GET /api/flights/:id/seats and PATCH /api/flight-bookings/:id/seat (owner or admin, Confirmed only). Assignment locates the segment by cabinId instead of segments[0], claims the new seat before deleting the old row so a failed switch keeps the old seat, treats an explicit infant as unseatable, and returns the same seat unchanged. The review pass also put @ApiCookieAuth('access') on every protected catalog, airline and seat route and corrected the seed comment about cabin counters; test/e2e/flight-seat.e2e-spec.ts covers the taken-seat switch, the infant refusal and the second segment.
+
+Date: 2026-11-17
+Student: Ali
+Related Requirement: FLT-22, FLT-12, FLT-19, FLT-23
+
+Prompt:
+How should the P4 flight-lane contract be laid out from docs/plan/P4.md and PLAN.md sections 5-8: the flight_bookings schema P7 codes payments against, the DTOs, the fare model, the transaction design behind a flight inventory adapter, and one PDF renderer for the e-ticket and the itinerary, keeping the contract verbatim and inventing no fields, endpoints or error codes?
+
+How the output was used:
+Added the P4 Gate A contract on feature/FLT-22-flight-booking-contract: the flight_bookings schema with the two index rows and the OQ-3 partial unique reference, the aggregate types P7 imports, typed failures limited to the codes in api-conventions.md 6, the search, hold, completion, cancel and list DTOs, the inventory adapter with reserve, confirm, release and changeCapacity, the fare model with the infant 10% and baggage caps, and a dependency-free PDF writer behind eTicket and itinerary. The fare model and the PDF writer were run as 31 assertions before the commit (21 pricing, 10 PDF); the schema, DTOs and adapter were not compiled because backend/package.json does not exist yet, so they are reviewed by reading until P1's scaffold lands. Rejected the idea of a second renderer for the itinerary and of a stored booked counter.
+
+Date: 2026-11-18
+Student: Ali
+Related Requirement: FLT-11, FLT-12, FLT-15, FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26
+
+Prompt:
+How should the P4 flight lane be wired into develop: the search, hold, completion, list, detail, cancel and e-ticket routes built on P1's TransactionRunner, TimezoneService, pagination, AppError and CurrencyService instead of local copies, with the specs under backend/test/unit and Gate B vertical specs 2, 3, 4, 5 (booking half) and 7, following docs/PLAN.md section 7 and docs/api-conventions.md verbatim?
+
+How the output was used:
+Rebased the branch onto develop (PR #111) and restructured the lane into src/modules/flights. Added the search service and its controller, the booking vertical (hold and completion as two calls, list with upcoming/past/cancelled groups, detail, cancel preview then confirm, e-ticket PDF), the inventory adapter's confirm and release paths, and the FlightsModule wiring in AppModule with PdfDocumentService built from CurrencyService. Search now returns returnData and returnMeta beside data and meta and accepts passengers or adults/children/infants. Fixed release to discriminate on the held flag so an expired hold returns held seats while a cancelled confirmed booking returns sold seats, and made confirm clear the held flag without a status filter so P7 can transition first. Moved the pricing and PDF specs to test/unit, added tier-selection and refund unit tests, and added vertical specs 2, 3, 4, 5 (booking half) and 7 with a fixture that seeds airlines, airports and flights until P3's schemas land. npm run lint, npm run build, npm test (102 tests) and npm run e2e:vertical (22 tests) all pass.
+
+
+Date: 2026-11-19
+Student: Ali
+Related Requirement: FLT-05, FLT-19, FLT-22, FLT-23, FLT-25, FLT-26
+
+Prompt:
+How should the P4 review findings be closed without changing the contract: make release idempotent and guard the held counter, share the one-minute departure lag between the hold filter and its disambiguation, label only infants as seatless on the e-ticket, return 409 with currentStatus from cancel while honouring a snapshotted empty tier list, block completion once a payment exists, and cover list and detail, the e-ticket PDF, changeCapacity, PROVIDER_DEACTIVATED and FLIGHT_DEPARTING in the suite?
+
+How the output was used:
+Rebased onto develop and merged P3's catalog into flights.module.ts with FlightsController before FlightCatalogController and FLIGHT_INVENTORY bound to FlightInventoryService. release now claims the release by clearing heldSeats in the same write that clears held and guards held >= count, so a second pass leaves the counters alone; takeHold and its disambiguation share DEPARTURE_GUARD_MS; the e-ticket prints an infant label only for an infant; cancel answers 409 VERSION_CONFLICT with currentStatus, keeps a snapshotted empty tier list, and writes booking_cancelled through NotificationWriter; complete refuses once paymentId is set; passengerCounts are capped at nine and impossible calendar dates are rejected; booking responses carry departureTimeZone and arrivalTimeZone plus timeZone on list rows; ChangePending carries refundId; the four flight DTOs have @ApiProperty examples; and test/vertical/10-booking-lifecycle.e2e-spec.ts plus new cases in 07-counters.e2e-spec.ts cover the new paths. npm run lint, npm run build, npm test (119 tests), npm run test:e2e (79 tests) and npm run e2e:vertical (33 tests) all pass.
