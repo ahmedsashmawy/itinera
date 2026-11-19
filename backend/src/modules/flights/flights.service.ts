@@ -61,7 +61,7 @@ export interface FlightView {
 /**
  * FLT-03/04/05/06/17/29/30. Every capacity move goes through FLIGHT_INVENTORY,
  * booking rows are read and flipped through FLIGHT_BOOKINGS, and refunds go
- * through REFUND, so P4 and P7 can replace the local adapters later.
+ * through REFUND, which P7 now binds to its Stripe-backed adapter.
  */
 @Injectable()
 export class FlightsService {

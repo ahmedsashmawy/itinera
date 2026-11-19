@@ -5,9 +5,9 @@ import { randomBytes } from 'crypto';
 import { RefundInput, RefundPort } from '../ports/refund.port';
 
 /**
- * Local stand-in for P7's refund path. It writes the `refunds` row P7 will own
- * (data-model 16) so the 100% refund is durable and testable; the external
- * Stripe call belongs to P7 once it merges.
+ * Fallback for a confirmed booking that has no successful payment row (the
+ * fixtures P3/P4 seed). A real paid booking goes through PaymentsRefundAdapter
+ * to P7's Stripe path; this one only keeps the moderator route testable.
  */
 @Injectable()
 export class LocalRefundAdapter implements RefundPort {
