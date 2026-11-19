@@ -158,3 +158,12 @@ How should a NestJS moderator endpoint reschedule a Scheduled flight and tell co
 
 How the output was used:
 Added update (times re-derived from airport zones, airports frozen once a booking exists, schedule_changed notifications), cancel (confirm=false preview, confirm=true inside the transaction runner through the FLIGHT_BOOKINGS and REFUND ports), bookingsForFlight (Confirmed and Cancelled rows plus per-cabin seatsRemaining) and exportPassengers (Content-Disposition, quoted CSV, no envelope) to flights.service.ts and the catalog controller, with test/e2e/flight-catalog-views.e2e-spec.ts covering the preview, the refund, the hold release and the CSV headers.
+Date: 2026-11-19
+Student: Deema
+Related Requirement: FLT-28
+
+Prompt:
+How do I generate a seat map from a cabin's capacity, keep seat assignments in their own collection instead of the booking, and let a passenger choose one seat safely: refuse an infant, refuse a seat that is already taken without destroying the seat the passenger already holds, and place a round trip's seat on the right segment?
+
+How the output was used:
+Added seat-map.ts (row and letter bounds from capacity, ints only), the seat DTOs, flight-seat.service.ts and the seat controllers behind GET /api/flights/:id/seats and PATCH /api/flight-bookings/:id/seat (owner or admin, Confirmed only). Assignment locates the segment by cabinId instead of segments[0], claims the new seat before deleting the old row so a failed switch keeps the old seat, treats an explicit infant as unseatable, and returns the same seat unchanged. The review pass also put @ApiCookieAuth('access') on every protected catalog, airline and seat route and corrected the seed comment about cabin counters; test/e2e/flight-seat.e2e-spec.ts covers the taken-seat switch, the infant refusal and the second segment.

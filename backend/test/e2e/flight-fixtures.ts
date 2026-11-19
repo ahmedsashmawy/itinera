@@ -120,8 +120,10 @@ export interface BookingFixture {
   status?: 'confirmed' | 'pending_payment' | 'cancelled';
   held?: boolean;
   reference?: string;
-  passengers?: Array<{ name: string; seatNo?: string }>;
+  passengers?: Array<{ name: string; passengerType?: 'adult' | 'child' | 'infant'; seatNo?: string }>;
   totalMinor?: number;
+  /** A round trip passes two legs; the first defaults to `flightId`/`cabinId`. */
+  segments?: Array<{ flightId: string; cabinId: string; cabinClass?: string }>;
   heldSeats?: Array<{ flightId: Types.ObjectId; cabinId: Types.ObjectId; count: number }>;
 }
 
@@ -139,13 +141,15 @@ export async function insertBooking(harness: Harness, fixture: BookingFixture): 
     userId: new Types.ObjectId(fixture.userId ?? new Types.ObjectId().toHexString()),
     status: fixture.status ?? 'confirmed',
     held: fixture.held ?? false,
-    segments: [
-      {
-        flightId: new Types.ObjectId(fixture.flightId),
-        cabinId: new Types.ObjectId(fixture.cabinId),
-        cabinClass: fixture.cabinClass ?? 'economy',
-      },
-    ],
+    segments: (
+      fixture.segments ?? [
+        { flightId: fixture.flightId, cabinId: fixture.cabinId, cabinClass: fixture.cabinClass ?? 'economy' },
+      ]
+    ).map((segment) => ({
+      flightId: new Types.ObjectId(segment.flightId),
+      cabinId: new Types.ObjectId(segment.cabinId),
+      cabinClass: segment.cabinClass ?? 'economy',
+    })),
     passengers: fixture.passengers ?? [{ name: 'Amira Hassan' }],
     totalMinor: fixture.totalMinor ?? 450_000,
     heldSeats:
