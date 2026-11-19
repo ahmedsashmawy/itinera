@@ -131,3 +131,39 @@ How should I update docs/design/itineraries.md to match the updated cityGroups c
 
 How the output was used:
 Revised docs/design/itineraries.md across the header, cityGroups definition, recalculate() pseudocode, FX exception note, ITN-25 check-out rule, and resolved decisions, then checked the file to ensure no stale groups/checkOut/subtotalMinor references remained.
+Date: 2026-11-17
+Student: Deema
+Related Requirement: FLT-01, FLT-08, FLT-09
+
+Prompt:
+Help me model the P3 flight catalog in Mongoose and NestJS: an airline profile whose baggage policy and cancellation tiers are written by its owning moderator, a read-only airport list built from the seeded reference rows, and flight/cabin/seat documents where a controller never writes capacity counters and booked seats are always derived.
+
+How the output was used:
+Created backend/src/database/schemas/flight-catalog.schema.ts with the airline, flight, cabin and seat shapes and their indexes, plus the airlines module (DTOs, service, controller) for FLT-01, FLT-08 and FLT-09. Moved the ownership check onto the user row because the session claims carry the role but not the airline binding.
+Date: 2026-11-18
+Student: Deema
+Related Requirement: FLT-02, FLT-03, FLT-04, FLT-17, FLT-30, GEN-06
+
+Prompt:
+In NestJS with Mongoose, how do I create a flight from departure and arrival wall-clock times in each airport's own IANA zone, store UTC with its duration, reject identical airports, a departure in the past and a duplicate flight number for the same airline on the same local departure date, then add cabins from the fixed class set and route a capacity edit through P4's changeCapacity instead of writing the counter myself?
+
+How the output was used:
+Built backend/src/modules/flights/: flight-validation.ts (distinct airports, UTC chronology, duration, past-departure rule), flights.service.ts with create, detail, addCabin and updateCabin, the catalog controller, airports.controller.ts (paged read-only list from the seeded reference rows), flights.scheduler.ts (one job lease per Scheduled -> Departed sweep) and the FLIGHT_INVENTORY port with a local adapter. Extended TimezoneService with fromLocalDateTime and localPartsAt, seeded EgyptAir plus two CAI -> JFK flights, and covered the rules with unit tests and test/e2e/flights.e2e-spec.ts.
+Date: 2026-11-19
+Student: Deema
+Related Requirement: FLT-05, FLT-06, FLT-29
+
+Prompt:
+How should a NestJS moderator endpoint reschedule a Scheduled flight and tell confirmed passengers, cancel a flight only after a preview call, refunding every Confirmed booking 100% through P7 and releasing pending holds in one transaction, and expose a moderator view of a flight's bookings with derived seatsRemaining plus a passenger CSV export that must stay raw bytes outside the JSON envelope?
+
+How the output was used:
+Added update (times re-derived from airport zones, airports frozen once a booking exists, schedule_changed notifications), cancel (confirm=false preview, confirm=true inside the transaction runner through the FLIGHT_BOOKINGS and REFUND ports), bookingsForFlight (Confirmed and Cancelled rows plus per-cabin seatsRemaining) and exportPassengers (Content-Disposition, quoted CSV, no envelope) to flights.service.ts and the catalog controller, with test/e2e/flight-catalog-views.e2e-spec.ts covering the preview, the refund, the hold release and the CSV headers.
+Date: 2026-11-19
+Student: Deema
+Related Requirement: FLT-28
+
+Prompt:
+How do I generate a seat map from a cabin's capacity, keep seat assignments in their own collection instead of the booking, and let a passenger choose one seat safely: refuse an infant, refuse a seat that is already taken without destroying the seat the passenger already holds, and place a round trip's seat on the right segment?
+
+How the output was used:
+Added seat-map.ts (row and letter bounds from capacity, ints only), the seat DTOs, flight-seat.service.ts and the seat controllers behind GET /api/flights/:id/seats and PATCH /api/flight-bookings/:id/seat (owner or admin, Confirmed only). Assignment locates the segment by cabinId instead of segments[0], claims the new seat before deleting the old row so a failed switch keeps the old seat, treats an explicit infant as unseatable, and returns the same seat unchanged. The review pass also put @ApiCookieAuth('access') on every protected catalog, airline and seat route and corrected the seed comment about cabin counters; test/e2e/flight-seat.e2e-spec.ts covers the taken-seat switch, the infant refusal and the second segment.

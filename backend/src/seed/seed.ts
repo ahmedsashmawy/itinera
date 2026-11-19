@@ -2,8 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { MongooseModule } from '@nestjs/mongoose';
+import { CommonModule } from '../common/common.module';
 import { validateEnv } from '../config/env';
 import { mongooseOptions } from '../database/mongoose.config';
+import { AirlineSchema, FlightSchema } from '../database/schemas/flight-catalog.schema';
 import {
   AirportSchema,
   AttractionSchema,
@@ -17,12 +19,15 @@ import { SeedService } from './seed.service';
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env', validate: validateEnv }),
     MongooseModule.forRootAsync({ inject: [ConfigService], useFactory: mongooseOptions }),
+    CommonModule,
     MongooseModule.forFeature([
       { name: 'Country', schema: CountrySchema },
       { name: 'City', schema: CitySchema },
       { name: 'Airport', schema: AirportSchema },
       { name: 'Attraction', schema: AttractionSchema },
       { name: User.name, schema: UserSchema },
+      { name: 'Airline', schema: AirlineSchema },
+      { name: 'Flight', schema: FlightSchema },
     ]),
   ],
   providers: [SeedService],

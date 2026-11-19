@@ -41,6 +41,7 @@ export function configureApp(app: INestApplication): void {
     .addTag('Users')
     .addTag('Admin')
     .addTag('Reference')
+    .addTag('Flights')
     .build();
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
 
