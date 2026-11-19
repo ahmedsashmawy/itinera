@@ -19,6 +19,10 @@ import { User } from '../database/schemas/user.schema';
 import { SearchFlightsQueryDto } from '../modules/flights/dto/search-flights.dto';
 import { FlightSearchService, SearchFlight } from '../modules/flights/flight-search.service';
 import { FxService, RatesSnapshot } from '../modules/fx/fx.service';
+import {
+  HotelSearchResult,
+  HotelSearchService,
+} from '../hotel-bookings/search/hotel-search.service';
 import { MediaService, StoredMedia } from '../modules/media/media.service';
 import type { UploadedMediaFile } from '../modules/media/media.types';
 import { CurrencyService } from '../modules/reference/currency.service';
@@ -38,6 +42,7 @@ import {
   CreateTransportCostDto,
   DisplayQueryDto,
   ItineraryFlightsQueryDto,
+  ItineraryHotelsQueryDto,
   PublicSearchDto,
   ReorderDaysDto,
   UpdateActivityDto,
@@ -81,6 +86,19 @@ export interface ItineraryFlightsView {
 const MAX_UNION_PAGES = 20;
 
 /**
+ * ITN-25's response: P6's hotel page for one city group, with the stay it
+ * resolved. Check-out is `toDate + 1`, so the group's whole run is covered.
+ */
+export interface ItineraryHotelsView {
+  groupIndex: number;
+  cityId: string;
+  checkIn: string;
+  checkOut: string;
+  data: HotelSearchResult[];
+  meta: PageMeta;
+}
+
+/**
  * Itineraries (P8): the aggregate, its child collections and the computed view.
  *
  * Every read and mutation goes through `recalculate()`. Child updates use
@@ -102,6 +120,7 @@ export class ItinerariesService {
     private readonly currency: CurrencyService,
     private readonly fx: FxService,
     private readonly flightSearch: FlightSearchService,
+    private readonly hotelSearch: HotelSearchService,
     private readonly media: MediaService,
     private readonly config: ConfigService,
   ) {}
@@ -819,6 +838,51 @@ export class ItinerariesService {
       query,
     );
     return { ...outbound, returnData: returning.data, returnMeta: returning.meta };
+  }
+
+  /* --------------------------------------------------------- ITN-25 */
+
+  /**
+   * ITN-25 (PLAN.md §7): pick a city group and ask P6 for that city's hotels.
+   * The stay is the group's own days — check-in `fromDate`, check-out the day
+   * after `toDate` — and P6's `HotelSearchService` owns the query, the guest
+   * and room rules and the availability definition, so nothing is searched twice.
+   */
+  async hotels(
+    caller: AuthContext,
+    id: string,
+    query: ItineraryHotelsQueryDto,
+  ): Promise<ItineraryHotelsView> {
+    const doc = await this.readable(caller, id);
+    const computed = this.view(doc, await this.quote(undefined, caller));
+    const group = computed.cityGroups[query.groupIndex];
+    if (!group) {
+      const last = computed.cityGroups.length - 1;
+      throw this.invalid(
+        'groupIndex',
+        last < 0 ? 'the itinerary has no days' : `must be from 0 to ${last}`,
+      );
+    }
+
+    const checkIn = group.fromDate;
+    const checkOut = addCalendarDays(group.toDate, 1);
+    const page = await this.hotelSearch.searchHotels({
+      cityId: group.cityId,
+      checkIn,
+      checkOut,
+      guests: query.guests,
+      rooms: query.rooms,
+      page: query.page,
+    });
+
+    return {
+      groupIndex: group.groupIndex,
+      cityId: group.cityId,
+      checkIn,
+      checkOut,
+      data: page.data,
+      meta: page.meta,
+    };
   }
 
   /**

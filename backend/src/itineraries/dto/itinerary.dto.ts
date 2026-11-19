@@ -434,3 +434,42 @@ export class ItineraryFlightsQueryDto extends PageQueryDto {
   @Max(9)
   passengers: number = 1;
 }
+
+/**
+ * ITN-25 — `GET /api/itineraries/:id/hotels`. The group selects the city and the
+ * stay dates (`fromDate` .. `toDate + 1`); guests and rooms go straight to P6's
+ * hotel search, which owns their validation and the availability rule.
+ */
+export class ItineraryHotelsQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({
+    example: 0,
+    minimum: 0,
+    default: 0,
+    description: "Index into the itinerary's cityGroups; 0 is its first run of same-city days.",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  groupIndex: number = 0;
+
+  @ApiPropertyOptional({
+    example: 2,
+    minimum: 1,
+    default: 1,
+    description: 'Total guests the rooms must hold together.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  guests: number = 1;
+
+  @ApiPropertyOptional({ example: 1, minimum: 1, maximum: 9, default: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(9)
+  rooms: number = 1;
+}

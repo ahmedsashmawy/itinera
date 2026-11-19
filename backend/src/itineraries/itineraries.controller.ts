@@ -32,6 +32,7 @@ import {
   CreateTransportCostDto,
   DisplayQueryDto,
   ItineraryFlightsQueryDto,
+  ItineraryHotelsQueryDto,
   ListItinerariesDto,
   PublicSearchDto,
   ReorderDaysDto,
@@ -130,6 +131,20 @@ export class ItinerariesController {
     @Query() query: ItineraryFlightsQueryDto,
   ) {
     return this.itineraries.flights(user, id, query);
+  }
+
+  @Get(':id/hotels')
+  @ApiOperation({
+    summary: 'ITN-25 - Search hotels for one of the itinerary’s city groups',
+    description:
+      'Picks the group with `?groupIndex=` (default 0) and searches its city for the group’s stay: check-in is its first day, check-out the day after its last. P6’s hotel search does the query; page size 10.',
+  })
+  hotels(
+    @CurrentAuth() user: AuthContext,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: ItineraryHotelsQueryDto,
+  ) {
+    return this.itineraries.hotels(user, id, query);
   }
 
   @Get(':id')

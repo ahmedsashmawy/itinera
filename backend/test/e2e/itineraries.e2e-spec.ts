@@ -43,6 +43,24 @@ interface FlightPageView {
   returnMeta?: { page: number; limit: number; total: number; totalPages: number };
 }
 
+/** ITN-25's response: P6's hotel page plus the stay this lane resolved. */
+interface HotelView {
+  id: string;
+  name: string;
+  cityId: string;
+  priceMinor: number;
+  freeRoomCount: number;
+}
+
+interface HotelPageView {
+  groupIndex: number;
+  cityId: string;
+  checkIn: string;
+  checkOut: string;
+  data: HotelView[];
+  meta: { page: number; limit: number; total: number; totalPages: number };
+}
+
 /**
  * P8 e2e (docs/plan/P8.md §6). Every assertion here is one of the listed specs:
  * reorder recalculates dates/numbering/totals, a clone is private, attributed and
@@ -50,7 +68,7 @@ interface FlightPageView {
  * only public non-hidden itineraries with an active owner, a JPY entry converts
  * without the ×100 error, and /public/search resolves before /:id.
  */
-describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 21, 26', () => {
+describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 21, 25, 26', () => {
   let h: Harness;
 
   beforeAll(async () => {
@@ -774,6 +792,209 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
   });
   /* ----------------------------------------- review punch list (P8 #109) */
 
+  /* -------------------------------------------------------------- ITN-25 */
+
+  // Every room is sellable for the whole of 2026-2027; P6's occupancy rule then
+  // comes only from `room_nights`, which these specs write directly.
+  const STAY_WINDOW = { from: '2026-01-01', to: '2027-12-31' };
+
+  const seedHotels = async () => {
+    const nile = new Types.ObjectId();
+    const ramses = new Types.ObjectId();
+    const closed = new Types.ObjectId();
+    const tokyo = new Types.ObjectId();
+    const nileRoom = new Types.ObjectId();
+    const ramsesRoom = new Types.ObjectId();
+
+    const hotel = (id: Types.ObjectId, over: Record<string, unknown>) => ({
+      _id: id,
+      address: 'Main Street',
+      cancellationTiers: [],
+      policyVersion: 1,
+      photos: [],
+      ratingAvg: 0,
+      ratingCount: 0,
+      isActive: true,
+      starClass: 3,
+      ...over,
+    });
+
+    await h.connection.collection('hotels').insertMany([
+      hotel(nile, {
+        name: 'Nile View',
+        cityId: 'cairo',
+        countryCode: 'EG',
+        timeZone: 'Africa/Cairo',
+        starClass: 4,
+        ratingAvg: 4.5,
+        ratingCount: 12,
+        photos: ['https://cdn.example/nile.png'],
+      }),
+      hotel(ramses, {
+        name: 'Ramses Budget',
+        cityId: 'cairo',
+        countryCode: 'EG',
+        timeZone: 'Africa/Cairo',
+        starClass: 2,
+        ratingAvg: 3.1,
+        ratingCount: 4,
+      }),
+      hotel(closed, {
+        name: 'Closed Hotel',
+        cityId: 'cairo',
+        countryCode: 'EG',
+        timeZone: 'Africa/Cairo',
+        isActive: false,
+      }),
+      hotel(tokyo, {
+        name: 'Tokyo Inn',
+        cityId: 'tokyo',
+        countryCode: 'JP',
+        timeZone: 'Asia/Tokyo',
+        starClass: 5,
+        ratingAvg: 4.8,
+        ratingCount: 30,
+      }),
+    ]);
+
+    const room = (id: Types.ObjectId, hotelId: Types.ObjectId, over: Record<string, unknown>) => ({
+      _id: id,
+      hotelId,
+      isActive: true,
+      availability: [STAY_WINDOW],
+      blocked: [],
+      everReserved: false,
+      ...over,
+    });
+
+    await h.connection.collection('rooms').insertMany([
+      room(nileRoom, nile, {
+        roomNumber: '101',
+        type: 'double',
+        beds: 2,
+        maxOccupancy: 2,
+        pricePerNightMinor: 50000,
+      }),
+      room(ramsesRoom, ramses, {
+        roomNumber: '1',
+        type: 'single',
+        beds: 1,
+        maxOccupancy: 1,
+        pricePerNightMinor: 30000,
+      }),
+      room(new Types.ObjectId(), tokyo, {
+        roomNumber: 'A',
+        type: 'family',
+        beds: 3,
+        maxOccupancy: 3,
+        pricePerNightMinor: 80000,
+      }),
+      room(new Types.ObjectId(), tokyo, {
+        roomNumber: 'B',
+        type: 'twin',
+        beds: 2,
+        maxOccupancy: 2,
+        pricePerNightMinor: 90000,
+      }),
+    ]);
+
+    return { nile, ramses, closed, tokyo, ramsesRoom };
+  };
+
+  it('searches a group’s city for that group’s stay, cheapest first (ITN-25)', async () => {
+    const { agent } = await registerUser(h);
+    const seeded = await seedHotels();
+    const created = await createItinerary(agent);
+    const id = created.body._id;
+    await addDays(agent, id, ['cairo', 'cairo', 'tokyo']);
+
+    // Group 0 is the two Cairo days: check-in 12-01, check-out 12-03.
+    const cairo = await agent.get(`/api/itineraries/${id}/hotels`).expect(200);
+    const page = cairo.body as HotelPageView;
+    expect(page).toMatchObject({
+      groupIndex: 0,
+      cityId: 'cairo',
+      checkIn: '2026-12-01',
+      checkOut: '2026-12-03',
+    });
+    expect(page.data.map((hotel) => hotel.name)).toEqual(['Ramses Budget', 'Nile View']);
+    expect(page.data[0]).toMatchObject({ priceMinor: 30000, freeRoomCount: 1 });
+    expect(page.meta).toMatchObject({ page: 1, total: 2 });
+    // A deactivated hotel is hidden by P6's search, not by this lane.
+    expect(page.data.some((hotel) => hotel.id === String(seeded.closed))).toBe(false);
+
+    // Group 1 is the single Tokyo day; three guests need two rooms.
+    const tokyo = await agent
+      .get(`/api/itineraries/${id}/hotels?groupIndex=1&guests=3&rooms=2`)
+      .expect(200);
+    const tokyoPage = tokyo.body as HotelPageView;
+    expect(tokyoPage).toMatchObject({
+      groupIndex: 1,
+      cityId: 'tokyo',
+      checkIn: '2026-12-03',
+      checkOut: '2026-12-04',
+    });
+    expect(tokyoPage.data.map((hotel) => hotel.name)).toEqual(['Tokyo Inn']);
+    expect(tokyoPage.data[0]).toMatchObject({ priceMinor: 80000, freeRoomCount: 2 });
+  });
+
+  it('hides hotels whose rooms P6’s inventory marks occupied for the stay (ITN-25)', async () => {
+    const { agent } = await registerUser(h);
+    const seeded = await seedHotels();
+    const created = await createItinerary(agent);
+    const id = created.body._id;
+    await addDays(agent, id, ['cairo']);
+
+    // One booked night of Ramses' only room takes the hotel out of the results.
+    await h.connection.collection('room_nights').insertOne({
+      roomId: seeded.ramsesRoom,
+      hotelId: seeded.ramses,
+      date: '2026-12-01',
+      bookingId: new Types.ObjectId(),
+      state: 'booked',
+    });
+
+    const res = await agent.get(`/api/itineraries/${id}/hotels`).expect(200);
+    const page = res.body as HotelPageView;
+    expect(page.data.map((hotel) => hotel.name)).toEqual(['Nile View']);
+    expect(page.meta.total).toBe(1);
+  });
+
+  it('rejects a group that does not exist and reads like the rest of the lane (ITN-25)', async () => {
+    const owner = await registerUser(h);
+    const other = await registerUser(h);
+    await seedHotels();
+    const created = await createItinerary(owner.agent);
+    const id = created.body._id;
+    await addDays(owner.agent, id, ['cairo']);
+
+    const outOfRange = await owner.agent
+      .get(`/api/itineraries/${id}/hotels?groupIndex=3`)
+      .expect(400);
+    expect(outOfRange.body).toMatchObject({
+      error: 'VALIDATION_FAILED',
+      details: [{ field: 'groupIndex' }],
+    });
+
+    const badGuests = await owner.agent
+      .get(`/api/itineraries/${id}/hotels?guests=0`)
+      .expect(400);
+    expect(badGuests.body.error).toBe('VALIDATION_FAILED');
+
+    // A city with no hotels is an empty page, not an error.
+    const emptyCreated = await createItinerary(owner.agent, { countries: ['US'] });
+    await addDays(owner.agent, emptyCreated.body._id, ['new_york']);
+    const empty = await owner.agent
+      .get(`/api/itineraries/${emptyCreated.body._id}/hotels`)
+      .expect(200);
+    expect((empty.body as HotelPageView).data).toEqual([]);
+    expect((empty.body as HotelPageView).meta.total).toBe(0);
+
+    // Owner-only until the itinerary is public, like every other P8 read.
+    await other.agent.get(`/api/itineraries/${id}/hotels`).expect(403);
+    await owner.agent.patch(`/api/itineraries/${id}`).send({ visibility: 'public' }).expect(200);
+    await other.agent.get(`/api/itineraries/${id}/hotels`).expect(200);
+  });
   it('counts each destination once when the ITN-26 union spans several pages', async () => {
     const { agent } = await registerUser(h);
     await seedFlights();
