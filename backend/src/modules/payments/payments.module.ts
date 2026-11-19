@@ -1,0 +1,54 @@
+import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { MongooseModule } from '@nestjs/mongoose';
+import {
+  Payment,
+  PaymentSchema,
+  Refund,
+  RefundSchema,
+  WebhookEvent,
+  WebhookEventSchema,
+} from '../../database/schemas/payment.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
+import { LocalBookingsAdapter } from './adapters/local-bookings.adapter';
+import { LocalStripeAdapter } from './adapters/local-stripe.adapter';
+import { StripeAdapter } from './adapters/stripe.adapter';
+import { PaymentTransitionsService } from './payment-transitions.service';
+import { PaymentsController } from './payments.controller';
+import { PaymentsService } from './payments.service';
+import { RefundsService } from './refunds.service';
+import { BOOKINGS } from './ports/bookings.port';
+import { STRIPE } from './ports/stripe.port';
+
+/**
+ * P7's lane. The two ports are the only place these routes touch another lane's
+ * data (bookings) or the outside world (Stripe), so P4/P6 can swap the booking
+ * binding and a keyless machine still boots with the local Stripe stand-in.
+ */
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: Payment.name, schema: PaymentSchema },
+      { name: Refund.name, schema: RefundSchema },
+      { name: WebhookEvent.name, schema: WebhookEventSchema },
+    ]),
+    NotificationsModule,
+  ],
+  controllers: [PaymentsController],
+  providers: [
+    PaymentsService,
+    PaymentTransitionsService,
+    RefundsService,
+    { provide: BOOKINGS, useClass: LocalBookingsAdapter },
+    {
+      provide: STRIPE,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        config.get<string>('STRIPE_SECRET_KEY')
+          ? new StripeAdapter(config)
+          : new LocalStripeAdapter(config),
+    },
+  ],
+  exports: [PaymentsService],
+})
+export class PaymentsModule {}

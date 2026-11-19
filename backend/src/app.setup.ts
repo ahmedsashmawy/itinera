@@ -57,6 +57,7 @@ export function configureApp(app: INestApplication): void {
     .addTag('Reference')
     .addTag('Flights')
     .addTag('Hotels')
+    .addTag('Payments')
     .build();
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
 

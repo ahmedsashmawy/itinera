@@ -1,0 +1,53 @@
+import { ClientSession, Types } from 'mongoose';
+import { BookingStatus } from '../../../common/enums/booking-status';
+import { BookingType } from '../../../database/schemas/payment.schema';
+
+/**
+ * P7 confirms and cancels bookings owned by P4 (`flight_bookings`) and P6
+ * (`hotel_bookings`) but must never import their modules: this port is the
+ * seam, and `LocalBookingsAdapter` binds to the real collections until those
+ * lanes merge. `docs/design/modules.md` 6: no caller writes a booking status
+ * directly, so the conditional update lives behind `transition`.
+ */
+export const BOOKINGS = Symbol('BOOKINGS');
+
+export interface BookingRef {
+  type: BookingType;
+  id: string;
+}
+
+export interface BookingView {
+  id: string;
+  type: BookingType;
+  userId: string;
+  status: BookingStatus;
+  totalMinor: number;
+  reference?: string;
+  policyAcceptedAt?: Date;
+  holdExpiresAt?: Date;
+  paymentId?: string;
+}
+
+export interface BookingTransitionResult {
+  applied: boolean;
+  /** The status found when the conditional update matched nothing; null if the row is gone. */
+  currentStatus: BookingStatus | null;
+}
+
+export interface BookingsPort {
+  find(type: BookingType, id: string, session?: ClientSession): Promise<BookingView | null>;
+  /** `{ _id, status: sourceOf(to) }` -> `{ status: to }`, plus the reference on confirmation. */
+  transition(
+    type: BookingType,
+    id: string,
+    to: BookingStatus,
+    session: ClientSession,
+  ): Promise<BookingTransitionResult>;
+  /** The booking's `paymentId`, written once the intent exists (data-model 9/13). */
+  attachPayment(
+    type: BookingType,
+    id: string,
+    paymentId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<void>;
+}

@@ -19,6 +19,7 @@ import { FxModule } from './modules/fx/fx.module';
 import { MailModule } from './modules/mail/mail.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { ReferenceModule } from './modules/reference/reference.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { UsersModule } from './modules/users/users.module';
@@ -49,6 +50,7 @@ import { UsersModule } from './modules/users/users.module';
     ReferenceModule,
     AirlinesModule,
     FlightsModule,
+    PaymentsModule,
     FxModule,
     AuthModule,
     UsersModule,

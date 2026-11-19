@@ -336,3 +336,14 @@ Get the hotel lane PR ready on the new develop: rebase onto develop with P2's me
 
 How the output was used:
 The lane now imports HotelsModule and exports RoomInventoryService, the reviews list returns the rating in meta, and the payments port gained issueRefund, which cancel calls only after commit, with tests for the order, for a failed transaction and for a Stripe failure. I approved the rebase, chose to keep both sides of the AI_PROMPTS.txt merge, approved npm install, and ran and checked the test results.
+-------------------------------------------------------------------------------
+
+Date: 2026-11-19
+Student: Omar Abd El Hady
+Related Requirement: PAY-01
+
+Prompt:
+How do I build PAY-01 on top of this NestJS + Mongoose skeleton: one Stripe PaymentIntent per booking returned as {paymentId, clientSecret, status}; a public webhook that verifies the signature against the raw body and confirms the booking; idempotency decided by a unique stripeEventId index inside the transition's transaction rather than a read-then-insert; a late payment on an expired booking refunded and still answered 200; retry reusing the intent; and a dev-only reconcile route that replays Stripe's answer?
+
+How the output was used:
+Added backend/src/database/schemas/payment.schema.ts (payments, refunds, webhook_events with their unique indexes), a BOOKINGS port over the flight_bookings and hotel_bookings collections and a STRIPE port with a real adapter plus a local stand-in that still verifies signatures, the payments transitions service (apply/applyEvent/transition over one conditional update), the refund helper used by the late-payment path, and the five PAY-01 routes. POST /api/payments now refuses an unaccepted policy, an expired hold and a booking that already moved; the webhook writes its ledger row last so a replay rolls the whole transition back. PAY-02 routes, tiered refunds and the blog remain for later commits.
