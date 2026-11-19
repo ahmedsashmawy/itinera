@@ -22,8 +22,11 @@ interface BookingRow {
   totalMinor: number;
   reference?: string;
   policyAcceptedAt?: Date;
+  policySnapshot?: Record<string, unknown>;
   holdExpiresAt?: Date;
   paymentId?: Types.ObjectId;
+  segments?: { flightId: Types.ObjectId }[];
+  hotelId?: Types.ObjectId;
 }
 
 /**
@@ -52,6 +55,9 @@ export class LocalBookingsAdapter implements BookingsPort {
       ...(row.policyAcceptedAt ? { policyAcceptedAt: row.policyAcceptedAt } : {}),
       ...(row.holdExpiresAt ? { holdExpiresAt: row.holdExpiresAt } : {}),
       ...(row.paymentId ? { paymentId: String(row.paymentId) } : {}),
+      ...(row.segments ? { segments: row.segments.map((leg) => ({ flightId: String(leg.flightId) })) } : {}),
+      ...(row.hotelId ? { hotelId: String(row.hotelId) } : {}),
+      ...(row.policySnapshot ? { policySnapshot: row.policySnapshot } : {}),
     };
   }
 
@@ -93,6 +99,30 @@ export class LocalBookingsAdapter implements BookingsPort {
       { $set: { paymentId, updatedAt: new Date() } },
       { session },
     );
+  }
+
+  async acceptPolicies(
+    type: BookingType,
+    id: string,
+    snapshot: Record<string, unknown>,
+    acceptedAt: Date,
+    session: ClientSession,
+  ): Promise<BookingTransitionResult> {
+    const bookingId = asObjectId(id);
+    if (!bookingId) return { applied: false, currentStatus: null };
+
+    const result = await this.collection(type).updateOne(
+      { _id: bookingId, status: 'pending_payment' },
+      { $set: { policySnapshot: snapshot, policyAcceptedAt: acceptedAt, updatedAt: acceptedAt } },
+      { session },
+    );
+    if (result.modifiedCount === 1) return { applied: true, currentStatus: 'pending_payment' };
+
+    const current = await this.collection(type).findOne(
+      { _id: bookingId },
+      { session, projection: { status: 1 } },
+    );
+    return { applied: false, currentStatus: current?.status ?? null };
   }
 
   private collection(type: BookingType) {

@@ -1,27 +1,72 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { PaymentDocument, Refund, RefundDocument, RefundStatus } from '../../database/schemas/payment.schema';
+import { Model, Types } from 'mongoose';
+import { AppError } from '../../common/errors/app-error';
+import { UserRole } from '../../database/schemas/user.schema';
+import {
+  BookingType,
+  Payment,
+  PaymentDocument,
+  Refund,
+  RefundDocument,
+  RefundStatus,
+} from '../../database/schemas/payment.schema';
 import { NotificationWriter } from '../notifications/notification-writer.service';
+import { assertPlatformCurrency } from './refund-math';
+import { BOOKINGS } from './ports/bookings.port';
+import type { BookingsPort } from './ports/bookings.port';
 import { STRIPE } from './ports/stripe.port';
 import type { StripePort, StripeRefundView } from './ports/stripe.port';
 
 /** The reason string a late payment carries into `refunds.reason` and Stripe metadata. */
 export const BOOKING_EXPIRED_REASON = 'booking_expired_before_payment';
 
+export interface CancellationRefundInput {
+  bookingType: BookingType;
+  bookingId: string;
+  paymentId: string;
+  /** The tier's share of the booking total, in minor units. */
+  amountMinor: number;
+  reason: string;
+}
+
+export interface RefundView {
+  id: string;
+  paymentId: string;
+  bookingId: string;
+  bookingType: BookingType;
+  amountMinor: number;
+  currency: string;
+  status: RefundStatus;
+  reason: string;
+  createdAt: Date;
+}
+
+export interface IssuedRefund {
+  refundId: string;
+  stripeRefundId: string;
+  amountMinor: number;
+  status: RefundStatus;
+}
+
 /**
- * PAY-03's refund path, reached from PAY-01 first: a payment that lands after
- * its hold expired is refunded in full, recorded and notified, and Stripe still
- * gets a 200 (P7.md 7). Tiered user cancellations call the same settlement once
- * PAY-03 lands; the Stripe call cannot sit inside a Mongo transaction, so every
- * caller runs this after its transaction commits.
+ * PAY-03's refund path. The Stripe call cannot sit inside a Mongo transaction,
+ * so every caller runs this after its own transaction commits; P4's and P6's
+ * cancellation routes hold the status flip and the inventory release.
+ *
+ * A tier that yields 0% returns null: no Stripe call and no `refunds` row,
+ * because `amountMinor` must be greater than zero (P7.md 7).
  */
 @Injectable()
 export class RefundsService {
   constructor(
     @InjectModel(Refund.name) private readonly refunds: Model<RefundDocument>,
+    @InjectModel(Payment.name) private readonly payments: Model<PaymentDocument>,
+    @Inject(BOOKINGS) private readonly bookings: BookingsPort,
     @Inject(STRIPE) private readonly stripe: StripePort,
     private readonly notifications: NotificationWriter,
+    private readonly config: ConfigService,
   ) {}
 
   async refundLatePayment(payment: PaymentDocument): Promise<void> {
@@ -33,30 +78,95 @@ export class RefundsService {
     });
     if (existing) return;
 
-    const refund = await this.stripe.refund({
-      paymentIntentId: payment.stripePaymentIntentId,
+    await this.issue({
+      payment,
       amountMinor: payment.amountMinor,
       reason: BOOKING_EXPIRED_REASON,
     });
+  }
 
-    await this.refunds.create({
+  /** User- or provider-initiated cancellation (PAY-03). */
+  async issueForCancellation(input: CancellationRefundInput): Promise<IssuedRefund | null> {
+    if (input.amountMinor <= 0) return null;
+
+    const paymentObjectId = Types.ObjectId.isValid(input.paymentId)
+      ? new Types.ObjectId(input.paymentId)
+      : null;
+    const payment = paymentObjectId ? await this.payments.findById(paymentObjectId) : null;
+    if (!payment || payment.status !== 'succeeded') {
+      throw new AppError('NOT_FOUND', 'No successful payment to refund.');
+    }
+    if (String(payment.bookingId) !== input.bookingId || payment.bookingType !== input.bookingType) {
+      throw new AppError('INTERNAL', 'That payment belongs to a different booking.');
+    }
+
+    return this.issue({ payment, amountMinor: input.amountMinor, reason: input.reason });
+  }
+
+  async get(userId: string, role: UserRole, refundId: string): Promise<RefundView> {
+    const id = Types.ObjectId.isValid(refundId) ? new Types.ObjectId(refundId) : null;
+    const refund = id ? await this.refunds.findById(id) : null;
+    if (!refund) throw new AppError('NOT_FOUND', 'No refund with that id.');
+
+    // A refund has no user of its own; the booking decides who may see it.
+    const booking = await this.bookings.find(refund.bookingType, String(refund.bookingId));
+    const owns = booking?.userId === userId;
+    if (!owns && role !== 'admin') throw new AppError('NOT_FOUND', 'No refund with that id.');
+
+    return toView(refund);
+  }
+
+  /** PAY-03: `cancellation.refundStatus` on a booking read by P4 or P6. */
+  async statusFor(bookingId: string): Promise<RefundStatus | undefined> {
+    if (!Types.ObjectId.isValid(bookingId)) return undefined;
+    const refund = await this.refunds
+      .findOne({ bookingId: new Types.ObjectId(bookingId) })
+      .sort({ createdAt: -1 });
+    return refund?.status;
+  }
+
+  private async issue(input: {
+    payment: PaymentDocument;
+    amountMinor: number;
+    reason: string;
+  }): Promise<IssuedRefund> {
+    const { payment, amountMinor, reason } = input;
+
+    // PAY-04: a refund settles in the currency the payment was charged in, and
+    // that currency is the platform currency by construction.
+    assertPlatformCurrency(payment.currency, this.platformCurrency());
+
+    const refund = await this.stripe.refund({
+      paymentIntentId: payment.stripePaymentIntentId,
+      amountMinor,
+      reason,
+    });
+
+    const status = refundStatus(refund);
+    const row = await this.refunds.create({
       paymentId: payment._id,
       bookingId: payment.bookingId,
       bookingType: payment.bookingType,
-      amountMinor: payment.amountMinor,
+      amountMinor,
       currency: payment.currency,
       stripeRefundId: refund.id,
-      status: refundStatus(refund),
-      reason: BOOKING_EXPIRED_REASON,
+      status,
+      reason,
       createdAt: new Date(),
     });
 
     await this.notifications.notify(payment.userId, 'refund_issued', {
       bookingType: payment.bookingType,
       bookingId: String(payment.bookingId),
-      amountMinor: payment.amountMinor,
-      status: refundStatus(refund),
+      amountMinor,
+      status,
     });
+
+    return { refundId: String(row._id), stripeRefundId: refund.id, amountMinor, status };
+  }
+
+  private platformCurrency(): string {
+    return (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
   }
 }
 
@@ -64,4 +174,18 @@ function refundStatus(refund: StripeRefundView): RefundStatus {
   if (refund.status === 'succeeded') return 'refunded';
   if (refund.status === 'failed') return 'failed';
   return 'pending';
+}
+
+function toView(refund: RefundDocument): RefundView {
+  return {
+    id: String(refund._id),
+    paymentId: String(refund.paymentId),
+    bookingId: String(refund.bookingId),
+    bookingType: refund.bookingType,
+    amountMinor: refund.amountMinor,
+    currency: refund.currency,
+    status: refund.status,
+    reason: refund.reason,
+    createdAt: refund.createdAt,
+  };
 }

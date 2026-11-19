@@ -12,6 +12,7 @@ import {
   PaymentStatus,
 } from '../../database/schemas/payment.schema';
 import { UserRole } from '../../database/schemas/user.schema';
+import { loadOwnedBooking } from './booking-access';
 import { CreatePaymentDto } from './dto/payment.dto';
 import { PaymentTransitionsService } from './payment-transitions.service';
 import { BOOKINGS } from './ports/bookings.port';
@@ -232,12 +233,7 @@ export class PaymentsService {
     type: BookingType,
     bookingId: string,
   ): Promise<BookingView> {
-    const booking = await this.bookings.find(type, bookingId);
-    // Absent and someone else's are the same answer: NOT_FOUND (api-conventions 6).
-    if (!booking || booking.userId !== userId) {
-      throw new AppError('NOT_FOUND', 'No booking with that id.');
-    }
-    return booking;
+    return loadOwnedBooking(this.bookings, userId, type, bookingId);
   }
 
   private assertPayable(booking: BookingView): void {

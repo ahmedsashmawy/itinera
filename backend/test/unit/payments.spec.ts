@@ -1,10 +1,12 @@
 import { createHmac } from 'crypto';
 import Stripe from 'stripe';
 import { bookingReference } from '../../src/modules/payments/booking-reference';
+import { policySnapshotOf } from '../../src/modules/payments/ports/provider-policies.port';
 import {
   intentIdOf,
   intentStatusToPaymentStatus,
 } from '../../src/modules/payments/ports/stripe.port';
+import { assertPlatformCurrency, refundAmountFor } from '../../src/modules/payments/refund-math';
 import { verifyStripeSignature } from '../../src/modules/payments/stripe/stripe-signature';
 import { transitionSource } from '../../src/common/enums/booking-status';
 
@@ -64,6 +66,84 @@ describe('payments helpers', () => {
     expect(transitionSource('cancelled')).toBe('confirmed');
     expect(transitionSource('completed')).toBe('confirmed');
     expect(transitionSource('pending_payment')).toBeUndefined();
+  });
+});
+
+describe('refund arithmetic (PAY-03)', () => {
+  it('returns nothing for a 0% tier and everything for 100%', () => {
+    expect(refundAmountFor(25000, 0)).toBe(0);
+    expect(refundAmountFor(25000, 100)).toBe(25000);
+  });
+
+  it('rounds a partial tier once, to the nearest minor unit', () => {
+    expect(refundAmountFor(25000, 75)).toBe(18750);
+    expect(refundAmountFor(25001, 50)).toBe(12501);
+    expect(refundAmountFor(101, 50)).toBe(51);
+    expect(refundAmountFor(100, 33)).toBe(33);
+  });
+
+  it('refuses a total that is not a non-negative integer', () => {
+    expect(() => refundAmountFor(-1, 50)).toThrow(/non-negative integer/);
+    expect(() => refundAmountFor(12.5, 50)).toThrow(/non-negative integer/);
+  });
+
+  it('refuses a percentage outside 0..100', () => {
+    expect(() => refundAmountFor(1000, -1)).toThrow(/between 0 and 100/);
+    expect(() => refundAmountFor(1000, 101)).toThrow(/between 0 and 100/);
+    expect(() => refundAmountFor(1000, Number.NaN)).toThrow(/between 0 and 100/);
+  });
+});
+
+describe('platform currency (PAY-04)', () => {
+  it('accepts the platform currency in any case', () => {
+    expect(() => assertPlatformCurrency('USD', 'USD')).not.toThrow();
+    expect(() => assertPlatformCurrency('usd', 'USD')).not.toThrow();
+  });
+
+  it('rejects a second currency with INVALID_CURRENCY', () => {
+    expect(() => assertPlatformCurrency('EUR', 'USD')).toThrow(/platform currency/);
+    try {
+      assertPlatformCurrency('EGP', 'USD');
+      throw new Error('expected INVALID_CURRENCY');
+    } catch (error) {
+      expect((error as { code?: string }).code).toBe('INVALID_CURRENCY');
+    }
+  });
+});
+
+describe('policy snapshot (PAY-02)', () => {
+  it('captures the version, the tiers and the acceptance time', () => {
+    const acceptedAt = new Date('2026-11-19T10:15:00.000Z');
+    const snapshot = policySnapshotOf(
+      {
+        policyVersion: 3,
+        cancellationTiers: [{ daysBefore: 14, refundPercent: 100 }],
+        baggagePolicy: { freeBags: 1, maxBagKg: 23, extraBagPriceMinor: 2500, maxExtraBags: 2 },
+      },
+      acceptedAt,
+    );
+
+    expect(snapshot).toEqual({
+      policyVersion: 3,
+      cancellationTiers: [{ daysBefore: 14, refundPercent: 100 }],
+      baggagePolicy: { freeBags: 1, maxBagKg: 23, extraBagPriceMinor: 2500, maxExtraBags: 2 },
+      capturedAt: '2026-11-19T10:15:00.000Z',
+    });
+  });
+
+  it('includes a hotel’s check-in and check-out times and nothing it does not have', () => {
+    const snapshot = policySnapshotOf(
+      {
+        policyVersion: 1,
+        cancellationTiers: [],
+        checkInTime: '15:00',
+        checkOutTime: '11:00',
+      },
+      new Date('2026-11-19T10:15:00.000Z'),
+    );
+
+    expect(snapshot).toMatchObject({ checkInTime: '15:00', checkOutTime: '11:00' });
+    expect(snapshot).not.toHaveProperty('baggagePolicy');
   });
 });
 

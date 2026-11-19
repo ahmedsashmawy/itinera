@@ -26,6 +26,12 @@ export interface BookingView {
   policyAcceptedAt?: Date;
   holdExpiresAt?: Date;
   paymentId?: string;
+  /** Flight bookings only: the legs, so PAY-02 can find the airline's policies. */
+  segments?: { flightId: string }[];
+  /** Hotel bookings only. */
+  hotelId?: string;
+  /** Flight bookings only: the provider policy the customer accepted, once accepted. */
+  policySnapshot?: Record<string, unknown>;
 }
 
 export interface BookingTransitionResult {
@@ -50,4 +56,16 @@ export interface BookingsPort {
     paymentId: Types.ObjectId,
     session: ClientSession,
   ): Promise<void>;
+  /**
+   * PAY-02: store the snapshot and the timestamp on a booking that is still
+   * Pending Payment. False means the status moved first (expired while the
+   * customer was reading the policies).
+   */
+  acceptPolicies(
+    type: BookingType,
+    id: string,
+    snapshot: Record<string, unknown>,
+    acceptedAt: Date,
+    session: ClientSession,
+  ): Promise<BookingTransitionResult>;
 }

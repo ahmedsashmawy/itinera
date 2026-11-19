@@ -11,13 +11,18 @@ import {
 } from '../../database/schemas/payment.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { LocalBookingsAdapter } from './adapters/local-bookings.adapter';
+import { LocalProviderPoliciesAdapter } from './adapters/local-provider-policies.adapter';
 import { LocalStripeAdapter } from './adapters/local-stripe.adapter';
 import { StripeAdapter } from './adapters/stripe.adapter';
+import { BookingPoliciesController } from './booking-policies.controller';
+import { BookingPoliciesService } from './booking-policies.service';
 import { PaymentTransitionsService } from './payment-transitions.service';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
+import { RefundsController } from './refunds.controller';
 import { RefundsService } from './refunds.service';
 import { BOOKINGS } from './ports/bookings.port';
+import { PROVIDER_POLICIES } from './ports/provider-policies.port';
 import { STRIPE } from './ports/stripe.port';
 
 /**
@@ -34,12 +39,14 @@ import { STRIPE } from './ports/stripe.port';
     ]),
     NotificationsModule,
   ],
-  controllers: [PaymentsController],
+  controllers: [PaymentsController, BookingPoliciesController, RefundsController],
   providers: [
     PaymentsService,
     PaymentTransitionsService,
     RefundsService,
+    BookingPoliciesService,
     { provide: BOOKINGS, useClass: LocalBookingsAdapter },
+    { provide: PROVIDER_POLICIES, useClass: LocalProviderPoliciesAdapter },
     {
       provide: STRIPE,
       inject: [ConfigService],
@@ -49,6 +56,6 @@ import { STRIPE } from './ports/stripe.port';
           : new LocalStripeAdapter(config),
     },
   ],
-  exports: [PaymentsService],
+  exports: [PaymentsService, RefundsService],
 })
 export class PaymentsModule {}
