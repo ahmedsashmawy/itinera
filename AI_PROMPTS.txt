@@ -359,3 +359,15 @@ How do I show an airline's or hotel's cancellation and baggage policies for a bo
 
 How the output was used:
 Added the PROVIDER_POLICIES port with a local adapter over P3's airlines/flights and P5's hotels, the policy snapshot helper, GET/POST /api/bookings/:type/:id/policies and /accept-policies on a shared owned-booking helper, refund-math.ts (rounding once, platform-currency assertion), the rewritten RefundsService with issueForCancellation/statusFor/get, and GET /api/refunds/:id for the booking owner or an admin. Unit tests cover tier rounding and currency rejection; payments-policies.e2e-spec.ts covers the version conflict, the stored snapshot unlocking payment, the hotel policy shape, a 0% tier issuing no Stripe call or row, and refund visibility.
+
+-------------------------------------------------------------------------------
+
+Date: 2026-11-19
+Student: Omar Abd El Hady
+Related Requirement: BLG-01 to BLG-10, BLG-12
+
+Prompt:
+How do I build the blog lane on top of the existing NestJS + Mongoose skeleton: public posts with draft visibility rules, five tags per post and a tag directory, keyword search across title, tags and author name, comments kept chronological and editable only by their author, one like per user, ordering by score with a newest-first tie-breaker, image uploads checked by magic bytes, and an author page that hides deactivated users but keeps their comments as "Deleted user"?
+
+How the output was used:
+Added backend/src/database/schemas/post.schema.ts (posts, comments, likes and their indexes), the blog DTOs with a shared normalise helper, blog.service.ts (visibility, search regex escaping, tag dedupe, aggregates for tags and author counts, soft rendering of deleted authors), posts/tags/authors controllers and comments.controller.ts, plus a local MEDIA adapter over a new MEDIA port as the P2 stand-in (JPEG/PNG magic bytes, 5 MB, five images per post, files under uploads/ mounted by app.setup.ts). Drafts answer 404 outside /posts/mine, posts sort by score then createdAt, and every list keeps the fixed page size of 10. blog.e2e-spec.ts has 25 tests over drafts, tags, search, comments, likes, paging, uploads and the author page; build, lint, 94 unit and 130 e2e tests pass. BLG-12's public itineraries stay an empty list until P8's ITN-20, and BLG-13 is skipped until ITN-03 lands.
