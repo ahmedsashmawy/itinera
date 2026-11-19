@@ -3,7 +3,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Collection, Connection, Model, Types } from 'mongoose';
 
 import { AppError } from '../../../common/errors/app-error';
-import { DEPARTURE_LAG_MS } from '../flight-vocabulary';
+import { DEPARTURE_GUARD_MS } from '../flight-validation';
 import { FLIGHT_BOOKING_MODEL, FlightBookingModel } from '../schemas/flight-booking.schema';
 
 /**
@@ -182,6 +182,12 @@ export class FlightInventoryService {
    * `held -= n`); a Confirmed booking being cancelled returns sold seats
    * (`available += n`). Both clear `held`, which makes the sweep's second pass a
    * no-op.
+   *
+   * Idempotent by claim: the release is won by clearing `heldSeats` in the same
+   * write that clears `held`, and the counters move only for the caller that won.
+   * A second call finds no lines left and returns, so `available` can never be
+   * incremented twice above `capacity` (the cancel handler and the sweep both
+   * call this).
    */
   async release(bookingId: Types.ObjectId, session: ClientSession): Promise<void> {
     const booking = (await this.bookings
@@ -199,20 +205,44 @@ export class FlightInventoryService {
     // returns held seats. A status test would miss the expiry path and drive
     // `available + held` above capacity.
     const returningHeldSeats = booking.held === true;
+    const seats = booking.heldSeats ?? [];
 
-    for (const seat of booking.heldSeats ?? []) {
-      const inc = returningHeldSeats
-        ? { 'cabins.$.available': seat.count, 'cabins.$.held': -seat.count }
-        : { 'cabins.$.available': seat.count };
-
-      await this.flights.updateOne(
-        { _id: seat.flightId, cabins: { $elemMatch: { _id: seat.cabinId } } },
-        { $inc: inc },
-        { session },
-      );
+    if (seats.length === 0) {
+      return;
     }
 
-    await this.bookings.updateOne({ _id: bookingId }, { $set: { held: false } }, { session });
+    const claimed = await this.bookings.updateOne(
+      { _id: bookingId, held: booking.held, 'heldSeats.0': { $exists: true } },
+      { $set: { held: false, heldSeats: [] } },
+      { session },
+    );
+    if (claimed.modifiedCount !== 1) {
+      return;
+    }
+
+    for (const seat of seats) {
+      const updated = await this.flights.updateOne(
+        {
+          _id: seat.flightId,
+          cabins: {
+            $elemMatch: returningHeldSeats
+              ? { _id: seat.cabinId, held: { $gte: seat.count } }
+              : { _id: seat.cabinId },
+          },
+        },
+        {
+          $inc: returningHeldSeats
+            ? { 'cabins.$.available': seat.count, 'cabins.$.held': -seat.count }
+            : { 'cabins.$.available': seat.count },
+        },
+        { session },
+      );
+      if (updated.modifiedCount !== 1) {
+        throw new AppError('INTERNAL', 'The seat counters no longer match the booking.', [
+          { bookingId: String(bookingId), flightId: String(seat.flightId) },
+        ]);
+      }
+    }
   }
 
   /**
@@ -269,11 +299,15 @@ export class FlightInventoryService {
     session: ClientSession,
   ): Promise<void> {
     const now = new Date();
+    // The guard and the disambiguation below must agree on the window, or a
+    // flight departing inside the Departed cron's lag is sold here and rejected
+    // a few lines later (`PLAN.md` 8.7).
+    const bookableUntil = new Date(now.getTime() + DEPARTURE_GUARD_MS);
     const taken = await this.flights.findOneAndUpdate(
       {
         _id: flightId,
         status: 'scheduled',
-        departureUtc: { $gt: now },
+        departureUtc: { $gt: bookableUntil },
         cabins: { $elemMatch: { _id: cabinId, available: { $gte: count } } },
       },
       { $inc: { 'cabins.$.available': -count, 'cabins.$.held': count } },
@@ -294,7 +328,7 @@ export class FlightInventoryService {
         { flightId: String(flightId) },
       ]);
     }
-    if (flight.departureUtc.getTime() <= now.getTime() + DEPARTURE_LAG_MS) {
+    if (flight.departureUtc.getTime() <= bookableUntil.getTime()) {
       throw new AppError('FLIGHT_DEPARTING', 'That flight is departing.', [
         { flightId: String(flightId) },
       ]);

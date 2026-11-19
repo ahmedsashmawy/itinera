@@ -27,16 +27,12 @@ export const CHILD_MIN_AGE_YEARS = 2;
 /** FLT-12: an infant pays 10% of the cabin fare and occupies no seat. */
 export const INFANT_FARE_PERCENT = 10;
 
+/** FLT-19: one booking carries at most nine passengers, so the lists stay bounded. */
+export const MAX_PASSENGERS = 9;
+
 /** FLT-22, HTL-18: a hold lasts ten minutes. */
 export const HOLD_MINUTES = 10;
 export const HOLD_MS = HOLD_MINUTES * 60 * 1000;
-
-/**
- * The Departed cron lags up to a minute (`PLAN.md` 8.7), so a flight whose
- * departure falls inside that window is refused as departing rather than sold
- * (`PLAN.md` 8.1, `modules.md` 3).
- */
-export const DEPARTURE_LAG_MS = 60 * 1000;
 
 /** One-way is one segment, round trip two (`data-model.md` 9, `type`). */
 export const SEGMENTS_BY_TYPE: Record<BookingType, number> = {

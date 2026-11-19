@@ -147,5 +147,71 @@ describe('Vertical spec 7 - seat counters after confirm, expiry and cancel', () 
     const cabin = await counter(seeds.returnFlightId, seeds.returnCabinId);
     expect(cabin).toMatchObject({ capacity: 5, available: 5, held: 0 });
     assertInvariant(cabin, 0);
+
+    // FLT-26: the passenger hears about the cancellation through P1's writer.
+    const notification = await harness.connection
+      .collection('notifications')
+      .findOne({ userId: new Types.ObjectId(user.id), type: 'booking_cancelled' });
+    expect(notification?.payload).toMatchObject({
+      bookingType: 'flight',
+      bookingId,
+      status: 'cancelled',
+    });
+  });
+
+  it('refuses to cancel a booking that is not confirmed, with its current status', async () => {
+    const user = await registerUser(harness);
+    const bookingId = await hold(user, seeds.outboundFlightId, seeds.outboundCabinId, 1);
+
+    const response = await user.agent
+      .post(`/api/flight-bookings/${bookingId}/cancel`)
+      .send({ confirm: true })
+      .expect(409);
+
+    expect(response.body.error).toBe('VERSION_CONFLICT');
+    expect(response.body.details).toContainEqual({ currentStatus: 'pending_payment' });
+
+    const cabin = await counter(seeds.outboundFlightId, seeds.outboundCabinId);
+    expect(cabin.held).toBe(1);
+  });
+
+  it('treats a second release as a no-op instead of inflating available', async () => {
+    const user = await registerUser(harness);
+    const bookingId = await hold(user, seeds.returnFlightId, seeds.returnCabinId, 1);
+
+    const release = () =>
+      runner.run(async (session) => {
+        await inventory.release(new Types.ObjectId(bookingId), session);
+      });
+
+    await runner.run(async (session) => {
+      const moved = await harness.connection.collection('flight_bookings').updateOne(
+        { _id: new Types.ObjectId(bookingId), status: 'pending_payment' },
+        { $set: { status: 'expired' } },
+        { session },
+      );
+      if (moved.modifiedCount !== 1) {
+        throw new Error('The booking did not expire.');
+      }
+      await inventory.release(new Types.ObjectId(bookingId), session);
+    });
+
+    const afterFirst = await counter(seeds.returnFlightId, seeds.returnCabinId);
+    expect(afterFirst).toMatchObject({ capacity: 5, available: 5, held: 0 });
+
+    // The sweep runs its pass and the cancel path runs another: the counters
+    // must not move the second time (modules.md 3).
+    await release();
+    await release();
+
+    const afterRepeats = await counter(seeds.returnFlightId, seeds.returnCabinId);
+    expect(afterRepeats).toEqual(afterFirst);
+    assertInvariant(afterRepeats, 0);
+
+    const stored = await harness.connection
+      .collection('flight_bookings')
+      .findOne({ _id: new Types.ObjectId(bookingId) });
+    expect(stored?.held).toBe(false);
+    expect(stored?.heldSeats).toEqual([]);
   });
 });

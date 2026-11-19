@@ -50,6 +50,8 @@ export class FlightBookingsController {
             cabinClass: 'economy',
             departureUtc: '2026-12-01T08:30:00.000Z',
             arrivalUtc: '2026-12-01T12:05:00.000Z',
+            departureTimeZone: 'Africa/Cairo',
+            arrivalTimeZone: 'Asia/Dubai',
             priceMinor: 24500,
             baggage: {
               freeBags: 1,
@@ -91,6 +93,7 @@ export class FlightBookingsController {
             status: 'confirmed',
             group: 'upcoming',
             departureUtc: '2026-12-01T08:30:00.000Z',
+            timeZone: 'Africa/Cairo',
             flightNumber: 'MS-701',
             cabinClass: 'economy',
             totalMinor: 24500,

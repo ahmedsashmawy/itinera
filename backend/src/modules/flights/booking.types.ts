@@ -88,7 +88,8 @@ export interface ChangeHistoryEntry {
 
 /**
  * FLT-27, bonus: one target per segment, so both segments move or none.
- * `paymentId` is set only for a positive delta (OQ-6).
+ * `paymentId` is set only for a positive delta and `refundId` only for a
+ * negative one (OQ-6).
  */
 export interface ChangePending {
   targets: Array<{
@@ -98,6 +99,7 @@ export interface ChangePending {
     count: number;
   }>;
   paymentId?: Types.ObjectId;
+  refundId?: Types.ObjectId;
   expiresAt: Date;
 }
 

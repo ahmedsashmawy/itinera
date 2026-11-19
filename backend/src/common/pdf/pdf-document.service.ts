@@ -92,7 +92,13 @@ export class PdfDocumentService {
 
     writer.heading('Passengers');
     for (const passenger of booking.passengers) {
-      const seat = passenger.seatNo ? `, seat ${passenger.seatNo}` : ', no seat (infant)';
+      // An infant holds no seat (FLT-12); an adult or child without one simply
+      // has not picked a seat yet, so saying "infant" here would mislabel them.
+      const seat = passenger.seatNo
+        ? `, seat ${passenger.seatNo}`
+        : passenger.passengerType === 'infant'
+          ? ', no seat (infant)'
+          : '';
       const bags = passenger.extraBags.length > 0 ? `, ${passenger.extraBags.length} extra bag(s)` : '';
       writer.text(
         `${passenger.name} - ${humanise(passenger.passengerType)}${seat}${bags} - ` +

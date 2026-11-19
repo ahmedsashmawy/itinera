@@ -160,6 +160,7 @@ const ChangePendingSchema = new MongooseSchema<ChangePending>(
       required: true,
     },
     paymentId: { type: MongooseSchema.Types.ObjectId, ref: 'Payment' },
+    refundId: { type: MongooseSchema.Types.ObjectId, ref: 'Refund' },
     expiresAt: { type: Date, required: true },
   },
   { _id: false },

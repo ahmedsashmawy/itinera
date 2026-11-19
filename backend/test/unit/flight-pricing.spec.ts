@@ -152,6 +152,11 @@ describe('age and passenger type', () => {
     expect(codeOf(() => ageYearsOn('17/11/2014', '2026-11-17'))).toBe('VALIDATION_FAILED');
   });
 
+  it('refuses a day that the month does not have', () => {
+    expect(codeOf(() => ageYearsOn('2000-02-31', '2026-11-17'))).toBe('VALIDATION_FAILED');
+    expect(codeOf(() => ageYearsOn('2000-13-01', '2026-11-17'))).toBe('VALIDATION_FAILED');
+  });
+
   it('re-checks the entered type against the date of birth at completion', () => {
     expect(() =>
       assertPassengerTypeMatchesAge({ dob: '2014-01-01', passengerType: 'adult' }, '2026-11-17'),
@@ -181,5 +186,11 @@ describe('validateComposition', () => {
     expect(codeOf(() => validateComposition(['adult', 'infant', 'infant']))).toBe(
       'VALIDATION_FAILED',
     );
+  });
+
+  it('refuses more than nine passengers', () => {
+    const ten = Array.from({ length: 10 }, () => 'adult' as const);
+    expect(() => validateComposition(ten.slice(0, 9))).not.toThrow();
+    expect(codeOf(() => validateComposition(ten))).toBe('VALIDATION_FAILED');
   });
 });

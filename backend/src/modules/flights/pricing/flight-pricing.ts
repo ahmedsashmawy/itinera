@@ -2,6 +2,7 @@ import {
   ADULT_MIN_AGE_YEARS,
   CHILD_MIN_AGE_YEARS,
   INFANT_FARE_PERCENT,
+  MAX_PASSENGERS,
   type PassengerType,
 } from '../flight-vocabulary';
 import { AppError } from '../../../common/errors/app-error';
@@ -154,12 +155,17 @@ export function passengerTypeOn(dob: string, localDepartureDate: string): Passen
 }
 
 /**
- * FLT-12: at least one adult, and no more infants than adults. Enforced at the
- * hold, because the seat count it produces is what the inventory reserves.
+ * FLT-12: at least one adult, no more infants than adults, and at most nine
+ * passengers (the same cap the completion DTO's passenger list enforces).
+ * Enforced at the hold, because the seat count it produces is what the
+ * inventory reserves.
  */
 export function validateComposition(types: readonly PassengerType[]): void {
   if (types.length === 0) {
     throw validationError('passengerCounts', 'must contain at least one passenger');
+  }
+  if (types.length > MAX_PASSENGERS) {
+    throw validationError('passengerCounts', `must not exceed ${MAX_PASSENGERS} passengers`);
   }
   const adults = types.filter((type) => type === 'adult').length;
   const infants = types.filter((type) => type === 'infant').length;
@@ -191,7 +197,20 @@ function parseCalendarDate(value: string, field: string): { year: number; month:
     throw validationError(field, 'must be a YYYY-MM-DD calendar date');
   }
   const [, year, month, day] = match;
-  return { year: Number(year), month: Number(month), day: Number(day) };
+  const date = { year: Number(year), month: Number(month), day: Number(day) };
+
+  // `2000-02-31` matches the pattern but is not a date; without this check the
+  // age arithmetic would silently use March 2nd.
+  const probe = new Date(Date.UTC(date.year, date.month - 1, date.day));
+  probe.setUTCFullYear(date.year);
+  if (
+    probe.getUTCFullYear() !== date.year ||
+    probe.getUTCMonth() !== date.month - 1 ||
+    probe.getUTCDate() !== date.day
+  ) {
+    throw validationError(field, 'must be a real calendar date');
+  }
+  return date;
 }
 
 /** AppError is the only error type a module raises (`docs/design/modules.md` 9). */

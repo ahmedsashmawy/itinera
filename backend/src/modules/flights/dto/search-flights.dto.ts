@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
@@ -34,25 +35,36 @@ export type FlightSort = (typeof FLIGHT_SORTS)[number];
 
 export class SearchFlightsQueryDto extends PageQueryDto {
   /** `airports._id` is the IATA code (`api-conventions.md` 3). */
+  @ApiProperty({ example: 'CAI', description: 'Departure airport IATA code.' })
   @IsString()
   @Matches(IATA_CODE, { message: 'must be a three-letter IATA code' })
   departureAirportId!: string;
 
+  @ApiProperty({ example: 'DXB', description: 'Arrival airport IATA code.' })
   @IsString()
   @Matches(IATA_CODE, { message: 'must be a three-letter IATA code' })
   arrivalAirportId!: string;
 
+  @ApiProperty({
+    example: '2026-12-01',
+    description: 'Calendar date in the departure airport zone.',
+  })
   @IsString()
   @Matches(ISO_CALENDAR_DATE, { message: 'must be a YYYY-MM-DD calendar date' })
   departureDate!: string;
 
   /** FLT-12: present means a round trip, and the response carries return options. */
+  @ApiPropertyOptional({
+    example: '2026-12-08',
+    description: 'Present means a round trip; the response adds returnData.',
+  })
   @IsOptional()
   @IsString()
   @Matches(ISO_CALENDAR_DATE, { message: 'must be a YYYY-MM-DD calendar date' })
   returnDate?: string;
 
   /** FLT-11: the total number of passengers, when the client sends one figure. */
+  @ApiPropertyOptional({ example: 2, minimum: 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -60,18 +72,21 @@ export class SearchFlightsQueryDto extends PageQueryDto {
   passengers?: number;
 
   /** FLT-12: the per-type form of the passenger count; infants take no seat. */
+  @ApiPropertyOptional({ example: 2, minimum: 0 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   adults?: number;
 
+  @ApiPropertyOptional({ example: 0, minimum: 0 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   children?: number;
 
+  @ApiPropertyOptional({ example: 1, minimum: 0, description: 'Takes no seat.' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -79,17 +94,20 @@ export class SearchFlightsQueryDto extends PageQueryDto {
   infants?: number;
 
   /** FLT-12 (c): an optional cabin-class filter. */
+  @ApiPropertyOptional({ enum: CABIN_CLASSES, example: 'economy' })
   @IsOptional()
   @IsEnum(CABIN_CLASSES as unknown as object)
   cabinClass?: CabinClass;
 
   /** FLT-15: inclusive bounds, both in minor units. min > max is a 400. */
+  @ApiPropertyOptional({ example: 100000, minimum: 0, description: 'Minor units.' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
   minPriceMinor?: number;
 
+  @ApiPropertyOptional({ example: 900000, minimum: 0, description: 'Minor units.' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -97,6 +115,7 @@ export class SearchFlightsQueryDto extends PageQueryDto {
   maxPriceMinor?: number;
 
   /** FLT-15: sort by price, duration or departure time. */
+  @ApiPropertyOptional({ enum: FLIGHT_SORTS, example: 'price' })
   @IsOptional()
   @IsIn(FLIGHT_SORTS)
   sort?: FlightSort;

@@ -125,6 +125,26 @@ describe('PdfDocumentService.eTicket', () => {
     expect(pdf.includes('Africa/Cairo')).toBe(true);
   });
 
+  it('reserves the infant label for infants, not for an adult without a seat', async () => {
+    const adultWithoutSeat: TicketBooking = {
+      ...BOOKING,
+      passengers: [
+        {
+          name: 'Adult No Seat',
+          passengerType: 'adult',
+          passportNo: 'B12345678',
+          extraBags: [],
+          feeMinor: 24_000,
+        },
+      ],
+    };
+
+    const pdf = asText(await service.eTicket(adultWithoutSeat));
+    expect(pdf.includes('Adult No Seat')).toBe(true);
+    expect(pdf.includes('no seat')).toBe(false);
+    expect(pdf.includes('(infant)')).toBe(false);
+  });
+
   it('shows the total through the currency formatter, not a fixed exponent', async () => {
     const pdf = asText(await service.eTicket(BOOKING));
     expect(pdf.includes('USD#53400')).toBe(true);

@@ -7,6 +7,7 @@ import { buildPage, pageQuery } from '../../common/pagination/pagination';
 import { PdfDocumentService } from '../../common/pdf/pdf-document.service';
 import { TimezoneService } from '../../common/timezone/timezone.service';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
+import { NotificationWriter } from '../notifications/notification-writer.service';
 import type {
   BaggageSnapshot,
   CancellationTier,
@@ -103,8 +104,17 @@ export interface BookingSummarySegment {
   cabinClass: CabinClass;
   departureUtc: string;
   arrivalUtc: string;
+  /** `api-conventions.md` 8: every rendered instant carries its IANA zone. */
+  departureTimeZone: string;
+  arrivalTimeZone: string;
   priceMinor: number;
   baggage: BaggageSnapshot;
+}
+
+/** The two zones a segment's airports supply. */
+interface SegmentTimeZones {
+  departureTimeZone: string;
+  arrivalTimeZone: string;
 }
 
 export interface HoldResult {
@@ -132,6 +142,7 @@ export class FlightBookingsService {
     private readonly inventory: FlightInventoryService,
     private readonly timezone: TimezoneService,
     private readonly pdf: PdfDocumentService,
+    private readonly notifications: NotificationWriter,
   ) {
     this.flights = connection.collection<FlightRow>('flights');
     this.airlines = connection.collection<AirlineRow>('airlines');
@@ -210,7 +221,9 @@ export class FlightBookingsService {
       return created;
     });
 
-    return this.toHoldResult(booking as unknown as FlightBookingRecord);
+    const record = booking as unknown as FlightBookingRecord;
+    const zones = await this.timeZonesFor(await this.flightsFor([record]));
+    return this.toHoldResult(record, zones);
   }
 
   /**
@@ -220,6 +233,15 @@ export class FlightBookingsService {
    */
   async complete(dto: CompleteFlightBookingDto, userId: string) {
     const booking = await this.findOwned(dto.bookingId, userId);
+    // PAY-01/PAY-02 store `paymentId` once an intent exists; the total the
+    // intent holds must not move after that, so the passenger edit closes here.
+    if (booking.paymentId) {
+      throw new AppError(
+        'VERSION_CONFLICT',
+        'A payment is already in progress for that booking.',
+        [{ bookingId: String(booking._id), paymentId: String(booking.paymentId) }],
+      );
+    }
     if (booking.status !== 'pending_payment' || !booking.held) {
       throw new AppError('NO_HOLD', 'That booking has no live hold.', [
         { bookingId: String(booking._id) },
@@ -278,7 +300,8 @@ export class FlightBookingsService {
       ]);
     }
 
-    return this.detailOf(booking, passengers, totalMinor);
+    const zones = await this.timeZonesFor(await this.flightsFor([booking]));
+    return this.detailOf(booking, passengers, totalMinor, zones);
   }
 
   /** FLT-25: the caller's own bookings, grouped or not, page size 10. */
@@ -302,8 +325,9 @@ export class FlightBookingsService {
     ]);
 
     const flightsById = await this.flightsFor(rows);
+    const zones = await this.timeZonesFor(flightsById);
     return buildPage(
-      rows.map((row) => this.rowSummary(row, flightsById, now)),
+      rows.map((row) => this.rowSummary(row, flightsById, zones, now)),
       total,
       window.page,
     );
@@ -312,7 +336,8 @@ export class FlightBookingsService {
   /** FLT-25: open full details, including the refund state P7 records. */
   async detail(bookingId: string, userId: string) {
     const booking = await this.findOwned(bookingId, userId);
-    const summary = this.detailOf(booking, booking.passengers, booking.totalMinor);
+    const zones = await this.timeZonesFor(await this.flightsFor([booking]));
+    const summary = this.detailOf(booking, booking.passengers, booking.totalMinor, zones);
 
     if (booking.cancellation) {
       const refund = booking.cancellation.refundId
@@ -336,8 +361,10 @@ export class FlightBookingsService {
    */
   async cancel(bookingId: string, userId: string, confirm: boolean) {
     const booking = await this.findOwned(bookingId, userId);
+    // `api-conventions.md` 9: only a Confirmed booking cancels; any other status
+    // is a failed transition, not an authorisation failure.
     if (booking.status !== 'confirmed') {
-      throw new AppError('FORBIDDEN', 'Only a confirmed booking can be cancelled.', [
+      throw new AppError('VERSION_CONFLICT', 'That booking is not confirmed.', [
         { currentStatus: booking.status },
       ]);
     }
@@ -376,6 +403,13 @@ export class FlightBookingsService {
         ]);
       }
       await this.inventory.release(booking._id, session);
+    });
+
+    await this.notifications.notify(booking.userId, 'booking_cancelled', {
+      reference: booking.reference,
+      bookingType: 'flight',
+      bookingId: String(booking._id),
+      status: 'cancelled',
     });
 
     return {
@@ -418,7 +452,7 @@ export class FlightBookingsService {
     const airportRows = await this.airports.find({ _id: { $in: airportIds } }).toArray();
     const airportsById = new Map(airportRows.map((airport) => [String(airport._id), airport]));
 
-    const tiers = booking.policySnapshot?.cancellationTiers ?? (await this.cancellationTiersFor(booking));
+    const tiers = await this.cancellationTiersFor(booking);
 
     const buffer = await this.pdf.eTicket({
       reference: booking.reference,
@@ -571,9 +605,16 @@ export class FlightBookingsService {
     );
   }
 
+  /**
+   * FLT-09, OQ-5: the snapshot wins whenever it exists, including the empty
+   * array an airline with no tiers produces. Falling back to the live airline
+   * because the snapshot is empty would reprice a cancellation after the
+   * airline changed its policy.
+   */
   private async cancellationTiersFor(booking: FlightBookingModel): Promise<CancellationTier[]> {
-    if (booking.policySnapshot?.cancellationTiers?.length) {
-      return booking.policySnapshot.cancellationTiers;
+    const snapshot = booking.policySnapshot?.cancellationTiers;
+    if (snapshot) {
+      return snapshot;
     }
     const flight = await this.flights.findOne({ _id: booking.segments[0].flightId });
     if (!flight) {
@@ -613,7 +654,10 @@ export class FlightBookingsService {
     return new Map(flights.map((flight) => [String(flight._id), flight]));
   }
 
-  private toHoldResult(booking: FlightBookingRecord): HoldResult {
+  private toHoldResult(
+    booking: FlightBookingRecord,
+    zones: Map<string, SegmentTimeZones>,
+  ): HoldResult {
     return {
       bookingId: String(booking._id),
       type: booking.type,
@@ -621,7 +665,7 @@ export class FlightBookingsService {
       holdExpiresAt: booking.holdExpiresAt.toISOString(),
       totalMinor: booking.totalMinor,
       passengerCounts: booking.passengerCounts,
-      segments: this.segmentSummary(booking.segments),
+      segments: this.segmentSummary(booking.segments, zones),
     };
   }
 
@@ -629,6 +673,7 @@ export class FlightBookingsService {
     booking: FlightBookingRecord,
     passengers: FlightBookingPassenger[],
     totalMinor: number,
+    zones: Map<string, SegmentTimeZones>,
   ) {
     return {
       bookingId: String(booking._id),
@@ -647,7 +692,7 @@ export class FlightBookingsService {
         feeMinor: passenger.feeMinor,
         seatNo: passenger.seatNo,
       })),
-      segments: this.segmentSummary(booking.segments),
+      segments: this.segmentSummary(booking.segments, zones),
     } as {
       bookingId: string;
       reference?: string;
@@ -667,21 +712,30 @@ export class FlightBookingsService {
     };
   }
 
-  private segmentSummary(segments: FlightBookingSegment[]): BookingSummarySegment[] {
-    return segments.map((segment) => ({
-      flightId: String(segment.flightId),
-      cabinId: String(segment.cabinId),
-      cabinClass: segment.cabinClass,
-      departureUtc: segment.departureUtc.toISOString(),
-      arrivalUtc: segment.arrivalUtc.toISOString(),
-      priceMinor: segment.priceMinor,
-      baggage: segment.baggage,
-    }));
+  private segmentSummary(
+    segments: FlightBookingSegment[],
+    zones: Map<string, SegmentTimeZones>,
+  ): BookingSummarySegment[] {
+    return segments.map((segment) => {
+      const zone = zones.get(String(segment.flightId));
+      return {
+        flightId: String(segment.flightId),
+        cabinId: String(segment.cabinId),
+        cabinClass: segment.cabinClass,
+        departureUtc: segment.departureUtc.toISOString(),
+        arrivalUtc: segment.arrivalUtc.toISOString(),
+        departureTimeZone: zone?.departureTimeZone ?? 'UTC',
+        arrivalTimeZone: zone?.arrivalTimeZone ?? 'UTC',
+        priceMinor: segment.priceMinor,
+        baggage: segment.baggage,
+      };
+    });
   }
 
   private rowSummary(
     row: FlightBookingRecord,
     flightsById: Map<string, FlightRow>,
+    zones: Map<string, SegmentTimeZones>,
     now: Date,
   ) {
     const first = row.segments[0];
@@ -693,11 +747,44 @@ export class FlightBookingsService {
       status: row.status,
       group: groupOf(row, now),
       departureUtc: first?.departureUtc.toISOString(),
+      timeZone: first ? (zones.get(String(first.flightId))?.departureTimeZone ?? 'UTC') : undefined,
       flightNumber: flight?.flightNumber,
       cabinClass: first?.cabinClass,
       totalMinor: row.totalMinor,
       passengerCount: row.passengers.length,
     };
+  }
+
+  /**
+   * One airport read for the flights a page of bookings refers to; the list,
+   * the hold, the detail and the e-ticket all render instants with their zone
+   * (`api-conventions.md` 8).
+   */
+  private async timeZonesFor(
+    flightsById: Map<string, FlightRow>,
+  ): Promise<Map<string, SegmentTimeZones>> {
+    const airportIds = [
+      ...new Set(
+        [...flightsById.values()].flatMap((flight) => [
+          flight.departureAirportId,
+          flight.arrivalAirportId,
+        ]),
+      ),
+    ];
+    const zones = new Map<string, SegmentTimeZones>();
+    if (airportIds.length === 0) {
+      return zones;
+    }
+
+    const airports = await this.airports.find({ _id: { $in: airportIds } }).toArray();
+    const timeZoneById = new Map(airports.map((airport) => [airport._id, airport.timeZone]));
+    for (const [flightId, flight] of flightsById) {
+      zones.set(flightId, {
+        departureTimeZone: timeZoneById.get(flight.departureAirportId) ?? 'UTC',
+        arrivalTimeZone: timeZoneById.get(flight.arrivalAirportId) ?? 'UTC',
+      });
+    }
+    return zones;
   }
 }
 
