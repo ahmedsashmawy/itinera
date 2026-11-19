@@ -50,7 +50,7 @@ interface FlightPageView {
  * only public non-hidden itineraries with an active owner, a JPY entry converts
  * without the ×100 error, and /public/search resolves before /:id.
  */
-describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 14, 16, 18, 20, 21, 26', () => {
+describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 21, 26', () => {
   let h: Harness;
 
   beforeAll(async () => {
@@ -670,6 +670,108 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 14, 16, 18, 20, 21, 
     await other.agent.get(`/api/itineraries/${id}/flights?originAirportId=CAI`).expect(200);
   });
 
+  /* -------------------------------------------------------------- ITN-12 */
+
+  // A real 1x1 PNG: MediaService checks magic bytes, not the file extension.
+  const PNG = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+
+  const createActivity = async (agent: Agent) => {
+    const created = await createItinerary(agent, { countries: ['EG'] });
+    const itineraryId = created.body._id as string;
+    const withDay = await addDays(agent, itineraryId, ['cairo']);
+    const added = await agent
+      .post(`/api/itineraries/${itineraryId}/days/${withDay.body.days[0]._id}/activities`)
+      .send({ name: 'Khan el-Khalili', description: 'Evening walk.' })
+      .expect(201);
+    return { itineraryId, activityId: added.body.days[0].activities[0]._id as string };
+  };
+
+  it('attaches and removes an activity image through the shared media service (ITN-12)', async () => {
+    const { agent } = await registerUser(h);
+    const { itineraryId, activityId } = await createActivity(agent);
+
+    const uploaded = await agent
+      .post(`/api/activities/${activityId}/images`)
+      .attach('file', PNG, { filename: 'museum.png', contentType: 'image/png' })
+      .expect(201);
+
+    expect(uploaded.body.image).toMatchObject({
+      ownerType: 'activity',
+      ownerId: activityId,
+      mime: 'image/png',
+      sizeBytes: PNG.length,
+    });
+    expect(uploaded.body.image.url).toContain(`/uploads/activity/${activityId}/`);
+    expect(uploaded.body.images).toEqual([uploaded.body.image.url]);
+
+    // The activity mirrors the media rows, so the two cannot disagree.
+    const read = await agent.get(`/api/itineraries/${itineraryId}`).expect(200);
+    expect(read.body.days[0].activities[0].images).toEqual([uploaded.body.image.url]);
+
+    const deleted = await agent
+      .delete(`/api/activities/${activityId}/images/${uploaded.body.image._id}`)
+      .expect(200);
+    expect(deleted.body).toEqual({ deleted: true, images: [] });
+
+    const after = await agent.get(`/api/itineraries/${itineraryId}`).expect(200);
+    expect(after.body.days[0].activities[0].images).toEqual([]);
+
+    // The row is gone, so the same id is now a 404 rather than a silent success.
+    await agent
+      .delete(`/api/activities/${activityId}/images/${uploaded.body.image._id}`)
+      .expect(404);
+  });
+
+  it('rejects a missing or non-image upload and caps an activity at five images (ITN-12)', async () => {
+    const { agent } = await registerUser(h);
+    const { activityId } = await createActivity(agent);
+
+    const missing = await agent.post(`/api/activities/${activityId}/images`).expect(400);
+    expect(missing.body).toMatchObject({ error: 'UPLOAD_REJECTED' });
+
+    const rejected = await agent
+      .post(`/api/activities/${activityId}/images`)
+      .attach('file', Buffer.from('this is not an image'), {
+        filename: 'notes.txt',
+        contentType: 'text/plain',
+      })
+      .expect(400);
+    expect(rejected.body).toMatchObject({
+      error: 'UPLOAD_REJECTED',
+      details: [{ field: 'file', issue: 'must be JPEG or PNG' }],
+    });
+
+    for (let i = 1; i <= 5; i += 1) {
+      const ok = await agent
+        .post(`/api/activities/${activityId}/images`)
+        .attach('file', PNG, { filename: `photo-${i}.png`, contentType: 'image/png' })
+        .expect(201);
+      expect(ok.body.images).toHaveLength(i);
+    }
+
+    const overflow = await agent
+      .post(`/api/activities/${activityId}/images`)
+      .attach('file', PNG, { filename: 'photo-6.png', contentType: 'image/png' })
+      .expect(400);
+    expect(overflow.body).toMatchObject({
+      error: 'UPLOAD_REJECTED',
+      details: [{ field: 'file', limit: 5, used: 5 }],
+    });
+  });
+
+  it('refuses to attach an image to another user’s activity (ITN-12)', async () => {
+    const owner = await registerUser(h);
+    const other = await registerUser(h);
+    const { activityId } = await createActivity(owner.agent);
+
+    await other.agent
+      .post(`/api/activities/${activityId}/images`)
+      .attach('file', PNG, { filename: 'intruder.png', contentType: 'image/png' })
+      .expect(404);
+  });
   /* ----------------------------------------- review punch list (P8 #109) */
 
   it('counts each destination once when the ITN-26 union spans several pages', async () => {
