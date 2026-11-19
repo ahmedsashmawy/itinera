@@ -55,6 +55,12 @@ export interface FlightBookingsPort {
   /** Whether the flight has any booking at all (airports become immutable). */
   countForFlight(flightId: Types.ObjectId): Promise<number>;
   markCancelled(bookingId: Types.ObjectId, session: ClientSession): Promise<boolean>;
+  /** PAY-03: store the 100% cancellation snapshot with the refund row P7 wrote. */
+  attachCancellationRefund(
+    bookingId: Types.ObjectId,
+    refundId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<void>;
   expireHold(bookingId: Types.ObjectId, session: ClientSession): Promise<boolean>;
   setPassengerSeat(bookingId: Types.ObjectId, passengerIndex: number, seatNo: string): Promise<void>;
 }

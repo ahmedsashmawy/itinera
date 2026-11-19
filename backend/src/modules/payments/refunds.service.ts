@@ -82,6 +82,7 @@ export class RefundsService {
       payment,
       amountMinor: payment.amountMinor,
       reason: BOOKING_EXPIRED_REASON,
+      notify: true,
     });
   }
 
@@ -92,12 +93,15 @@ export class RefundsService {
    * failing the cancellation. One refund per booking and reason, so a retried
    * cancellation cannot refund twice.
    */
-  async issueForBookingCancellation(input: {
-    bookingType: BookingType;
-    bookingId: string;
-    amountMinor: number;
-    reason: string;
-  }): Promise<IssuedRefund | null> {
+  async issueForBookingCancellation(
+    input: {
+      bookingType: BookingType;
+      bookingId: string;
+      amountMinor: number;
+      reason: string;
+    },
+    options: { notify?: boolean } = {},
+  ): Promise<IssuedRefund | null> {
     if (input.amountMinor <= 0 || !Types.ObjectId.isValid(input.bookingId)) return null;
     const bookingId = new Types.ObjectId(input.bookingId);
 
@@ -113,7 +117,12 @@ export class RefundsService {
       .sort({ createdAt: -1 });
     if (!payment) return null;
 
-    return this.issue({ payment, amountMinor: input.amountMinor, reason: input.reason });
+    return this.issue({
+      payment,
+      amountMinor: input.amountMinor,
+      reason: input.reason,
+      notify: options.notify ?? true,
+    });
   }
 
   /** User- or provider-initiated cancellation (PAY-03). */
@@ -131,7 +140,7 @@ export class RefundsService {
       throw new AppError('INTERNAL', 'That payment belongs to a different booking.');
     }
 
-    return this.issue({ payment, amountMinor: input.amountMinor, reason: input.reason });
+    return this.issue({ payment, amountMinor: input.amountMinor, reason: input.reason, notify: true });
   }
 
   async get(userId: string, role: UserRole, refundId: string): Promise<RefundView> {
@@ -160,8 +169,9 @@ export class RefundsService {
     payment: PaymentDocument;
     amountMinor: number;
     reason: string;
+    notify: boolean;
   }): Promise<IssuedRefund> {
-    const { payment, amountMinor, reason } = input;
+    const { payment, amountMinor, reason, notify } = input;
 
     // PAY-04: a refund settles in the currency the payment was charged in, and
     // that currency is the platform currency by construction.
@@ -186,12 +196,14 @@ export class RefundsService {
       createdAt: new Date(),
     });
 
-    await this.notifications.notify(payment.userId, 'refund_issued', {
-      bookingType: payment.bookingType,
-      bookingId: String(payment.bookingId),
-      amountMinor,
-      status,
-    });
+    if (notify) {
+      await this.notifications.notify(payment.userId, 'refund_issued', {
+        bookingType: payment.bookingType,
+        bookingId: String(payment.bookingId),
+        amountMinor,
+        status,
+      });
+    }
 
     return { refundId: String(row._id), stripeRefundId: refund.id, amountMinor, status };
   }

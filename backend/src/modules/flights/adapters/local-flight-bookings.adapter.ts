@@ -79,6 +79,25 @@ export class LocalFlightBookingsAdapter implements FlightBookingsPort {
     return result.modifiedCount === 1;
   }
 
+  async attachCancellationRefund(
+    bookingId: Types.ObjectId,
+    refundId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<void> {
+    await this.bookings().updateOne(
+      { _id: bookingId },
+      {
+        $set: {
+          'cancellation.feeMinor': 0,
+          'cancellation.refundPercent': 100,
+          'cancellation.at': new Date(),
+          'cancellation.refundId': refundId,
+        },
+      },
+      { session },
+    );
+  }
+
   async expireHold(bookingId: Types.ObjectId, session: ClientSession): Promise<boolean> {
     const result = await this.bookings().updateOne(
       { _id: bookingId, status: 'pending_payment' },

@@ -30,16 +30,15 @@ export async function holdAndComplete(
   user: RegisteredUser,
   seeds: FlightSeeds,
   passengerName = 'P7 Passenger',
+  segment: { flightId: string; cabinId: string } = {
+    flightId: String(seeds.outboundFlightId),
+    cabinId: String(seeds.outboundCabinId),
+  },
 ): Promise<CompletedBooking> {
   const held = await user.agent
     .post('/api/flight-bookings/hold')
     .send({
-      segments: [
-        {
-          flightId: String(seeds.outboundFlightId),
-          cabinId: String(seeds.outboundCabinId),
-        },
-      ],
+      segments: [segment],
       passengerCounts: { adults: 1, children: 0, infants: 0 },
     })
     .expect(201);

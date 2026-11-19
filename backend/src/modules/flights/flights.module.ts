@@ -17,6 +17,7 @@ import { CurrencyService } from '../reference/currency.service';
 import { ReferenceModule } from '../reference/reference.module';
 import { LocalFlightBookingsAdapter } from './adapters/local-flight-bookings.adapter';
 import { LocalRefundAdapter } from './adapters/local-refund.adapter';
+import { PaymentsRefundAdapter } from './adapters/payments-refund.adapter';
 import { AirportsController } from './airports.controller';
 import { FlightBookingsController } from './flight-bookings.controller';
 import { FlightBookingsService } from './flight-bookings.service';
@@ -92,7 +93,8 @@ import {
     },
     { provide: FLIGHT_INVENTORY, useExisting: FlightInventoryService },
     { provide: FLIGHT_BOOKINGS, useClass: LocalFlightBookingsAdapter },
-    { provide: REFUND, useClass: LocalRefundAdapter },
+    LocalRefundAdapter,
+    { provide: REFUND, useClass: PaymentsRefundAdapter },
   ],
   exports: [
     FlightsService,

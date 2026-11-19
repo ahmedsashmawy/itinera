@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 
 import { Harness, createHarness, registerUser, RegisteredUser } from '../e2e/harness';
+import { createModerator } from '../e2e/flight-fixtures';
 import { FlightSeeds, seedFlightWorld } from './flight-fixtures';
 import {
   CompletedBooking,
@@ -212,5 +213,62 @@ describe('Vertical spec 9 - cancel refunds per tier', () => {
       currency: 'USD',
       status: 'refunded',
     });
+  });
+
+  it('refunds 100% when a moderator cancels the flight itself', async () => {
+    const booking = await holdAndComplete(user, seeds, 'Provider Cancel', {
+      flightId: String(seeds.returnFlightId),
+      cabinId: String(seeds.returnCabinId),
+    });
+    const paid = await payAndConfirm(harness, user, booking);
+
+    const moderator = await createModerator(harness, String(seeds.airlineId));
+    const cancelled = await moderator
+      .post(`/api/flights/${seeds.returnFlightId}/cancel`)
+      .send({ confirm: true })
+      .expect(200);
+
+    expect(cancelled.body.refunds).toEqual([
+      expect.objectContaining({
+        bookingId: booking.bookingId,
+        id: expect.any(String),
+        stripeRefundId: expect.any(String),
+      }),
+    ]);
+
+    const refund = await harness.connection
+      .collection('refunds')
+      .findOne({ _id: new Types.ObjectId(String(cancelled.body.refunds[0].id)) });
+    expect(refund).toMatchObject({
+      paymentId: new Types.ObjectId(paid.paymentId),
+      bookingId: new Types.ObjectId(booking.bookingId),
+      bookingType: 'flight',
+      amountMinor: booking.totalMinor,
+      currency: 'USD',
+      status: 'refunded',
+      reason: 'flight_cancelled',
+    });
+
+    const detail = await user.agent
+      .get(`/api/flight-bookings/${booking.bookingId}`)
+      .expect(200);
+    expect(detail.body).toMatchObject({
+      status: 'cancelled',
+      cancellation: {
+        refundPercent: 100,
+        feeMinor: 0,
+        refundStatus: 'refunded',
+      },
+    });
+
+    const notifications = await harness.connection
+      .collection('notifications')
+      .find({
+        userId: new Types.ObjectId(user.id),
+        type: 'refund_issued',
+        'payload.bookingId': booking.bookingId,
+      })
+      .toArray();
+    expect(notifications).toHaveLength(1);
   });
 });

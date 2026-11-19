@@ -414,3 +414,15 @@ Now that P4's flight booking vertical is on develop, how do I make a real cancel
 
 How the output was used:
 Added RefundsService.issueForBookingCancellation for P4/P6, which finds the booking's successful payment, dedupes by bookingId and reason, and returns null for a 0% tier or a booking confirmed before P7, then wired P4's FlightBookingsService.cancel to call it after the status transaction, write cancellation.refundId back and return refundId/refundStatus; FlightsModule imports PaymentsModule for the helper. Added the shared test/vertical/payment-fixtures.ts (hold and complete, accept policies, create the intent, sign with Stripe's test helper, post the webhook) and the P7 gate specs 06-webhook, 08-policy and 09-refund, extended P4's spec 5 with the PaymentIntent half, and merged origin/develop so the branch carries P4's booking module. Verified 0%, 50% and 100% tiers through HTTP, the refund row and its GET route, the booking detail refundStatus and the refund_issued notification. Build, lint, 137 unit, 130 e2e and 43 vertical tests pass.
+
+-------------------------------------------------------------------------------
+
+Date: 2026-11-19
+Student: Omar Abd El Hady
+Related Requirement: PAY-03
+
+Prompt:
+How do I replace the local refund stand-in on P4's moderator flight cancellation with P7's Stripe path without breaking the seeded bookings P3/P4 test with, keep one refund_issued notification instead of two, and make the provider-cancelled booking detail show the refund status?
+
+How the output was used:
+Added FlightsModule's PaymentsRefundAdapter, bound to the existing REFUND port: it asks RefundsService.issueForBookingCancellation for the booking's successful payment (notify:false, because FlightsService already notifies on this path) and falls back to LocalRefundAdapter for a confirmed booking that has no payment row, so P3/P4 fixtures keep working. Extended FlightBookingsPort with attachCancellationRefund so the same transaction writes cancellation.feeMinor/refundPercent/refundId and the booking detail reads the refund status. Added a provider-cancellation case to vertical spec 9 that pays a real booking, cancels the flight as its moderator, and checks the Stripe row's paymentId, the detail and the single notification. Build, lint, 137 unit, 130 e2e and 44 vertical tests pass.

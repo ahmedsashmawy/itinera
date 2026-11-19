@@ -327,6 +327,11 @@ export class FlightsService {
           reason: 'flight_cancelled',
           session,
         });
+        await this.bookings.attachCancellationRefund(
+          bookingObjectId,
+          new Types.ObjectId(refund.id),
+          session,
+        );
         issued.push({ bookingId: booking.id, ...refund });
       }
 
