@@ -12,6 +12,7 @@ import {
 import { AirportSchema } from '../../database/schemas/reference.schemas';
 import { AirlinesModule } from '../airlines/airlines.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { PaymentsModule } from '../payments/payments.module';
 import { CurrencyService } from '../reference/currency.service';
 import { ReferenceModule } from '../reference/reference.module';
 import { LocalFlightBookingsAdapter } from './adapters/local-flight-bookings.adapter';
@@ -62,6 +63,7 @@ import {
     ]),
     AirlinesModule,
     NotificationsModule,
+    PaymentsModule,
     ReferenceModule,
   ],
   controllers: [

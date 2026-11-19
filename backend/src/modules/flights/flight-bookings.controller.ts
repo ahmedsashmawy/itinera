@@ -121,7 +121,8 @@ export class FlightBookingsController {
     summary: 'Preview the tier refund with confirm:false, then cancel with confirm:true (FLT-26)',
   })
   @ApiOkResponse({
-    description: 'The computed refund; no state changes while preview is true.',
+    description:
+      'The computed refund; no state changes while preview is true. A performed cancellation also carries the issued refund (PAY-03) as refundId and refundStatus.',
     schema: {
       example: {
         bookingId: '66f1a0c2b1d4e5f6a7b8c9e0',

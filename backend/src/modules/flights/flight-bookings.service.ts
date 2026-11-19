@@ -8,6 +8,7 @@ import { PdfDocumentService } from '../../common/pdf/pdf-document.service';
 import { TimezoneService } from '../../common/timezone/timezone.service';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import { NotificationWriter } from '../notifications/notification-writer.service';
+import { RefundsService } from '../payments/refunds.service';
 import type {
   BaggageSnapshot,
   CancellationTier,
@@ -143,6 +144,7 @@ export class FlightBookingsService {
     private readonly timezone: TimezoneService,
     private readonly pdf: PdfDocumentService,
     private readonly notifications: NotificationWriter,
+    private readonly refundsService: RefundsService,
   ) {
     this.flights = connection.collection<FlightRow>('flights');
     this.airlines = connection.collection<AirlineRow>('airlines');
@@ -412,11 +414,28 @@ export class FlightBookingsService {
       status: 'cancelled',
     });
 
+    // PAY-03: the Stripe call cannot sit inside the transaction above, so the
+    // refund is issued after the status flip and its row id is written back for
+    // the booking detail. A 0% tier returns null: no call and no row.
+    const refund = await this.refundsService.issueForBookingCancellation({
+      bookingType: 'flight',
+      bookingId: String(booking._id),
+      amountMinor: calculation.refundMinor,
+      reason: 'user_cancelled',
+    });
+    if (refund) {
+      await this.bookings.updateOne(
+        { _id: booking._id },
+        { $set: { 'cancellation.refundId': new Types.ObjectId(refund.refundId) } },
+      );
+    }
+
     return {
       bookingId: String(booking._id),
       status: 'cancelled',
       preview: false,
       ...calculation,
+      ...(refund ? { refundId: refund.refundId, refundStatus: refund.status } : {}),
     };
   }
 

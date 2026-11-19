@@ -85,6 +85,37 @@ export class RefundsService {
     });
   }
 
+  /**
+   * PAY-03 for P4's and P6's cancellation routes: they know the booking and the
+   * tier amount, not the payment row. A booking confirmed before P7 existed (a
+   * seed or a fixture) has no successful payment, so it returns null instead of
+   * failing the cancellation. One refund per booking and reason, so a retried
+   * cancellation cannot refund twice.
+   */
+  async issueForBookingCancellation(input: {
+    bookingType: BookingType;
+    bookingId: string;
+    amountMinor: number;
+    reason: string;
+  }): Promise<IssuedRefund | null> {
+    if (input.amountMinor <= 0 || !Types.ObjectId.isValid(input.bookingId)) return null;
+    const bookingId = new Types.ObjectId(input.bookingId);
+
+    const existing = await this.refunds.findOne({
+      bookingType: input.bookingType,
+      bookingId,
+      reason: input.reason,
+    });
+    if (existing) return toIssued(existing);
+
+    const payment = await this.payments
+      .findOne({ bookingType: input.bookingType, bookingId, status: 'succeeded' })
+      .sort({ createdAt: -1 });
+    if (!payment) return null;
+
+    return this.issue({ payment, amountMinor: input.amountMinor, reason: input.reason });
+  }
+
   /** User- or provider-initiated cancellation (PAY-03). */
   async issueForCancellation(input: CancellationRefundInput): Promise<IssuedRefund | null> {
     if (input.amountMinor <= 0) return null;
@@ -187,5 +218,14 @@ function toView(refund: RefundDocument): RefundView {
     status: refund.status,
     reason: refund.reason,
     createdAt: refund.createdAt,
+  };
+}
+
+function toIssued(refund: RefundDocument): IssuedRefund {
+  return {
+    refundId: String(refund._id),
+    stripeRefundId: refund.stripeRefundId,
+    amountMinor: refund.amountMinor,
+    status: refund.status,
   };
 }

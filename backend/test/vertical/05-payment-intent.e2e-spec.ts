@@ -4,16 +4,18 @@ import { Harness, createHarness, registerUser, RegisteredUser } from '../e2e/har
 import { FlightSeeds, seedFlightWorld } from './flight-fixtures';
 
 /**
- * Gate B spec 5 (`PLAN.md` 4.1), P4's half: hold, then complete the booking.
- *
- * The second half of the gate spec - `POST /api/payments` returning a
- * PaymentIntent - belongs to P7's PAY-01 and lands with the payments module.
- * Until then this spec proves the booking the intent will be created against:
- * passengers and baggage attached, total fixed, reference still absent.
+ * Gate B spec 5 (`PLAN.md` 4.1): hold, then complete the booking (P4), and
+ * `POST /api/payments` returns the PaymentIntent (P7's PAY-01). The payment
+ * half first accepts the PAY-02 policies, because the gate refuses an intent
+ * before acceptance (spec 8).
  */
 describe('Vertical spec 5 - complete the held booking', () => {
   let harness: Harness;
   let seeds: FlightSeeds;
+
+  process.env.STRIPE_WEBHOOK_SECRET =
+    process.env.STRIPE_WEBHOOK_SECRET ?? 'whsec_vertical_05_only';
+  delete process.env.STRIPE_SECRET_KEY;
 
   beforeAll(async () => {
     harness = await createHarness();
@@ -225,6 +227,59 @@ describe('Vertical spec 5 - complete the held booking', () => {
       .expect(400);
 
     expect(response.body.error).toBe('VALIDATION_FAILED');
+  });
+
+  it('returns a PaymentIntent that retry reuses (PAY-01)', async () => {
+    const user = await registerUser(harness);
+    // The earlier cases consumed the outbound cabin's five seats; the return
+    // cabin is the same fare and still free.
+    const bookingId = await hold(
+      user,
+      [{ flightId: String(seeds.returnFlightId), cabinId: String(seeds.returnCabinId) }],
+      { adults: 1, children: 0, infants: 0 },
+    );
+
+    await user.agent
+      .post('/api/flight-bookings')
+      .send({
+        bookingId,
+        passengers: [
+          {
+            name: 'Paying Passenger',
+            dob: '1990-01-01',
+            passengerType: 'adult',
+            passportNo: 'P9999999',
+          },
+        ],
+      })
+      .expect(201);
+
+    const policies = await user.agent
+      .get(`/api/bookings/flight/${bookingId}/policies`)
+      .expect(200);
+    await user.agent
+      .post(`/api/bookings/flight/${bookingId}/accept-policies`)
+      .send({ policyVersion: policies.body.policyVersion })
+      .expect(201);
+
+    const created = await user.agent
+      .post('/api/payments')
+      .send({ bookingType: 'flight', bookingId })
+      .expect(201);
+    expect(created.body).toEqual({
+      paymentId: expect.any(String),
+      clientSecret: expect.any(String),
+      status: 'pending',
+    });
+
+    const retried = await user.agent
+      .post(`/api/payments/${created.body.paymentId}/retry`)
+      .expect(200);
+    expect(retried.body).toMatchObject({
+      paymentId: created.body.paymentId,
+      clientSecret: created.body.clientSecret,
+      status: 'pending',
+    });
   });
 
   it('leaves the first segment untouched when the second hold fails', async () => {

@@ -371,3 +371,46 @@ How do I build the blog lane on top of the existing NestJS + Mongoose skeleton: 
 
 How the output was used:
 Added backend/src/database/schemas/post.schema.ts (posts, comments, likes and their indexes), the blog DTOs with a shared normalise helper, blog.service.ts (visibility, search regex escaping, tag dedupe, aggregates for tags and author counts, soft rendering of deleted authors), posts/tags/authors controllers and comments.controller.ts, plus a local MEDIA adapter over a new MEDIA port as the P2 stand-in (JPEG/PNG magic bytes, 5 MB, five images per post, files under uploads/ mounted by app.setup.ts). Drafts answer 404 outside /posts/mine, posts sort by score then createdAt, and every list keeps the fixed page size of 10. blog.e2e-spec.ts has 25 tests over drafts, tags, search, comments, likes, paging, uploads and the author page; build, lint, 94 unit and 130 e2e tests pass. BLG-12's public itineraries stay an empty list until P8's ITN-20, and BLG-13 is skipped until ITN-03 lands.
+
+Date: 2026-11-17
+Student: Ali
+Related Requirement: FLT-22, FLT-12, FLT-19, FLT-23
+
+Prompt:
+How should the P4 flight-lane contract be laid out from docs/plan/P4.md and PLAN.md sections 5-8: the flight_bookings schema P7 codes payments against, the DTOs, the fare model, the transaction design behind a flight inventory adapter, and one PDF renderer for the e-ticket and the itinerary, keeping the contract verbatim and inventing no fields, endpoints or error codes?
+
+How the output was used:
+Added the P4 Gate A contract on feature/FLT-22-flight-booking-contract: the flight_bookings schema with the two index rows and the OQ-3 partial unique reference, the aggregate types P7 imports, typed failures limited to the codes in api-conventions.md 6, the search, hold, completion, cancel and list DTOs, the inventory adapter with reserve, confirm, release and changeCapacity, the fare model with the infant 10% and baggage caps, and a dependency-free PDF writer behind eTicket and itinerary. The fare model and the PDF writer were run as 31 assertions before the commit (21 pricing, 10 PDF); the schema, DTOs and adapter were not compiled because backend/package.json does not exist yet, so they are reviewed by reading until P1's scaffold lands. Rejected the idea of a second renderer for the itinerary and of a stored booked counter.
+
+Date: 2026-11-18
+Student: Ali
+Related Requirement: FLT-11, FLT-12, FLT-15, FLT-19, FLT-21, FLT-22, FLT-23, FLT-25, FLT-26
+
+Prompt:
+How should the P4 flight lane be wired into develop: the search, hold, completion, list, detail, cancel and e-ticket routes built on P1's TransactionRunner, TimezoneService, pagination, AppError and CurrencyService instead of local copies, with the specs under backend/test/unit and Gate B vertical specs 2, 3, 4, 5 (booking half) and 7, following docs/PLAN.md section 7 and docs/api-conventions.md verbatim?
+
+How the output was used:
+Rebased the branch onto develop (PR #111) and restructured the lane into src/modules/flights. Added the search service and its controller, the booking vertical (hold and completion as two calls, list with upcoming/past/cancelled groups, detail, cancel preview then confirm, e-ticket PDF), the inventory adapter's confirm and release paths, and the FlightsModule wiring in AppModule with PdfDocumentService built from CurrencyService. Search now returns returnData and returnMeta beside data and meta and accepts passengers or adults/children/infants. Fixed release to discriminate on the held flag so an expired hold returns held seats while a cancelled confirmed booking returns sold seats, and made confirm clear the held flag without a status filter so P7 can transition first. Moved the pricing and PDF specs to test/unit, added tier-selection and refund unit tests, and added vertical specs 2, 3, 4, 5 (booking half) and 7 with a fixture that seeds airlines, airports and flights until P3's schemas land. npm run lint, npm run build, npm test (102 tests) and npm run e2e:vertical (22 tests) all pass.
+
+
+Date: 2026-11-19
+Student: Ali
+Related Requirement: FLT-05, FLT-19, FLT-22, FLT-23, FLT-25, FLT-26
+
+Prompt:
+How should the P4 review findings be closed without changing the contract: make release idempotent and guard the held counter, share the one-minute departure lag between the hold filter and its disambiguation, label only infants as seatless on the e-ticket, return 409 with currentStatus from cancel while honouring a snapshotted empty tier list, block completion once a payment exists, and cover list and detail, the e-ticket PDF, changeCapacity, PROVIDER_DEACTIVATED and FLIGHT_DEPARTING in the suite?
+
+How the output was used:
+Rebased onto develop and merged P3's catalog into flights.module.ts with FlightsController before FlightCatalogController and FLIGHT_INVENTORY bound to FlightInventoryService. release now claims the release by clearing heldSeats in the same write that clears held and guards held >= count, so a second pass leaves the counters alone; takeHold and its disambiguation share DEPARTURE_GUARD_MS; the e-ticket prints an infant label only for an infant; cancel answers 409 VERSION_CONFLICT with currentStatus, keeps a snapshotted empty tier list, and writes booking_cancelled through NotificationWriter; complete refuses once paymentId is set; passengerCounts are capped at nine and impossible calendar dates are rejected; booking responses carry departureTimeZone and arrivalTimeZone plus timeZone on list rows; ChangePending carries refundId; the four flight DTOs have @ApiProperty examples; and test/vertical/10-booking-lifecycle.e2e-spec.ts plus new cases in 07-counters.e2e-spec.ts cover the new paths. npm run lint, npm run build, npm test (119 tests), npm run test:e2e (79 tests) and npm run e2e:vertical (33 tests) all pass.
+
+-------------------------------------------------------------------------------
+
+Date: 2026-11-19
+Student: Omar Abd El Hady
+Related Requirement: PAY-01, PAY-02, PAY-03
+
+Prompt:
+Now that P4's flight booking vertical is on develop, how do I make a real cancellation issue the PAY-03 refund instead of leaving the row to a later helper, and how do I prove specs 5, 6, 8 and 9 of the Gate B vertical suite - the PaymentIntent, the locally signed webhook, the policy gate and the per-tier cancellation refund - end to end through the real hold, completion, policy, payment and webhook routes?
+
+How the output was used:
+Added RefundsService.issueForBookingCancellation for P4/P6, which finds the booking's successful payment, dedupes by bookingId and reason, and returns null for a 0% tier or a booking confirmed before P7, then wired P4's FlightBookingsService.cancel to call it after the status transaction, write cancellation.refundId back and return refundId/refundStatus; FlightsModule imports PaymentsModule for the helper. Added the shared test/vertical/payment-fixtures.ts (hold and complete, accept policies, create the intent, sign with Stripe's test helper, post the webhook) and the P7 gate specs 06-webhook, 08-policy and 09-refund, extended P4's spec 5 with the PaymentIntent half, and merged origin/develop so the branch carries P4's booking module. Verified 0%, 50% and 100% tiers through HTTP, the refund row and its GET route, the booking detail refundStatus and the refund_issued notification. Build, lint, 137 unit, 130 e2e and 43 vertical tests pass.
