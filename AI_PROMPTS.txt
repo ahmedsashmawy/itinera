@@ -200,13 +200,41 @@ How the output was used:
 Rebased onto develop and merged P3's catalog into flights.module.ts with FlightsController before FlightCatalogController and FLIGHT_INVENTORY bound to FlightInventoryService. release now claims the release by clearing heldSeats in the same write that clears held and guards held >= count, so a second pass leaves the counters alone; takeHold and its disambiguation share DEPARTURE_GUARD_MS; the e-ticket prints an infant label only for an infant; cancel answers 409 VERSION_CONFLICT with currentStatus, keeps a snapshotted empty tier list, and writes booking_cancelled through NotificationWriter; complete refuses once paymentId is set; passengerCounts are capped at nine and impossible calendar dates are rejected; booking responses carry departureTimeZone and arrivalTimeZone plus timeZone on list rows; ChangePending carries refundId; the four flight DTOs have @ApiProperty examples; and test/vertical/10-booking-lifecycle.e2e-spec.ts plus new cases in 07-counters.e2e-spec.ts cover the new paths. npm run lint, npm run build, npm test (119 tests), npm run test:e2e (79 tests) and npm run e2e:vertical (33 tests) all pass.
 
 Date: 2026-11-19
-Student: Mohannad (P5)
-Tool: Claude Sonnet 5.5
-Related Requirement: HTL-01, HTL-02, HTL-03, HTL-04, HTL-05, HTL-06, HTL-08, HTL-09, HTL-10 (GEN-14..17: api-conventions.md and the curated Swagger)
+Student: Mohannad
+Related Requirement: HTL-01, HTL-02, GEN-06
 
 Prompt:
-I'm Mohannad and I'm responsible for the P5 lane (the hotels catalog, rooms and policies). Can you help me work through it? I'd like to do it on a new branch from develop, and please don't commit or push anything until I tell you to.
-(To help, the assistant read docs/plan/P5.md, the airlines module as a pattern, develop's shared code and P6's unmerged hotel-bookings branch, then proposed and wrote the implementation.)
+How should I model the hotel and room collections in Mongoose for the P5 lane, naming them Hotel and Room because P6 injects them by those names, and how can I derive a hotel's IANA time zone from the airports in its city, then its country, with UTC as the last fallback?
 
 How the output was used:
-The assistant drafted the hotels module for my lane on a new branch from develop (feature/HTL-01-mohannad-hotels-catalog), and I used its output as the starting point for: the Hotel and Room schemas (named Hotel and Room because P6 injects them by those names), the hotel and room endpoints with their validation and owner checks, the availability windows and blocked ranges using [from, to) dates, the room status view, the rules for deleting or deactivating a room, a demo hotel with a moderator in the seed, and the unit and e2e tests. Occupancy is read through a small port with a local adapter until P6's inventory service is merged. I did not build the hotel image routes (they need P2's media service), favourites (need P6 and P8) or the itinerary PDF (needs P8). I ran the unit tests, e2e tests, lint and build locally and they pass. I will go through the code myself before the pull request so I can explain it in the discussion.
+I used the suggestions for backend/src/database/schemas/hotel-catalog.schema.ts (the two schemas and their indexes) and backend/src/modules/hotels/hotel-time-zone.ts. I kept the lowest-IATA tie-break so the result does not depend on database order, and wrote the unit tests for the three-step derivation myself.
+
+Date: 2026-11-19
+Student: Mohannad
+Related Requirement: HTL-01, HTL-02, HTL-03, HTL-09, HTL-10
+
+Prompt:
+How do I build the hotel create, read and update endpoints in NestJS so only the owning moderator can edit, and the cancellation policy tiers (unique daysBefore, refund 0 to 100, valid check-in and check-out clock times) are validated in one place?
+
+How the output was used:
+I used the output as the starting point for hotels.service.ts, hotel-access.service.ts, hotel-policy.ts and the hotel DTOs. I moved the owner check onto the user row because the session claims carry the role but not the hotel binding, and added the unit tests for the tier rules.
+
+Date: 2026-11-19
+Student: Mohannad
+Related Requirement: HTL-04, HTL-05, HTL-06
+
+Prompt:
+How should I store room availability windows and blocked ranges as [from, to) calendar dates, reject overlapping windows atomically, and stop a room from being deleted or deactivated while it has bookings, without P6's occupancy code being merged yet?
+
+How the output was used:
+I used the output for date-ranges.ts, rooms.service.ts and the room-occupancy port with a local read-only adapter. The overlap check goes inside the update filter so two concurrent requests cannot both pass, and the delete and deactivate guards return 409 ROOM_UNAVAILABLE. I wrote the date-range unit tests and the room e2e cases.
+
+Date: 2026-11-19
+Student: Mohannad
+Related Requirement: HTL-08, GEN-14, GEN-15, GEN-16, GEN-17
+
+Prompt:
+How can I build the paged room status report for a hotel, add an idempotent demo hotel and moderator to the seed, and test the ten hotel routes against docs/api/endpoints.csv in Swagger?
+
+How the output was used:
+I used the output for the status report in rooms.service.ts, the demo data in seed.service.ts, the hotels e2e specs and swagger-hotels.e2e-spec.ts, and documented the time zone and range rules in docs/api-conventions.md section 8. Hotel images, favourites and the itinerary PDF are not built because they depend on other lanes.

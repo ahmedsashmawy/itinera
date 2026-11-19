@@ -43,7 +43,6 @@ import { RoomsService } from './rooms.service';
  * namespace: they call `MediaService` and own `photos`, and arrive with P2's media module.
  */
 @ApiTags('Hotels')
-@ApiCookieAuth('access')
 @Controller('hotels')
 export class HotelsController {
   constructor(
@@ -53,6 +52,7 @@ export class HotelsController {
 
   @Post()
   @Roles('admin')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'HTL-01: create a hotel profile (admin)' })
   @ApiCreatedResponse({ description: 'The profile: tiers empty, policyVersion 1, timeZone derived from the reference airports.' })
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED (unknown city or country, city not in the country, bad star class)' })
@@ -77,6 +77,7 @@ export class HotelsController {
 
   @Patch(':id')
   @Roles('moderator')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'HTL-01: edit your own hotel profile (owning moderator)' })
   @ApiOkResponse({ description: 'The updated profile. A new city or country re-derives the time zone.' })
   @ApiForbiddenResponse({ description: 'FORBIDDEN (not the owning moderator)' })
@@ -91,6 +92,7 @@ export class HotelsController {
 
   @Put(':id/policies')
   @Roles('moderator')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'HTL-09, HTL-10: set check-in and check-out times and cancellation tiers (owning moderator)' })
   @ApiOkResponse({ description: 'The times, the tiers (longest notice first) and the incremented policyVersion.' })
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED (duplicate daysBefore, refundPercent outside 0-100, time not HH:mm)' })
@@ -105,6 +107,7 @@ export class HotelsController {
 
   @Get(':id/availability')
   @Roles('moderator')
+  @ApiCookieAuth('access')
   @ApiOperation({
     summary: 'HTL-08: each room\'s status for a date range - Available, Booked (with the reservation reference) or Blocked (owning moderator)',
     description:
@@ -123,6 +126,7 @@ export class HotelsController {
 
   @Post(':id/rooms')
   @Roles('moderator')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'HTL-03: add a room (owning moderator)' })
   @ApiCreatedResponse({ description: 'The room, with no availability windows yet.' })
   @ApiConflictResponse({ description: 'DUPLICATE room number within the hotel' })
@@ -137,6 +141,7 @@ export class HotelsController {
 
   @Patch(':id/rooms/:roomId')
   @Roles('moderator')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'HTL-05, HTL-06: edit a room or deactivate it (owning moderator)' })
   @ApiOkResponse({ description: 'The updated room. A price change never touches existing reservations.' })
   @ApiConflictResponse({ description: 'ROOM_UNAVAILABLE - deactivation overlaps a Confirmed or unexpired held night' })
@@ -151,6 +156,7 @@ export class HotelsController {
 
   @Delete(':id/rooms/:roomId')
   @Roles('moderator')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'HTL-06: delete a room that has never been reserved (owning moderator)' })
   @ApiOkResponse({ description: '`{ id, deleted: true }`.' })
   @ApiConflictResponse({ description: 'ROOM_UNAVAILABLE - the room has been reserved; deactivate it instead' })
@@ -164,6 +170,7 @@ export class HotelsController {
 
   @Post(':id/rooms/:roomId/availability')
   @Roles('moderator')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'HTL-04: add a non-overlapping availability window to a room (owning moderator)' })
   @ApiCreatedResponse({ description: 'The room with its windows. Ranges are [from, to): `to` is exclusive.' })
   @ApiBadRequestResponse({ description: 'VALIDATION_FAILED (bad dates, from not before to, overlaps an existing window)' })
@@ -178,6 +185,7 @@ export class HotelsController {
 
   @Patch(':id/rooms/:roomId/availability')
   @Roles('moderator')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'HTL-05, HTL-06: replace a room\'s availability windows and/or blocked ranges (owning moderator)' })
   @ApiOkResponse({ description: 'The room with its windows and blocked ranges.' })
   @ApiConflictResponse({

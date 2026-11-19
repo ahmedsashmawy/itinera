@@ -136,10 +136,10 @@ export class RoomsService {
       ]);
     }
 
-    const deactivating = set.isActive === false && room.isActive;
     const updated = await this.transactions.run(async (session) => {
-      if (deactivating) {
-        const occupied = await this.occupiedAhead(hotel, room._id, session);
+      const current = await this.rooms.findOne({ _id: room._id, hotelId: hotel._id }, null, { session }).lean().exec();
+      if (!current) throw new AppError('NOT_FOUND', 'Room not found.');
+      if (set.isActive === false && current.isActive) {        const occupied = await this.occupiedAhead(hotel, room._id, session);
         if (occupied.length > 0) throw roomUnavailable('deactivate', room, occupied);
       }
       const result = await this.rooms
