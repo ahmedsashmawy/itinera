@@ -149,3 +149,12 @@ In NestJS with Mongoose, how do I create a flight from departure and arrival wal
 
 How the output was used:
 Built backend/src/modules/flights/: flight-validation.ts (distinct airports, UTC chronology, duration, past-departure rule), flights.service.ts with create, detail, addCabin and updateCabin, the catalog controller, airports.controller.ts (paged read-only list from the seeded reference rows), flights.scheduler.ts (one job lease per Scheduled -> Departed sweep) and the FLIGHT_INVENTORY port with a local adapter. Extended TimezoneService with fromLocalDateTime and localPartsAt, seeded EgyptAir plus two CAI -> JFK flights, and covered the rules with unit tests and test/e2e/flights.e2e-spec.ts.
+Date: 2026-11-19
+Student: Deema
+Related Requirement: FLT-05, FLT-06, FLT-29
+
+Prompt:
+How should a NestJS moderator endpoint reschedule a Scheduled flight and tell confirmed passengers, cancel a flight only after a preview call, refunding every Confirmed booking 100% through P7 and releasing pending holds in one transaction, and expose a moderator view of a flight's bookings with derived seatsRemaining plus a passenger CSV export that must stay raw bytes outside the JSON envelope?
+
+How the output was used:
+Added update (times re-derived from airport zones, airports frozen once a booking exists, schedule_changed notifications), cancel (confirm=false preview, confirm=true inside the transaction runner through the FLIGHT_BOOKINGS and REFUND ports), bookingsForFlight (Confirmed and Cancelled rows plus per-cabin seatsRemaining) and exportPassengers (Content-Disposition, quoted CSV, no envelope) to flights.service.ts and the catalog controller, with test/e2e/flight-catalog-views.e2e-spec.ts covering the preview, the refund, the hold release and the CSV headers.

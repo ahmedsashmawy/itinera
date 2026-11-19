@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -42,6 +43,39 @@ export class CreateFlightDto {
   arrivalLocal: string;
 }
 
+export class UpdateFlightDto {
+  @ApiPropertyOptional({ example: 'MS802' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(20)
+  flightNumber?: string;
+
+  @ApiPropertyOptional({ example: 'CAI', description: 'Frozen once the flight has any booking.' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  departureAirportId?: string;
+
+  @ApiPropertyOptional({ example: 'JFK', description: 'Frozen once the flight has any booking.' })
+  @IsOptional()
+  @IsString()
+  @Matches(/^[A-Z]{3}$/)
+  arrivalAirportId?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-01T11:00' })
+  @IsOptional()
+  @IsString()
+  @Matches(LOCAL_DATE_TIME)
+  departureLocal?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-01T15:00' })
+  @IsOptional()
+  @IsString()
+  @Matches(LOCAL_DATE_TIME)
+  arrivalLocal?: string;
+}
+
 export class CreateCabinDto {
   @ApiProperty({ enum: CABIN_CLASSES, example: 'economy' })
   @IsIn(CABIN_CLASSES)
@@ -70,4 +104,11 @@ export class UpdateCabinDto {
   @IsInt()
   @Min(1)
   priceMinor?: number;
+}
+
+/** FLT-06: false previews, true performs. */
+export class CancelFlightDto {
+  @ApiProperty({ example: false })
+  @IsBoolean()
+  confirm: boolean;
 }

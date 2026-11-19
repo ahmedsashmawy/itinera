@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -8,16 +19,25 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
+import { Response } from 'express';
 import { CurrentAuth, Public, Roles } from '../../common/auth/auth.decorators';
 import type { AuthContext } from '../../common/auth/auth.decorators';
-import { CreateCabinDto, CreateFlightDto, UpdateCabinDto } from './dto/flight.dto';
+import { PageQueryDto } from '../../common/pagination/pagination';
+import {
+  CancelFlightDto,
+  CreateCabinDto,
+  CreateFlightDto,
+  UpdateCabinDto,
+  UpdateFlightDto,
+} from './dto/flight.dto';
 import { FlightsService } from './flights.service';
 
 /**
- * P3's catalog writes and public detail. Literal segments are declared before
- * parameterised ones.
+ * P3's catalog writes, moderator views and public detail. Literal segments are
+ * declared before parameterised ones; `/seats` lives in FlightSeatMapController.
  */
 @ApiTags('Flights')
 @Controller('flights')
@@ -43,6 +63,22 @@ export class FlightCatalogController {
   @ApiNotFoundResponse({ description: 'NOT_FOUND' })
   detail(@Param('id') id: string) {
     return this.flights.detail(id);
+  }
+
+  @Patch(':id')
+  @Roles('moderator')
+  @ApiCookieAuth('access')
+  @ApiOperation({ summary: 'FLT-05: edit a Scheduled flight (owning moderator)' })
+  @ApiOkResponse({ description: 'The updated flight.' })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED (airports frozen by a booking)' })
+  @ApiConflictResponse({ description: 'FLIGHT_NOT_BOOKABLE' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN (not the owning moderator)' })
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateFlightDto,
+    @CurrentAuth() auth: AuthContext,
+  ) {
+    return this.flights.update(id, dto, auth);
   }
 
   @Post(':id/cabins')
@@ -74,5 +110,50 @@ export class FlightCatalogController {
     @CurrentAuth() auth: AuthContext,
   ) {
     return this.flights.updateCabin(id, cabinId, dto, auth);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @Roles('moderator')
+  @ApiCookieAuth('access')
+  @ApiOperation({ summary: 'FLT-06: preview or perform a flight cancellation (owning moderator)' })
+  @ApiOkResponse({ description: 'Preview counts, or the performed cancellation, refunds and releases.' })
+  @ApiConflictResponse({ description: 'FLIGHT_NOT_BOOKABLE' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN (not the owning moderator)' })
+  cancel(
+    @Param('id') id: string,
+    @Body() dto: CancelFlightDto,
+    @CurrentAuth() auth: AuthContext,
+  ) {
+    return this.flights.cancel(id, dto.confirm, auth);
+  }
+
+  @Get(':id/bookings')
+  @Roles('moderator')
+  @ApiCookieAuth('access')
+  @ApiOperation({ summary: 'FLT-29: bookings for a flight with derived seatsRemaining' })
+  @ApiOkResponse({ description: 'Confirmed and Cancelled bookings in { data, meta }.' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN (not the owning moderator)' })
+  bookings(
+    @Param('id') id: string,
+    @Query() query: PageQueryDto,
+    @CurrentAuth() auth: AuthContext,
+  ) {
+    return this.flights.bookingsForFlight(id, query, auth);
+  }
+
+  @Get(':id/passengers/export')
+  @Roles('moderator')
+  @ApiCookieAuth('access')
+  @ApiProduces('text/csv')
+  @ApiOperation({ summary: 'FLT-29: export the passenger list as CSV (owning moderator)' })
+  @ApiOkResponse({ description: 'Raw CSV with Content-Disposition; not a JSON envelope.' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN (not the owning moderator)' })
+  exportPassengers(
+    @Param('id') id: string,
+    @CurrentAuth() auth: AuthContext,
+    @Res() response: Response,
+  ) {
+    return this.flights.exportPassengers(id, auth, response);
   }
 }
