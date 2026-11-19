@@ -33,6 +33,7 @@ import {
   DisplayQueryDto,
   ItineraryFlightsQueryDto,
   ItineraryHotelsQueryDto,
+  LinkBookingDto,
   ListItinerariesDto,
   PublicSearchDto,
   ReorderDaysDto,
@@ -178,6 +179,33 @@ export class ItinerariesController {
     @Param('id', ParseObjectIdPipe) id: string,
   ) {
     return this.itineraries.remove(user, id);
+  }
+
+  @Post(':id/bookings')
+  @ApiOperation({
+    summary: 'ITN-27 - Link a confirmed booking to an itinerary day',
+    description:
+      'ITN-27 (bonus). The amount and currency come from the confirmed flight or hotel booking, never from the client, and count as actual spend in the budget. Someone else\'s booking is 404 and an unconfirmed one is 400.',
+  })
+  linkBooking(
+    @CurrentAuth() user: AuthContext,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: LinkBookingDto,
+  ) {
+    return this.itineraries.linkBooking(user, id, dto);
+  }
+
+  @Delete(':id/bookings/:bookingId')
+  @ApiOperation({
+    summary: 'ITN-27 - Unlink a booking from an itinerary',
+    description: 'Removes the link, not the booking; its cost leaves the budget totals.',
+  })
+  unlinkBooking(
+    @CurrentAuth() user: AuthContext,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('bookingId', ParseObjectIdPipe) bookingId: string,
+  ) {
+    return this.itineraries.unlinkBooking(user, id, bookingId);
   }
 
   @Post(':id/clone')

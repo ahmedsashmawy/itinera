@@ -17,8 +17,8 @@ import {
 } from 'class-validator';
 
 import { PageQueryDto } from '../../common/pagination/pagination';
-import { BUDGET_CATEGORIES, VISIBILITIES } from '../itinerary.enums';
-import type { BudgetCategory, Visibility } from '../itinerary.enums';
+import { BOOKING_TYPES, BUDGET_CATEGORIES, VISIBILITIES } from '../itinerary.enums';
+import type { BudgetCategory, LinkedBookingType, Visibility } from '../itinerary.enums';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -433,6 +433,30 @@ export class ItineraryFlightsQueryDto extends PageQueryDto {
   @Min(1)
   @Max(9)
   passengers: number = 1;
+}
+
+/**
+ * ITN-27 — `POST /api/itineraries/:id/bookings`. The booking's own id is enough:
+ * the day says where its cost belongs, and the amount and currency are read from
+ * the confirmed booking (never from the client), so a link cannot invent a price.
+ */
+export class LinkBookingDto {
+  @ApiProperty({ description: 'Itinerary day the booking cost belongs to.', example: '66f1c0a2b3d4e5f607182930' })
+  @Transform(trim)
+  @Matches(/^[0-9a-fA-F]{24}$/, { message: 'dayId must be a valid id' })
+  dayId!: string;
+
+  @ApiProperty({ enum: BOOKING_TYPES, example: 'hotel', description: '`flight` or `hotel`.' })
+  @IsIn(BOOKING_TYPES)
+  bookingType!: LinkedBookingType;
+
+  @ApiProperty({
+    description: "The confirmed booking's id (`flight_bookings` or `hotel_bookings`).",
+    example: '66f1c0a2b3d4e5f607182931',
+  })
+  @Transform(trim)
+  @Matches(/^[0-9a-fA-F]{24}$/, { message: 'bookingId must be a valid id' })
+  bookingId!: string;
 }
 
 /**

@@ -68,7 +68,7 @@ interface HotelPageView {
  * only public non-hidden itineraries with an active owner, a JPY entry converts
  * without the ×100 error, and /public/search resolves before /:id.
  */
-describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 21, 25, 26', () => {
+describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 21, 25, 26, 27', () => {
   let h: Harness;
 
   beforeAll(async () => {
@@ -1029,6 +1029,135 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
     }
     await h.connection.collection('flights').insertMany(more);
 
+  /* -------------------------------------------------------------- ITN-27 */
+
+  const seedConfirmedBookings = async (userId: string) => {
+    const flightId = new Types.ObjectId();
+    const hotelId = new Types.ObjectId();
+    const pendingId = new Types.ObjectId();
+    const foreignId = new Types.ObjectId();
+    const base = { type: 'one_way', holdExpiresAt: new Date(), segments: [], passengerCounts: { adults: 1, children: 0, infants: 0 } };
+
+    await h.connection.collection('flight_bookings').insertMany([
+      { _id: flightId, userId: new Types.ObjectId(userId), totalMinor: 45000, status: 'confirmed', ...base },
+      { _id: pendingId, userId: new Types.ObjectId(userId), totalMinor: 12000, status: 'pending_payment', ...base },
+      { _id: foreignId, userId: new Types.ObjectId(), totalMinor: 99000, status: 'confirmed', ...base },
+    ]);
+    await h.connection.collection('hotel_bookings').insertOne({
+      _id: hotelId,
+      userId: new Types.ObjectId(userId),
+      totalMinor: 60000,
+      status: 'confirmed',
+      checkIn: '2026-12-01',
+      checkOut: '2026-12-02',
+      holdExpiresAt: new Date(),
+    });
+
+    return { flightId, hotelId, pendingId, foreignId };
+  };
+
+  it('links confirmed flights and hotels to a day and feeds the budget (ITN-27)', async () => {
+    const owner = await registerUser(h);
+    const created = await createItinerary(owner.agent);
+    const id = created.body._id;
+    const withDay = await addDays(owner.agent, id, ['cairo']);
+    const dayId = withDay.body.days[0]._id;
+    const { flightId, hotelId } = await seedConfirmedBookings(owner.id);
+
+    const flight = await owner.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId, bookingType: 'flight', bookingId: String(flightId) })
+      .expect(201);
+    expect(flight.body.days[0].linkedBookings).toHaveLength(1);
+    expect(flight.body.days[0].linkedBookings[0]).toMatchObject({
+      bookingType: 'flight',
+      bookingId: String(flightId),
+      amountMinor: 45000,
+      currency: 'USD',
+    });
+
+    const hotel = await owner.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId, bookingType: 'hotel', bookingId: String(hotelId) })
+      .expect(201);
+    expect(hotel.body.days[0].linkedBookings).toHaveLength(2);
+
+    // Booked amounts are actual spend: 45,000 + 60,000 in the platform currency.
+    const activities = hotel.body.totals.byCategory.find(
+      (category: CategoryView) => category.category === 'activities',
+    );
+    expect(activities.actualMinor).toBe(105000);
+    expect(hotel.body.totals.grandTotalMinor).toBe(105000);
+
+    const summary = await owner.agent
+      .get(`/api/itineraries/${id}/budget-summary`)
+      .expect(200);
+    expect(summary.body.grandTotalMinor).toBe(105000);
+    expect(
+      summary.body.byCategory.find((category: CategoryView) => category.category === 'activities')
+        .actualMinor,
+    ).toBe(105000);
+
+    const unlinked = await owner.agent
+      .delete(`/api/itineraries/${id}/bookings/${flightId}`)
+      .expect(200);
+    expect(unlinked.body.days[0].linkedBookings).toHaveLength(1);
+    expect(unlinked.body.totals.grandTotalMinor).toBe(60000);
+
+    await owner.agent.delete(`/api/itineraries/${id}/bookings/${flightId}`).expect(404);
+  });
+
+  it('refuses an unconfirmed, foreign or duplicate booking (ITN-27)', async () => {
+    const owner = await registerUser(h);
+    const other = await registerUser(h);
+    const created = await createItinerary(owner.agent);
+    const id = created.body._id;
+    const withDay = await addDays(owner.agent, id, ['cairo']);
+    const dayId = withDay.body.days[0]._id;
+    const { hotelId, pendingId, foreignId } = await seedConfirmedBookings(owner.id);
+
+    const pending = await owner.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId, bookingType: 'flight', bookingId: String(pendingId) })
+      .expect(400);
+    expect(pending.body).toMatchObject({
+      error: 'VALIDATION_FAILED',
+      details: [{ field: 'bookingId' }],
+    });
+
+    await owner.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId, bookingType: 'flight', bookingId: String(foreignId) })
+      .expect(404);
+
+    await owner.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId, bookingType: 'hotel', bookingId: String(hotelId) })
+      .expect(201);
+    const duplicate = await owner.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId, bookingType: 'hotel', bookingId: String(hotelId) })
+      .expect(400);
+    expect(duplicate.body.details).toEqual([{ field: 'bookingId', issue: 'is already linked to this itinerary' }]);
+
+    const unknownDay = await owner.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId: new Types.ObjectId().toHexString(), bookingType: 'hotel', bookingId: String(hotelId) })
+      .expect(404);
+    expect(unknownDay.body.error).toBe('NOT_FOUND');
+
+    const badType = await owner.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId, bookingType: 'car', bookingId: String(hotelId) })
+      .expect(400);
+    expect(badType.body.error).toBe('VALIDATION_FAILED');
+
+    // Writing to someone else's itinerary is the same 404 as any other child route.
+    await other.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId, bookingType: 'hotel', bookingId: String(hotelId) })
+      .expect(404);
+  });
     const created = await createItinerary(agent, { countries: ['JP'] });
     await addDays(agent, created.body._id, ['tokyo']);
     const res = await agent
