@@ -33,7 +33,6 @@ import {
 } from './dto/itinerary.dto';
 import { ItinerariesService } from './itineraries.service';
 
-const TAGS = 'itineraries';
 
 /**
  * Itineraries (P8). Route order follows PLAN.md §8.9 and api-conventions §12:
@@ -43,8 +42,7 @@ const TAGS = 'itineraries';
  *
  * The session guard is global (P1); `@Public()` opts a read out of it.
  */
-@ApiTags(TAGS)
-@ApiCookieAuth('access')
+@ApiTags('Itineraries')
 @Controller('itineraries')
 export class ItinerariesController {
   constructor(private readonly itineraries: ItinerariesService) {}
@@ -78,6 +76,7 @@ export class ItinerariesController {
   /* ------------------------------------------------ ITN-01 / 03 / 20 */
 
   @Post()
+  @ApiCookieAuth('access')
   @ApiOperation({
     summary: 'ITN-01 - Create an itinerary',
     description: 'Private by default. `countries` must be codes from Countries.csv.',
@@ -87,12 +86,14 @@ export class ItinerariesController {
   }
 
   @Get()
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-03 - List my itineraries, most recently updated first' })
   list(@CurrentAuth() user: AuthContext, @Query() query: ListItinerariesDto) {
     return this.itineraries.list(user, query);
   }
 
   @Get(':id/budget-summary')
+  @ApiCookieAuth('access')
   @ApiOperation({
     summary: 'ITN-14 / ITN-18 - Budget summary',
     description:
@@ -107,6 +108,7 @@ export class ItinerariesController {
   }
 
   @Get(':id/flights')
+  @ApiCookieAuth('access')
   @ApiOperation({
     summary: 'ITN-26 - Flight options for the itinerary',
     description:
@@ -121,6 +123,7 @@ export class ItinerariesController {
   }
 
   @Get(':id')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-03 - Open one of my itineraries' })
   get(
     @CurrentAuth() user: AuthContext,
@@ -131,6 +134,7 @@ export class ItinerariesController {
   }
 
   @Patch(':id')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-01 / ITN-20 - Edit title, countries, start date or visibility' })
   update(
     @CurrentAuth() user: AuthContext,
@@ -141,6 +145,7 @@ export class ItinerariesController {
   }
 
   @Delete(':id')
+  @ApiCookieAuth('access')
   @HttpCode(200)
   @ApiOperation({ summary: 'ITN-01 - Delete an itinerary' })
   remove(
@@ -151,6 +156,7 @@ export class ItinerariesController {
   }
 
   @Post(':id/clone')
+  @ApiCookieAuth('access')
   @ApiOperation({
     summary: 'ITN-21 - Clone a public itinerary',
     description:
@@ -166,6 +172,7 @@ export class ItinerariesController {
   /* ---------------------------------------------- ITN-05 / 07 / 08 */
 
   @Post(':id/days')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-05 - Add a day (maximum 60)' })
   addDay(
     @CurrentAuth() user: AuthContext,
@@ -176,6 +183,7 @@ export class ItinerariesController {
   }
 
   @Patch(':id/days/reorder')
+  @ApiCookieAuth('access')
   @ApiOperation({
     summary: 'ITN-08 - Move a day',
     description: 'Guarded by the itinerary `version`; a stale version is 409 VERSION_CONFLICT.',
@@ -189,6 +197,7 @@ export class ItinerariesController {
   }
 
   @Patch(':id/days/:dayId')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-05 - Edit a day city and notes' })
   updateDay(
     @CurrentAuth() user: AuthContext,
@@ -200,6 +209,7 @@ export class ItinerariesController {
   }
 
   @Delete(':id/days/:dayId')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-07 - Delete a day and renumber the rest' })
   deleteDay(
     @CurrentAuth() user: AuthContext,
@@ -212,6 +222,7 @@ export class ItinerariesController {
   /* -------------------------------------------------- ITN-10 / 14 / 16 */
 
   @Post(':id/days/:dayId/activities')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-10 - Add an activity to a day' })
   addActivity(
     @CurrentAuth() user: AuthContext,
@@ -223,6 +234,7 @@ export class ItinerariesController {
   }
 
   @Post(':id/days/:dayId/budgets')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-14 - Add a budget entry to a day' })
   addBudget(
     @CurrentAuth() user: AuthContext,
@@ -234,6 +246,7 @@ export class ItinerariesController {
   }
 
   @Post(':id/transport-costs')
+  @ApiCookieAuth('access')
   @ApiOperation({
     summary: 'ITN-16 - Add an intercity transport cost',
     description: 'Counted in the grand total only, never in a category or day subtotal.',
@@ -248,13 +261,13 @@ export class ItinerariesController {
 }
 
 /** ITN-10 — activity child routes; the resource lives under the itinerary. */
-@ApiTags(TAGS)
-@ApiCookieAuth('access')
+@ApiTags('Itineraries')
 @Controller('activities')
 export class ActivitiesController {
   constructor(private readonly itineraries: ItinerariesService) {}
 
   @Patch(':id')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-10 - Edit an activity' })
   update(
     @CurrentAuth() user: AuthContext,
@@ -265,6 +278,7 @@ export class ActivitiesController {
   }
 
   @Delete(':id')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-10 - Delete an activity' })
   remove(@CurrentAuth() user: AuthContext, @Param('id') id: string) {
     return this.itineraries.deleteActivity(user, id);
@@ -272,13 +286,13 @@ export class ActivitiesController {
 }
 
 /** ITN-14 — budget child routes. */
-@ApiTags(TAGS)
-@ApiCookieAuth('access')
+@ApiTags('Itineraries')
 @Controller('budgets')
 export class BudgetsController {
   constructor(private readonly itineraries: ItinerariesService) {}
 
   @Patch(':id')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-14 - Edit a budget entry' })
   update(
     @CurrentAuth() user: AuthContext,
@@ -289,6 +303,7 @@ export class BudgetsController {
   }
 
   @Delete(':id')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-14 - Delete a budget entry' })
   remove(@CurrentAuth() user: AuthContext, @Param('id') id: string) {
     return this.itineraries.deleteBudget(user, id);
@@ -296,13 +311,13 @@ export class BudgetsController {
 }
 
 /** ITN-16 — transport-cost child routes. */
-@ApiTags(TAGS)
-@ApiCookieAuth('access')
+@ApiTags('Itineraries')
 @Controller('transport-costs')
 export class TransportCostsController {
   constructor(private readonly itineraries: ItinerariesService) {}
 
   @Patch(':id')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-16 - Edit a transport cost' })
   update(
     @CurrentAuth() user: AuthContext,
@@ -313,6 +328,7 @@ export class TransportCostsController {
   }
 
   @Delete(':id')
+  @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-16 - Delete a transport cost' })
   remove(@CurrentAuth() user: AuthContext, @Param('id') id: string) {
     return this.itineraries.deleteTransportCost(user, id);
@@ -323,7 +339,7 @@ export class TransportCostsController {
  * ITN-18 — the cached daily rates. P8 owns the route; P1 owns the cache it reads.
  * Public and cookie-free, like the other reference lists.
  */
-@ApiTags('reference')
+@ApiTags('Reference')
 @Controller('reference')
 export class ExchangeRatesController {
   constructor(private readonly itineraries: ItinerariesService) {}

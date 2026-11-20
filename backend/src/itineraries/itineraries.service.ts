@@ -196,8 +196,11 @@ export class ItinerariesService {
     }
     const cityId = await this.assertCity(dto.cityId);
 
-    await this.model.updateOne(
-      { _id: id, userId: caller.userId },
+    // The order is derived from the version just read. Two concurrent adds both
+    // read the same version; only the winner matches this predicate, so duplicate
+    // order numbers cannot be written.
+    const added = await this.model.findOneAndUpdate(
+      { _id: id, userId: caller.userId, version: doc.version },
       {
         $push: {
           days: {
@@ -211,7 +214,13 @@ export class ItinerariesService {
         },
         $inc: { version: 1 },
       },
-    );
+      { new: true },
+    ).lean().exec();
+    if (!added) {
+      throw new AppError('VERSION_CONFLICT', 'The itinerary changed; reload and retry.', [
+        { currentVersion: doc.version },
+      ]);
+    }
     return this.get(caller, id);
   }
 
@@ -248,9 +257,15 @@ export class ItinerariesService {
     );
     if (remaining.length === doc.days.length) throw this.notFound('Day');
 
+    // A transport cost referencing the removed day is meaningless: remove it
+    // with the day so the recomputed totals cannot include an orphan.
+    const transportCosts = (doc.transportCosts ?? []).filter(
+      (cost) => String(cost.dayId) !== String(dayId),
+    );
+
     await this.model.updateOne(
       { _id: id, userId: caller.userId },
-      { $set: { days: remaining }, $inc: { version: 1 } },
+      { $set: { days: remaining, transportCosts }, $inc: { version: 1 } },
     );
     return this.get(caller, id);
   }
@@ -477,8 +492,8 @@ export class ItinerariesService {
         $push: {
           transportCosts: {
             mode: dto.mode,
-            fromCityId: dto.fromCityId,
-            toCityId: dto.toCityId,
+            fromCityId: await this.assertCity(dto.fromCityId),
+            toCityId: await this.assertCity(dto.toCityId),
             amountMinor: dto.amountMinor,
             currency,
             dayId: day._id,
@@ -498,8 +513,12 @@ export class ItinerariesService {
     const { doc, transport } = await this.findTransportCost(caller, transportId);
     const set: Record<string, unknown> = {};
     if (dto.mode !== undefined) set['transportCosts.$.mode'] = dto.mode;
-    if (dto.fromCityId !== undefined) set['transportCosts.$.fromCityId'] = dto.fromCityId;
-    if (dto.toCityId !== undefined) set['transportCosts.$.toCityId'] = dto.toCityId;
+    if (dto.fromCityId !== undefined) {
+      set['transportCosts.$.fromCityId'] = await this.assertCity(dto.fromCityId);
+    }
+    if (dto.toCityId !== undefined) {
+      set['transportCosts.$.toCityId'] = await this.assertCity(dto.toCityId);
+    }
     if (dto.amountMinor !== undefined) set['transportCosts.$.amountMinor'] = dto.amountMinor;
     if (dto.currency !== undefined) {
       set['transportCosts.$.currency'] = await this.currency.assertSupported(dto.currency);
@@ -588,6 +607,8 @@ export class ItinerariesService {
           },
         },
         { $match: { 'owner.status': 'active' } },
+        // The joined user is only a filter; never publish passwordHash or email.
+        { $unset: 'owner' },
         { $sort: { updatedAt: -1, _id: 1 } },
         {
           $facet: {
@@ -614,6 +635,8 @@ export class ItinerariesService {
       throw this.notFound('Public itinerary');
     }
 
+    // Old day id -> the new embedded id, so transport costs follow their day.
+    const dayIds = new Map<string, Types.ObjectId>();
     const created = await this.model.create({
       userId: caller.userId,
       title: source.title,
@@ -624,32 +647,39 @@ export class ItinerariesService {
       isHidden: false,
       sourceItineraryId: source._id,
       sourceAuthorId: source.userId,
-      days: source.days.map((day) => ({
-        order: day.order,
-        cityId: day.cityId,
-        notes: day.notes,
-        activities: day.activities.map((activity) => ({
-          name: activity.name,
-          description: activity.description,
-          time: activity.time,
-          costMinor: activity.costMinor,
-          currency: activity.currency,
-          images: [],
-        })),
-        budgets: day.budgets.map((budget) => ({
-          category: budget.category,
-          amountMinor: budget.amountMinor,
-          currency: budget.currency,
-        })),
-        linkedBookings: [],
-      })),
+      days: source.days.map((day) => {
+        const cloneId = new Types.ObjectId();
+        dayIds.set(String(day._id), cloneId);
+        return {
+          _id: cloneId,
+          order: day.order,
+          cityId: day.cityId,
+          notes: day.notes,
+          activities: day.activities.map((activity) => ({
+            name: activity.name,
+            description: activity.description,
+            time: activity.time,
+            costMinor: activity.costMinor,
+            currency: activity.currency,
+            images: [],
+          })),
+          budgets: day.budgets.map((budget) => ({
+            category: budget.category,
+            amountMinor: budget.amountMinor,
+            currency: budget.currency,
+          })),
+          linkedBookings: [],
+        };
+      }),
       transportCosts: source.transportCosts.map((cost) => ({
         mode: cost.mode,
         fromCityId: cost.fromCityId,
         toCityId: cost.toCityId,
         amountMinor: cost.amountMinor,
         currency: cost.currency,
-        dayId: cost.dayId,
+        // The clone's days are new documents: a copied dayId would point into
+        // the source itinerary and break the cost's day lookup.
+        dayId: dayIds.get(String(cost.dayId)) ?? cost.dayId,
       })),
     });
 
@@ -765,7 +795,8 @@ export class ItinerariesService {
         } as SearchFlightsQueryDto);
 
         rows.push(...leg.data);
-        total += leg.meta.total;
+        // The page meta repeats the same total on every page; count it once per route.
+        if (page === 1) total += leg.meta.total;
         if (page >= leg.meta.totalPages || page >= MAX_UNION_PAGES) break;
         page += 1;
       }

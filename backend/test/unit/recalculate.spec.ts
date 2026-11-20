@@ -4,9 +4,9 @@
  * composition, and conversion at the per-currency exponent (the JPY x100 bug).
  */
 
-import { convertMinorUnits, exponentOf } from '../../modules/reference/currency.math';
-import { addCalendarDays, groupByCity, recalculate, type RateQuote } from './recalculate';
-import type { ComputedDay, ItineraryDoc } from '../itinerary.types';
+import { convertMinorUnits, exponentOf } from '../../src/modules/reference/currency.math';
+import { addCalendarDays, groupByCity, recalculate, type RateQuote } from '../../src/itineraries/common/recalculate';
+import type { ComputedDay, ItineraryDoc } from '../../src/itineraries/itinerary.types';
 
 const USD: RateQuote = {
   displayCurrency: 'USD',

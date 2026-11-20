@@ -427,6 +427,9 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 14, 16, 18, 20, 21, 
     const privateOne = await createItinerary(owner.agent, { title: 'Private cherry plan' });
 
     const search = await newAgent(h).get('/api/itineraries/public/search?search=cherry').expect(200);
+    // P0: the owner join is only a filter; the user document never leaves the API.
+    expect(search.body.data[0]).not.toHaveProperty('owner');
+    expect(JSON.stringify(search.body)).not.toContain('passwordHash');
     expect(search.body.data.map((i: ItineraryView) => i._id)).toEqual([publicOne.body._id]);
     expect(search.body.meta).toMatchObject({ page: 1, limit: 10, total: 1 });
 
@@ -666,5 +669,136 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 14, 16, 18, 20, 21, 
       .expect(200);
     await other.agent.get(`/api/itineraries/${id}/flights?originAirportId=CAI`).expect(200);
   });
-});
 
+  /* ----------------------------------------- review punch list (P8 #109) */
+
+  it('counts each destination once when the ITN-26 union spans several pages', async () => {
+    const { agent } = await registerUser(h);
+    await seedFlights();
+    const airline = await h.connection.collection('airlines').findOne({});
+    const more = [];
+    for (let i = 0; i < 11; i += 1) {
+      for (const arrivalAirportId of ['NRT', 'HND']) {
+        more.push({
+          _id: new Types.ObjectId(),
+          airlineId: airline!._id,
+          flightNumber: `MS-${arrivalAirportId}-${i}`,
+          departureAirportId: 'CAI',
+          arrivalAirportId,
+          departureUtc: new Date(Date.UTC(2026, 11, 1, 6, i)),
+          arrivalUtc: new Date(Date.UTC(2026, 11, 1, 17, i)),
+          durationMin: 660,
+          status: 'scheduled',
+          cabins: [
+            {
+              _id: new Types.ObjectId(),
+              cabinClass: 'economy',
+              capacity: 180,
+              available: 40,
+              held: 0,
+              priceMinor: 42000,
+              freeBags: 1,
+              maxBagKg: 23,
+            },
+          ],
+        });
+      }
+    }
+    await h.connection.collection('flights').insertMany(more);
+
+    const created = await createItinerary(agent, { countries: ['JP'] });
+    await addDays(agent, created.body._id, ['tokyo']);
+    const res = await agent
+      .get(`/api/itineraries/${created.body._id}/flights?originAirportId=CAI&direction=one_way`)
+      .expect(200);
+    // 12 routes to NRT and 12 to HND: two pages each, but 24 flights in total,
+    // not 48 (the old total was added once for every page of every route).
+    expect((res.body as FlightPageView).meta).toEqual({
+      page: 1,
+      limit: 10,
+      total: 24,
+      totalPages: 3,
+    });
+  });
+
+  it('clones a day-scoped transport cost onto the new day and drops it with the day', async () => {
+    const author = await registerUser(h);
+    const cloner = await registerUser(h);
+    const created = await createItinerary(author.agent);
+    const id = created.body._id;
+    const withDay = await addDays(author.agent, id, ['cairo', 'luxor']);
+    const firstDay = withDay.body.days[0]._id;
+
+    await author.agent
+      .post(`/api/itineraries/${id}/transport-costs`)
+      .send({
+        mode: 'train',
+        fromCityId: 'cairo',
+        toCityId: 'luxor',
+        amountMinor: 2000,
+        currency: 'USD',
+        dayId: firstDay,
+      })
+      .expect(201);
+    await author.agent
+      .patch(`/api/itineraries/${id}`)
+      .send({ visibility: 'public' })
+      .expect(200);
+
+    const clone = await cloner.agent.post(`/api/itineraries/${id}/clone`).expect(201);
+    const cloneDay = clone.body.days[0]._id;
+    expect(cloneDay).not.toBe(firstDay);
+    expect(clone.body.transportCosts).toMatchObject([{ dayId: cloneDay, amountMinor: 2000 }]);
+
+    const original = await author.agent.get(`/api/itineraries/${id}`).expect(200);
+    expect(String(original.body.transportCosts[0].dayId)).toBe(firstDay);
+
+    const deleted = await author.agent
+      .delete(`/api/itineraries/${id}/days/${firstDay}`)
+      .expect(200);
+    expect(deleted.body.transportCosts).toEqual([]);
+    expect(deleted.body.totals.grandTotalMinor).toBe(0);
+  });
+
+  it('rejects transport cities that are not in Cities.csv (ITN-16)', async () => {
+    const { agent } = await registerUser(h);
+    const created = await createItinerary(agent);
+    const id = created.body._id;
+    const withDay = await addDays(agent, id, ['cairo']);
+    const dayId = withDay.body.days[0]._id;
+    const body = (fromCityId: string, toCityId: string) => ({
+      mode: 'train',
+      fromCityId,
+      toCityId,
+      amountMinor: 2000,
+      currency: 'USD',
+      dayId,
+    });
+
+    const badFrom = await agent
+      .post(`/api/itineraries/${id}/transport-costs`)
+      .send(body('atlantis', 'luxor'))
+      .expect(400);
+    expect(badFrom.body).toMatchObject({ error: 'VALIDATION_FAILED', details: [{ field: 'cityId' }] });
+
+    const badTo = await agent
+      .post(`/api/itineraries/${id}/transport-costs`)
+      .send(body('cairo', 'atlantis'))
+      .expect(400);
+    expect(badTo.body.details).toEqual([
+      { field: 'cityId', issue: '"atlantis" is not a city id from Cities.csv' },
+    ]);
+
+    const added = await agent
+      .post(`/api/itineraries/${id}/transport-costs`)
+      .send(body('cairo', 'luxor'))
+      .expect(201);
+    const transportId = added.body.transportCosts[0]._id;
+    const badUpdate = await agent
+      .patch(`/api/transport-costs/${transportId}`)
+      .send({ fromCityId: 'atlantis' })
+      .expect(400);
+    expect(badUpdate.body.error).toBe('VALIDATION_FAILED');
+  });
+
+});

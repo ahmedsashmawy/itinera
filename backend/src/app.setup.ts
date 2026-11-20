@@ -60,6 +60,7 @@ export function configureApp(app: INestApplication): void {
     .addTag('Reports')
     .addTag('Media')
     .addTag('Audit')
+    .addTag('Itineraries')
     .addTag('Reference')
     .addTag('Flights')
     .addTag('Hotels')
