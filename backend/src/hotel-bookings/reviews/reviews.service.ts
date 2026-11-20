@@ -42,12 +42,8 @@ export interface ReviewView {
   createdAt: Date;
 }
 
-/**
- * HTL-24: `{ data, meta }` as every list, plus the hotel's rating summary.
- * The extra `rating` key is outside the envelope `api-conventions.md` 5 fixes,
- * so it needs P5's sign-off; the alternative is reading it from P5's hotel detail.
- */
-export type HotelReviewsPage = Paginated<ReviewView> & { rating: { average: number; count: number } };
+/** HTL-24 (`api-conventions.md` 5): the list envelope, with the hotel's rating summary in `meta`. */
+export type HotelReviewsPage = Paginated<ReviewView> & { meta: { ratingAvg: number; ratingCount: number } };
 
 function toReviewView(review: StoredReview, authors: Map<string, string>): ReviewView {
   return {
@@ -228,10 +224,8 @@ export class HotelReviewsService {
       .limit(window.limit)
       .lean<StoredReview[]>();
 
-    return {
-      ...buildPage(await this.withAuthors(rows, null), total, window.page),
-      rating: { average: hotel.ratingAvg, count: hotel.ratingCount },
-    };
+    const list = buildPage(await this.withAuthors(rows, null), total, window.page);
+    return { ...list, meta: { ...list.meta, ratingAvg: hotel.ratingAvg, ratingCount: hotel.ratingCount } };
   }
 
   /**

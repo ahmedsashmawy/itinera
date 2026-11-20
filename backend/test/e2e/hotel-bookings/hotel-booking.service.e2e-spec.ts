@@ -358,6 +358,47 @@ describe('cancellation (HTL-21)', () => {
     expect(await models.roomNights.countDocuments({ state: 'booked' })).toBe(2);
   });
 
+  it('sends the refund to Stripe only after the cancellation has committed', async () => {
+    const { hold } = await confirmedBooking();
+    let committedStatus: string | undefined;
+    // A read outside the transaction sees only committed data.
+    kit.payments.onIssueRefund = async () => {
+      committedStatus = (await models.bookings.findById(hold.id).lean())?.status;
+    };
+
+    await kit.bookingService.cancel(hold.id, alice, new Date('2030-02-20T12:00:00Z'));
+    expect(committedStatus).toBe('cancelled');
+    const stored = await models.bookings.findById(hold.id).lean();
+    expect(kit.payments.issuedRefunds).toEqual([stored?.cancellation?.refundId]);
+  });
+
+  it('sends nothing to Stripe when the cancel transaction fails after recording the refund', async () => {
+    const { hold } = await confirmedBooking();
+    jest.spyOn(kit.inventory, 'release').mockRejectedValueOnce(new Error('release failed'));
+
+    await expect(kit.bookingService.cancel(hold.id, alice, new Date('2030-02-20T12:00:00Z'))).rejects.toThrow('release failed');
+    expect(kit.payments.refunds).toHaveLength(1);
+    expect(kit.payments.issuedRefunds).toEqual([]);
+    expect((await models.bookings.findById(hold.id).lean())?.status).toBe('confirmed');
+    expect(await models.roomNights.countDocuments({ state: 'booked' })).toBe(2);
+  });
+
+  it('a Stripe failure after commit does not undo the cancellation', async () => {
+    const { hold } = await confirmedBooking();
+    kit.payments.failIssueRefund = true;
+
+    const { booking } = await kit.bookingService.cancel(hold.id, alice, new Date('2030-02-20T12:00:00Z'));
+    expect(booking.status).toBe('cancelled');
+    expect(await models.roomNights.countDocuments()).toBe(0);
+    expect((await models.notifications.find().lean()).map((n) => n.type)).toEqual(['booking_cancelled']);
+  });
+
+  it('a 0% tier sends nothing to Stripe', async () => {
+    const { hold } = await confirmedBooking();
+    await kit.bookingService.cancel(hold.id, alice, new Date('2030-03-08T12:00:00Z'));
+    expect(kit.payments.issuedRefunds).toEqual([]);
+  });
+
   it('the preview returns the refund and changes nothing', async () => {
     const { hold } = await confirmedBooking();
     const quote = await kit.bookingService.previewCancellation(hold.id, alice, new Date('2030-02-20T12:00:00Z'));

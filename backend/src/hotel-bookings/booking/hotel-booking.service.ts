@@ -293,8 +293,19 @@ export class HotelBookingService {
       return { booking: updated, quote: refund, hotel: hotelDoc };
     });
 
+    // Only now, after commit, does the refund reach Stripe: the transaction above can be re-run whole.
+    if (booking.cancellation?.refundId) await this.issueRefundSafely(booking.cancellation.refundId);
     await this.notifySafely(booking.userId, 'booking_cancelled', booking, quote.refundMinor);
     return { booking: toBookingView(booking, hotel), refund: quote };
+  }
+
+  /** The cancellation is committed; a Stripe failure leaves the refund row pending for P7's reconcile. */
+  private async issueRefundSafely(refundId: Types.ObjectId): Promise<void> {
+    try {
+      await this.payments.issueRefund(refundId);
+    } catch (err) {
+      this.logger.error(`Refund ${refundId} was recorded but not sent to Stripe; left for reconcile: ${err}`);
+    }
   }
 
   /**

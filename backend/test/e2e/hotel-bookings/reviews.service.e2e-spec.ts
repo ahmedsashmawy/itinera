@@ -195,8 +195,8 @@ describe('listHotelReviews (HTL-24)', () => {
     await models.reviews.updateOne({ _id: ids[11] }, { $set: { isHidden: true } });
 
     const first = await reviews.listHotelReviews(hotel._id, 1);
-    expect(first.rating).toEqual({ average: 4, count: 12 });
-    expect(first.meta).toEqual({ page: 1, limit: 10, total: 11, totalPages: 2 });
+    // The direct hide above skips the recalculation, so the stored summary still counts 12.
+    expect(first.meta).toEqual({ page: 1, limit: 10, total: 11, totalPages: 2, ratingAvg: 4, ratingCount: 12 });
     expect(first.data[0].id).toBe(ids[10]);
     expect(first.data.map((r) => r.id)).not.toContain(ids[11]);
 
@@ -209,8 +209,7 @@ describe('listHotelReviews (HTL-24)', () => {
     const hotel = await addHotel(models);
     expect(await reviews.listHotelReviews(hotel._id)).toEqual({
       data: [],
-      meta: { page: 1, limit: 10, total: 0, totalPages: 0 },
-      rating: { average: 0, count: 0 },
+      meta: { page: 1, limit: 10, total: 0, totalPages: 0, ratingAvg: 0, ratingCount: 0 },
     });
   });
 });

@@ -59,9 +59,13 @@ export async function clearModels(models: TestModels): Promise<void> {
 /** TODO(P7): the real payments module replaces this fake behind PAYMENTS_PORT. */
 export class FakePayments implements PaymentsPort {
   refunds: Array<{ bookingId: Types.ObjectId; amountMinor: number }> = [];
+  issuedRefunds: Types.ObjectId[] = [];
   cancelledIntents: Types.ObjectId[] = [];
   failRefund = false;
+  failIssueRefund = false;
   failCancelIntent = false;
+  /** Runs when the refund is sent, so a spec can read what was committed by then. */
+  onIssueRefund?: () => Promise<void>;
 
   async createRefund(
     input: { bookingId: Types.ObjectId; amountMinor: number },
@@ -71,6 +75,12 @@ export class FakePayments implements PaymentsPort {
     if (this.failRefund) throw new Error('refund store unavailable');
     this.refunds.push({ bookingId: input.bookingId, amountMinor: input.amountMinor });
     return { refundId: new Types.ObjectId() };
+  }
+
+  async issueRefund(refundId: Types.ObjectId): Promise<void> {
+    await this.onIssueRefund?.();
+    if (this.failIssueRefund) throw new Error('stripe unavailable');
+    this.issuedRefunds.push(refundId);
   }
 
   async cancelPaymentIntent(bookingId: Types.ObjectId): Promise<void> {

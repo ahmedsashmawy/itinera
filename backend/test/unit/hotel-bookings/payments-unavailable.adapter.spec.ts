@@ -17,6 +17,10 @@ describe('PaymentsUnavailableAdapter (TODO(P7) stand-in)', () => {
     });
   });
 
+  it('cannot send a refund to Stripe either (unreachable while createRefund refuses)', async () => {
+    await expect(payments.issueRefund(new Types.ObjectId())).rejects.toThrow('payments module (P7) is not merged');
+  });
+
   it('treats cancelling a PaymentIntent as a no-op: none can exist before P7', async () => {
     await expect(payments.cancelPaymentIntent()).resolves.toBeUndefined();
   });

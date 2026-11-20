@@ -10,14 +10,22 @@ export const PAYMENTS_PORT = Symbol('HotelPaymentsPort');
 export interface PaymentsPort {
   /**
    * PAY-03: records the refund for a cancelled hotel booking inside the
-   * cancel transaction and returns its id. It must only write in `session`:
-   * the Stripe refund is issued after commit (`modules.md` 2), so a rolled-back
+   * cancel transaction and returns its id. It must only write in `session` and
+   * never call Stripe: `issueRefund` does that after commit, so a rolled-back
    * cancellation leaves no refund behind.
    */
   createRefund(
     input: { bookingId: Types.ObjectId; paymentId?: Types.ObjectId; amountMinor: number; reason: string },
     session: ClientSession,
   ): Promise<{ refundId: Types.ObjectId }>;
+
+  /**
+   * PAY-03: sends the refund recorded by `createRefund` to Stripe. Called only
+   * after the cancel transaction has committed, never inside it: the transaction
+   * callback can be re-run whole (`modules.md` 2). A failure here leaves the
+   * refund row `pending` for P7's reconcile; the cancellation stands.
+   */
+  issueRefund(refundId: Types.ObjectId): Promise<void>;
 
   /**
    * PAY-01: cancels the booking's PaymentIntent before the sweep releases the

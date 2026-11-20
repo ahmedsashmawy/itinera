@@ -26,5 +26,10 @@ export class PaymentsUnavailableAdapter implements PaymentsPort {
     );
   }
 
+  /** Unreachable while `createRefund` refuses: no refund row can exist to send. */
+  async issueRefund(refundId: Types.ObjectId): Promise<void> {
+    throw new Error(`Refund ${refundId} cannot be sent: the payments module (P7) is not merged.`);
+  }
+
   async cancelPaymentIntent(): Promise<void> {}
 }

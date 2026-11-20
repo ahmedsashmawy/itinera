@@ -285,15 +285,16 @@ describe('Hotel booking lane over HTTP (HTL-11..HTL-26)', () => {
 
       const list = await newAgent(harness).get(`/api/hotels/${hotelId}/reviews`).expect(200);
       expect(list.body.data).toHaveLength(1);
-      expect(list.body.rating).toEqual({ average: 4, count: 1 });
+      expect(list.body.meta).toEqual({ page: 1, limit: 10, total: 1, totalPages: 1, ratingAvg: 4, ratingCount: 1 });
+      expect(list.body).not.toHaveProperty('rating');
 
       await guest.agent.patch(`/api/reviews/${created.body.id}`).send({ rating: 2 }).expect(200);
-      expect((await newAgent(harness).get(`/api/hotels/${hotelId}/reviews`)).body.rating).toEqual({ average: 2, count: 1 });
+      expect((await newAgent(harness).get(`/api/hotels/${hotelId}/reviews`)).body.meta).toMatchObject({ ratingAvg: 2, ratingCount: 1 });
 
       const stranger = await registerUser(harness);
       await stranger.agent.patch(`/api/reviews/${created.body.id}`).send({ rating: 5 }).expect(403);
       await guest.agent.delete(`/api/reviews/${created.body.id}`).expect(200, { id: created.body.id, deleted: true });
-      expect((await newAgent(harness).get(`/api/hotels/${hotelId}/reviews`)).body.rating).toEqual({ average: 0, count: 0 });
+      expect((await newAgent(harness).get(`/api/hotels/${hotelId}/reviews`)).body.meta).toMatchObject({ ratingAvg: 0, ratingCount: 0 });
     });
 
     it('only the hotel\'s own moderator sees its reservations and replies to its reviews', async () => {

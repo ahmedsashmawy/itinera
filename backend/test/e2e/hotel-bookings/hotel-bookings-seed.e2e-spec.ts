@@ -77,7 +77,7 @@ describe('Hotel bookings demo seed', () => {
     expect(await harness.connection.collection('users').countDocuments({ email: 'hotel.guest@travel.local' })).toBe(1);
 
     const reviews = await newAgent(harness).get(`/api/hotels/${hotelId}/reviews`).expect(200);
-    expect(reviews.body.rating).toEqual({ average: 5, count: 1 });
+    expect(reviews.body.meta).toMatchObject({ ratingAvg: 5, ratingCount: 1 });
     expect(reviews.body.data[0]).toMatchObject({ rating: 5, author: 'Nour Hassan' });
   });
 
