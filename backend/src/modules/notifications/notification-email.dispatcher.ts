@@ -1,0 +1,106 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectConnection, InjectModel } from '@nestjs/mongoose';
+import { Connection, Model, Types } from 'mongoose';
+
+import { JobLeaseService } from '../../common/leases/job-lease.service';
+import { Env } from '../../config/env';
+import { Notification } from '../../database/schemas/notification.schema';
+import { MailService } from '../mail/mail.service';
+import { renderNotificationEmail } from './notification-email';
+
+export interface MailDrainResult {
+  sent: number;
+  failed: number;
+  skipped: number;
+}
+
+const RETRY_WINDOW_MS = 60 * 60 * 1000;
+const MAIL_JOB_LEASE_MS = 4 * 60 * 1000;
+
+interface Recipient {
+  name?: string;
+  email?: string;
+  status?: string;
+}
+
+/**
+ * The GEN-01-B email channel behind NotificationWriter (whose interface never changes).
+ * Pending rows are drained every 5 minutes under the shared lease. A send failure never
+ * fails the request that queued the row; it flips emailStatus to failed and is retried
+ * for an hour. A missing or deactivated recipient is skipped and never retried.
+ */
+@Injectable()
+export class NotificationEmailDispatcher {
+  private readonly logger = new Logger(NotificationEmailDispatcher.name);
+
+  constructor(
+    @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
+    @InjectConnection() private readonly connection: Connection,
+    private readonly mail: MailService,
+    private readonly leases: JobLeaseService,
+    private readonly config: ConfigService<Env>,
+  ) {}
+
+  @Cron(CronExpression.EVERY_5_MINUTES, { name: 'notification-mail' })
+  async scheduled(): Promise<void> {
+    if (!this.config.get<boolean>('ENABLE_SCHEDULER')) return;
+    try {
+      await this.leases.runIfAcquired('notification-mail', MAIL_JOB_LEASE_MS, async () => {
+        await this.drain();
+      });
+    } catch (error) {
+      this.logger.warn(`Notification mail run failed: ${(error as Error).message}`);
+    }
+  }
+
+  /** Public so e2e can run one pass with the scheduler off and assert the outbox state. */
+  async drain(limit = 50): Promise<MailDrainResult> {
+    const since = new Date(Date.now() - RETRY_WINDOW_MS);
+    const rows = await this.notifications
+      .find({
+        createdAt: { $gte: since },
+        $or: [{ emailStatus: 'pending' }, { emailStatus: 'failed' }],
+      })
+      .sort({ createdAt: 1 })
+      .limit(limit)
+      .lean()
+      .exec();
+
+    const result: MailDrainResult = { sent: 0, failed: 0, skipped: 0 };
+
+    for (const row of rows) {
+      const recipient = await this.recipient(row.userId);
+      if (!recipient?.email || recipient.status === 'deactivated') {
+        await this.mark(row._id, 'skipped');
+        result.skipped += 1;
+        continue;
+      }
+      const body = renderNotificationEmail(row.type, row.payload ?? {}, recipient.name ?? 'there');
+      try {
+        await this.mail.send({ to: recipient.email, ...body });
+        await this.mark(row._id, 'sent');
+        result.sent += 1;
+      } catch (error) {
+        await this.mark(row._id, 'failed');
+        result.failed += 1;
+        this.logger.warn(
+          `Notification mail ${row._id.toString()} failed: ${(error as Error).message}`,
+        );
+      }
+    }
+    return result;
+  }
+
+  private async mark(id: Types.ObjectId, emailStatus: 'sent' | 'failed' | 'skipped'): Promise<void> {
+    await this.notifications.updateOne({ _id: id }, { $set: { emailStatus } }).exec();
+  }
+
+  private async recipient(userId: Types.ObjectId): Promise<Recipient | null> {
+    const user = await this.connection
+      .collection('users')
+      .findOne<Recipient>({ _id: userId }, { projection: { name: 1, email: 1, status: 1 } });
+    return user ? { name: user.name, email: user.email, status: user.status } : null;
+  }
+}
