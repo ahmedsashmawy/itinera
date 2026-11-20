@@ -32,6 +32,8 @@ import {
   CreateTransportCostDto,
   DisplayQueryDto,
   ItineraryFlightsQueryDto,
+  ItineraryHotelsQueryDto,
+  LinkBookingDto,
   ListItinerariesDto,
   PublicSearchDto,
   ReorderDaysDto,
@@ -132,6 +134,20 @@ export class ItinerariesController {
     return this.itineraries.flights(user, id, query);
   }
 
+  @Get(':id/hotels')
+  @ApiOperation({
+    summary: 'ITN-25 - Search hotels for one of the itinerary’s city groups',
+    description:
+      'Picks the group with `?groupIndex=` (default 0) and searches its city for the group’s stay: check-in is its first day, check-out the day after its last. P6’s hotel search does the query; page size 10.',
+  })
+  hotels(
+    @CurrentAuth() user: AuthContext,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: ItineraryHotelsQueryDto,
+  ) {
+    return this.itineraries.hotels(user, id, query);
+  }
+
   @Get(':id')
   @ApiCookieAuth('access')
   @ApiOperation({ summary: 'ITN-03 - Open one of my itineraries' })
@@ -163,6 +179,33 @@ export class ItinerariesController {
     @Param('id', ParseObjectIdPipe) id: string,
   ) {
     return this.itineraries.remove(user, id);
+  }
+
+  @Post(':id/bookings')
+  @ApiOperation({
+    summary: 'ITN-27 - Link a confirmed booking to an itinerary day',
+    description:
+      'ITN-27 (bonus). The amount and currency come from the confirmed flight or hotel booking, never from the client, and count as actual spend in the budget. Someone else\'s booking is 404 and an unconfirmed one is 400.',
+  })
+  linkBooking(
+    @CurrentAuth() user: AuthContext,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: LinkBookingDto,
+  ) {
+    return this.itineraries.linkBooking(user, id, dto);
+  }
+
+  @Delete(':id/bookings/:bookingId')
+  @ApiOperation({
+    summary: 'ITN-27 - Unlink a booking from an itinerary',
+    description: 'Removes the link, not the booking; its cost leaves the budget totals.',
+  })
+  unlinkBooking(
+    @CurrentAuth() user: AuthContext,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Param('bookingId', ParseObjectIdPipe) bookingId: string,
+  ) {
+    return this.itineraries.unlinkBooking(user, id, bookingId);
   }
 
   @Post(':id/clone')

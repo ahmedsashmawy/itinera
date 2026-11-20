@@ -19,6 +19,18 @@ import { User } from '../database/schemas/user.schema';
 import { SearchFlightsQueryDto } from '../modules/flights/dto/search-flights.dto';
 import { FlightSearchService, SearchFlight } from '../modules/flights/flight-search.service';
 import { FxService, RatesSnapshot } from '../modules/fx/fx.service';
+import {
+  FLIGHT_BOOKING_MODEL,
+  FlightBookingModel,
+} from '../modules/flights/schemas/flight-booking.schema';
+import {
+  HOTEL_BOOKING_MODEL,
+  HotelBookingModel,
+} from '../hotel-bookings/schemas/hotel-booking.schema';
+import {
+  HotelSearchResult,
+  HotelSearchService,
+} from '../hotel-bookings/search/hotel-search.service';
 import { MediaService, StoredMedia } from '../modules/media/media.service';
 import type { UploadedMediaFile } from '../modules/media/media.types';
 import { CurrencyService } from '../modules/reference/currency.service';
@@ -38,6 +50,8 @@ import {
   CreateTransportCostDto,
   DisplayQueryDto,
   ItineraryFlightsQueryDto,
+  ItineraryHotelsQueryDto,
+  LinkBookingDto,
   PublicSearchDto,
   ReorderDaysDto,
   UpdateActivityDto,
@@ -56,6 +70,14 @@ import { Itinerary } from './schemas/itinerary.schema';
 
 /** A stored itinerary read with `.lean()`: plain data, ready for `recalculate`. */
 type StoredItinerary = ItineraryDoc & { _id: string };
+
+/** The part of a flight/hotel booking ITN-27 reads: who owns it, its status and total. */
+interface LinkableBooking {
+  _id: Types.ObjectId;
+  userId: Types.ObjectId;
+  status: string;
+  totalMinor: number;
+}
 
 /** `$lookup` runs against the physical collection name, not the model name. */
 const USERS_COLLECTION = 'users';
@@ -81,6 +103,19 @@ export interface ItineraryFlightsView {
 const MAX_UNION_PAGES = 20;
 
 /**
+ * ITN-25's response: P6's hotel page for one city group, with the stay it
+ * resolved. Check-out is `toDate + 1`, so the group's whole run is covered.
+ */
+export interface ItineraryHotelsView {
+  groupIndex: number;
+  cityId: string;
+  checkIn: string;
+  checkOut: string;
+  data: HotelSearchResult[];
+  meta: PageMeta;
+}
+
+/**
  * Itineraries (P8): the aggregate, its child collections and the computed view.
  *
  * Every read and mutation goes through `recalculate()`. Child updates use
@@ -102,6 +137,9 @@ export class ItinerariesService {
     private readonly currency: CurrencyService,
     private readonly fx: FxService,
     private readonly flightSearch: FlightSearchService,
+    private readonly hotelSearch: HotelSearchService,
+    @InjectModel(FLIGHT_BOOKING_MODEL) private readonly flightBookings: Model<FlightBookingModel>,
+    @InjectModel(HOTEL_BOOKING_MODEL) private readonly hotelBookings: Model<HotelBookingModel>,
     private readonly media: MediaService,
     private readonly config: ConfigService,
   ) {}
@@ -819,6 +857,140 @@ export class ItinerariesService {
       query,
     );
     return { ...outbound, returnData: returning.data, returnMeta: returning.meta };
+  }
+
+  /* --------------------------------------------------------- ITN-27 */
+
+  /**
+   * ITN-27 (bonus): link a confirmed booking to one of the itinerary's days.
+   * Ownership and status are checked against the booking itself, and the amount
+   * and currency are copied from it — a booking is priced in the platform
+   * currency (PAY-04), so nothing is converted or accepted from the client.
+   */
+  async linkBooking(
+    caller: AuthContext,
+    id: string,
+    dto: LinkBookingDto,
+  ): Promise<ComputedItinerary> {
+    const doc = await this.mustOwn(caller, id);
+    const day = this.findDay(doc, dto.dayId);
+    const bookingId = this.objectId(dto.bookingId, 'bookingId');
+
+    const alreadyLinked = doc.days.some((entry) =>
+      entry.linkedBookings.some(
+        (link) =>
+          link.bookingType === dto.bookingType && String(link.bookingId) === String(bookingId),
+      ),
+    );
+    if (alreadyLinked) {
+      throw this.invalid('bookingId', 'is already linked to this itinerary');
+    }
+
+    const booking = await this.findLinkableBooking(caller, dto, bookingId);
+    if (booking.status !== 'confirmed') {
+      throw this.invalid('bookingId', 'must be a confirmed booking');
+    }
+
+    const currency = await this.currency.assertSupported(this.platformCurrency);
+    await this.model.updateOne(
+      { _id: id, userId: caller.userId, 'days._id': day._id },
+      {
+        $push: {
+          'days.$.linkedBookings': {
+            _id: new Types.ObjectId(),
+            bookingType: dto.bookingType,
+            bookingId,
+            amountMinor: booking.totalMinor,
+            currency,
+          },
+        },
+        $inc: { version: 1 },
+      },
+    );
+    return this.get(caller, id);
+  }
+
+  /** ITN-27: unlink the booking with this id from any day of the itinerary. */
+  async unlinkBooking(
+    caller: AuthContext,
+    id: string,
+    bookingId: string,
+  ): Promise<ComputedItinerary> {
+    await this.mustOwn(caller, id);
+    const target = this.objectId(bookingId, 'bookingId');
+    const result = await this.model.updateOne(
+      { _id: id, userId: caller.userId, 'days.linkedBookings.bookingId': target },
+      {
+        $pull: { 'days.$[].linkedBookings': { bookingId: target } } as never,
+        $inc: { version: 1 },
+      },
+    );
+    if (result.modifiedCount === 0) throw this.notFound('Linked booking');
+    return this.get(caller, id);
+  }
+
+  /** The caller's booking of the named type; someone else's id is a 404. */
+  private async findLinkableBooking(
+    caller: AuthContext,
+    dto: LinkBookingDto,
+    bookingId: Types.ObjectId,
+  ): Promise<LinkableBooking> {
+    const filter = { _id: bookingId, userId: caller.userId };
+    const booking =
+      dto.bookingType === 'flight'
+        ? await this.flightBookings.findOne(filter).lean<LinkableBooking>().exec()
+        : await this.hotelBookings.findOne(filter).lean<LinkableBooking>().exec();
+    if (!booking) {
+      throw new AppError('NOT_FOUND', 'Booking not found.', [
+        { field: 'bookingId', issue: `no ${dto.bookingType} booking with that id for this user` },
+      ]);
+    }
+    return booking;
+  }
+
+  /* --------------------------------------------------------- ITN-25 */
+
+  /**
+   * ITN-25 (PLAN.md §7): pick a city group and ask P6 for that city's hotels.
+   * The stay is the group's own days — check-in `fromDate`, check-out the day
+   * after `toDate` — and P6's `HotelSearchService` owns the query, the guest
+   * and room rules and the availability definition, so nothing is searched twice.
+   */
+  async hotels(
+    caller: AuthContext,
+    id: string,
+    query: ItineraryHotelsQueryDto,
+  ): Promise<ItineraryHotelsView> {
+    const doc = await this.readable(caller, id);
+    const computed = this.view(doc, await this.quote(undefined, caller));
+    const group = computed.cityGroups[query.groupIndex];
+    if (!group) {
+      const last = computed.cityGroups.length - 1;
+      throw this.invalid(
+        'groupIndex',
+        last < 0 ? 'the itinerary has no days' : `must be from 0 to ${last}`,
+      );
+    }
+
+    const checkIn = group.fromDate;
+    const checkOut = addCalendarDays(group.toDate, 1);
+    const page = await this.hotelSearch.searchHotels({
+      cityId: group.cityId,
+      checkIn,
+      checkOut,
+      guests: query.guests,
+      rooms: query.rooms,
+      page: query.page,
+    });
+
+    return {
+      groupIndex: group.groupIndex,
+      cityId: group.cityId,
+      checkIn,
+      checkOut,
+      data: page.data,
+      meta: page.meta,
+    };
   }
 
   /**
