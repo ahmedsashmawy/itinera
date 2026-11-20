@@ -4,7 +4,7 @@ import { Model, Types } from 'mongoose';
 
 import type { AuthContext } from '../../common/auth/auth.decorators';
 import type { BookingStatus } from '../../common/enums/booking-status';
-import { buildPage, pageQuery, Paginated } from '../../common/pagination/pagination';
+import { buildPage, pageQuery, paginateArray, Paginated } from '../../common/pagination/pagination';
 import { TimezoneService } from '../../common/timezone/timezone.service';
 import { parseObjectId } from '../../common/validation/object-id';
 import { User } from '../../database/schemas/user.schema';
@@ -54,11 +54,19 @@ export class HotelReservationsService {
   ) {}
 
   /**
-   * HTL-20: the user's bookings grouped Upcoming, Past, Cancelled
-   * (`PLAN.md` 6: Expired is Past). Upcoming soonest first; Past and
-   * Cancelled most recent first.
+   * HTL-20 (`PLAN.md` 6, Grouping): one page of the user's bookings, each tagged
+   * with its `group`, optionally filtered by `?group=`. Upcoming come first,
+   * soonest first; then Past and Cancelled, most recent first.
+   *
+   * The group depends on each hotel's clock (a Confirmed stay is Past once its
+   * check-out passes, before the job completes it), so it cannot be a query
+   * filter: one user's bookings are grouped in memory, then paged (GEN-05).
    */
-  async listMine(userId: Types.ObjectId | string, now: Date = new Date()): Promise<Record<BookingGroup, HotelBookingView[]>> {
+  async listMine(
+    userId: Types.ObjectId | string,
+    filters: { group?: BookingGroup; page?: number } = {},
+    now: Date = new Date(),
+  ): Promise<Paginated<HotelBookingView & { group: BookingGroup }>> {
     const bookings = await this.bookings
       .find({ userId: parseObjectId(userId, 'userId') })
       .sort({ checkIn: 1, _id: 1 })
@@ -71,12 +79,15 @@ export class HotelReservationsService {
       return hotel ? hotelClock(hotel, b) : { timeZone: 'UTC' };
     };
     const groups = groupBookings(bookings, clockOf, now, this.timezone);
-    const view = (list: StoredBooking[]) => list.map((b) => toBookingView(b, hotels.get(String(b.hotelId))));
-    return {
-      upcoming: view(groups.upcoming),
-      past: view(groups.past.reverse()),
-      cancelled: view(groups.cancelled.reverse()),
-    };
+    const ordered: Array<[BookingGroup, StoredBooking[]]> = [
+      ['upcoming', groups.upcoming],
+      ['past', groups.past.reverse()],
+      ['cancelled', groups.cancelled.reverse()],
+    ];
+    const items = ordered
+      .filter(([group]) => filters.group === undefined || filters.group === group)
+      .flatMap(([group, list]) => list.map((b) => ({ ...toBookingView(b, hotels.get(String(b.hotelId))), group })));
+    return paginateArray(items, filters.page);
   }
 
   /**

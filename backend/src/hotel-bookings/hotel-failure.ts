@@ -20,6 +20,7 @@ export type HotelFailureCode = Extract<
   | 'PROVIDER_DEACTIVATED'
   | 'REVIEW_NOT_ELIGIBLE'
   | 'VERSION_CONFLICT'
+  | 'EMAIL_NOT_VERIFIED'
 >;
 
 /** `details` shape fixed by `api-conventions.md` 6. */
@@ -88,6 +89,11 @@ export class HotelFailure extends Error {
    * status in details, but no canonical code names it. VERSION_CONFLICT is the
    * closest existing 409 until P5 decides; do not add a code here.
    */
+  /** ACC-02: booking endpoints refuse an account whose email is not verified yet. */
+  static emailNotVerified(): HotelFailure {
+    return new HotelFailure('EMAIL_NOT_VERIFIED', 'Verify your email address before booking.');
+  }
+
   static notCancellable(bookingId: string, currentStatus: string, issue: string): HotelFailure {
     return new HotelFailure('VERSION_CONFLICT', `That reservation cannot be cancelled: ${issue}.`, [
       { bookingId, currentStatus, issue },

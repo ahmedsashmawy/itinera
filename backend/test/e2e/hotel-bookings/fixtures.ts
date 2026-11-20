@@ -104,6 +104,7 @@ export function bookingKit(conn: Connection, models: TestModels): BookingTestKit
     timezone,
     notifications,
     payments,
+    models.users,
   );
   return { models, inventory, bookingService, transactions, timezone, notifications, payments };
 }

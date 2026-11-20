@@ -7,6 +7,7 @@ import { TimezoneService } from '../../common/timezone/timezone.service';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import { parseObjectId } from '../../common/validation/object-id';
 import { NotificationType } from '../../database/schemas/notification.schema';
+import { User } from '../../database/schemas/user.schema';
 import { NotificationWriter } from '../../modules/notifications/notification-writer.service';
 import { CancellationQuote, quoteCancellation } from '../cancellation/refund';
 import { assertGuestsFit } from '../guests';
@@ -50,7 +51,18 @@ export class HotelBookingService {
     private readonly timezone: TimezoneService,
     private readonly notifications: NotificationWriter,
     @Inject(PAYMENTS_PORT) private readonly payments: PaymentsPort,
+    @InjectModel(User.name) private readonly users: Model<User>,
   ) {}
+
+  /**
+   * ACC-02 (`PLAN.md` 6): booking endpoints return 403 EMAIL_NOT_VERIFIED until the
+   * email is verified. Seeded accounts, and every account when
+   * EMAIL_VERIFICATION_REQUIRED is false, are created verified.
+   */
+  async assertCanBook(userId: Types.ObjectId | string): Promise<void> {
+    const user = await this.users.findById(parseObjectId(userId, 'userId'), { emailVerifiedAt: 1 }).lean();
+    if (!user?.emailVerifiedAt) throw HotelFailure.emailNotVerified();
+  }
 
   /**
    * HTL-16, HTL-18: one Pending Payment reservation holding every room for

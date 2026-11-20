@@ -84,6 +84,29 @@ function roundAverage(value: number): number {
 }
 
 /**
+ * HTL-23: the hotel's average and count over its visible reviews. A plain function
+ * so the lane's demo seed, which runs without the app's DI, stores the same figures.
+ */
+export async function recalculateHotelRating(
+  reviews: Model<ReviewModel>,
+  hotels: Model<HotelRecord>,
+  hotelId: Types.ObjectId,
+  session: ClientSession | null,
+): Promise<void> {
+  const [summary] = await reviews
+    .aggregate<{ average: number; count: number }>([
+      { $match: { hotelId, isHidden: false } },
+      { $group: { _id: null, average: { $avg: '$rating' }, count: { $sum: 1 } } },
+    ])
+    .session(session);
+  await hotels.updateOne(
+    { _id: hotelId },
+    hotelRatingUpdate(summary ? roundAverage(summary.average) : 0, summary?.count ?? 0),
+    { session: session ?? undefined },
+  );
+}
+
+/**
  * HTL-23, HTL-24, HTL-26. Each write recalculates the hotel's rating in the
  * same transaction, so the stored average never disagrees with the reviews.
  */
@@ -251,17 +274,7 @@ export class HotelReviewsService {
    * hiding or deleting a review must call this in the same transaction.
    */
   async recalculateHotelRating(hotelId: Types.ObjectId, session: ClientSession | null): Promise<void> {
-    const [summary] = await this.reviews
-      .aggregate<{ average: number; count: number }>([
-        { $match: { hotelId, isHidden: false } },
-        { $group: { _id: null, average: { $avg: '$rating' }, count: { $sum: 1 } } },
-      ])
-      .session(session);
-    await this.hotels.updateOne(
-      { _id: hotelId },
-      hotelRatingUpdate(summary ? roundAverage(summary.average) : 0, summary?.count ?? 0),
-      { session: session ?? undefined },
-    );
+    await recalculateHotelRating(this.reviews, this.hotels, hotelId, session);
   }
 
   private async statusAfterLazyCompletion(booking: StoredBooking, now: Date, session: ClientSession): Promise<string> {

@@ -78,24 +78,34 @@ describe('listMine (HTL-20)', () => {
     await kit.bookingService.cancel(cancelled, alice, new Date('2030-03-01T00:00:00Z'));
     await book(bob, hotel._id, '2030-05-01', '2030-05-02');
 
-    const groups = await reservations.listMine(alice, new Date('2030-03-01T00:00:00Z'));
-    expect(groups.upcoming.map((b) => b.id)).toEqual([upcomingSoon, upcomingLater, pending]);
-    expect(groups.past.map((b) => b.id)).toEqual([expired, completed]);
-    expect(groups.cancelled.map((b) => b.id)).toEqual([cancelled]);
+    const march = new Date('2030-03-01T00:00:00Z');
+    const all = await reservations.listMine(alice, {}, march);
+    expect(all.data.map((b) => [b.group, b.id])).toEqual([
+      ['upcoming', upcomingSoon],
+      ['upcoming', upcomingLater],
+      ['upcoming', pending],
+      ['past', expired],
+      ['past', completed],
+      ['cancelled', cancelled],
+    ]);
+    expect(all.meta).toEqual({ page: 1, limit: 10, total: 6, totalPages: 1 });
+
+    const past = await reservations.listMine(alice, { group: 'past' }, march);
+    expect(past.data.map((b) => b.id)).toEqual([expired, completed]);
+    expect(past.meta.total).toBe(2);
   });
 
   it('a Confirmed stay whose check-out passed shows as Past before the job completes it', async () => {
     const hotel = await addHotel(models);
     const id = await book(alice, hotel._id, '2030-05-01', '2030-05-03');
-    const groups = await reservations.listMine(alice, new Date('2030-05-04T00:00:00Z'));
-    expect(groups.past.map((b) => b.id)).toEqual([id]);
-    expect(groups.past[0].status).toBe('confirmed');
+    const { data } = await reservations.listMine(alice, {}, new Date('2030-05-04T00:00:00Z'));
+    expect(data).toMatchObject([{ id, group: 'past', status: 'confirmed' }]);
   });
 
   it('each item carries reference, hotel, rooms, dates, guests, total and status', async () => {
     const hotel = await addHotel(models, { name: 'Nile View' });
     await book(alice, hotel._id, '2030-05-01', '2030-05-03');
-    const [item] = (await reservations.listMine(alice, new Date('2030-03-01T00:00:00Z'))).upcoming;
+    const [item] = (await reservations.listMine(alice, {}, new Date('2030-03-01T00:00:00Z'))).data;
     expect(item).toMatchObject({
       status: 'confirmed',
       hotel: { id: String(hotel._id), name: 'Nile View', timeZone: 'UTC' },
@@ -107,6 +117,18 @@ describe('listMine (HTL-20)', () => {
     });
     expect(item.reference).toMatch(/^HB-/);
     expect(item.rooms).toHaveLength(1);
+  });
+
+  it('pages 10 at a time (GEN-05); a page past the end is data [] with meta', async () => {
+    const hotel = await addHotel(models);
+    for (let day = 1; day <= 12; day++) {
+      const d = (n: number) => String(n).padStart(2, '0');
+      await book(alice, hotel._id, `2030-05-${d(day)}`, `2030-05-${d(day + 1)}`, { confirm: false });
+    }
+    const now = new Date('2030-03-01T00:00:00Z');
+    expect((await reservations.listMine(alice, { page: 1 }, now)).data).toHaveLength(10);
+    expect((await reservations.listMine(alice, { page: 2 }, now)).meta).toEqual({ page: 2, limit: 10, total: 12, totalPages: 2 });
+    expect((await reservations.listMine(alice, { page: 3 }, now)).data).toEqual([]);
   });
 });
 
