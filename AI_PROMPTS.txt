@@ -781,3 +781,13 @@ ITN-27 (bonus) needs POST /api/itineraries/:id/bookings and DELETE /api/itinerar
 
 How the output was used:
 Both booking verticals live on develop, so the route consumes their models instead of re-reading or re-deriving a price; the FlightBooking model comes from FlightsModule's exported MongooseModule and the HotelBooking model is registered read-only in ItinerariesModule. POST takes { dayId, bookingType, bookingId }: the day must belong to the itinerary, the booking must belong to the caller (someone else's id is 404) and its status must be 'confirmed' (400 otherwise). amountMinor and currency are copied from the booking, never from the body; the currency is PLATFORM_CURRENCY because PAY-04 keeps booking prices in it. recalculate() adds linked amounts unchanged, and a unit spec pins that rule with a JPY display. A duplicate link is 400. The push uses the day's positional operator with an embedded _id and returns the recomputed itinerary; unlink pulls by bookingId across all days and 404s when nothing matched. Two e2e specs cover the budget feed and unlink, and the refusal cases (pending, foreign, duplicate, unknown day, bad type, another user's itinerary).
+
+Date: 2026-11-20
+Student: Fares Yasser
+Related Requirement: HTL-20, HTL-23, HTL-24
+
+Prompt:
+Call seedHotelBookingsDemo from SeedService.run() right after seedHotelCatalog(), so the demo has a past completed stay to review, then check the seed is idempotent and run lint, build, unit and e2e tests.
+
+How the output was used:
+SeedService now injects the connection and calls seedHotelBookingsDemo after the hotel catalog seed. npm run seed was run twice against a throwaway in-memory MongoDB, never Atlas: the second run left both demo bookings unchanged, with 2 bookings, 4 booked room-nights, 1 review and the hotel rating at 5 from 1 review.
