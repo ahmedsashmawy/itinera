@@ -1,4 +1,4 @@
-export { Public, Roles, CurrentAuth } from './auth.decorators';
+export { Public, OptionalAuth, Roles, CurrentAuth } from './auth.decorators';
 export type { AuthContext } from './auth.decorators';
 export {
   ACCESS_COOKIE,

@@ -13,7 +13,12 @@ export interface RefundInput {
   amountMinor: number;
   currency: string;
   reason: string;
-  session: ClientSession;
+  /**
+   * Present only for a caller that already has a transaction; a refund is an
+   * external Stripe call and must normally run after the caller's transaction
+   * has committed (PAY-03), so it is optional.
+   */
+  session?: ClientSession;
 }
 
 export interface RefundPort {

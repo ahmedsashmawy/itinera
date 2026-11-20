@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import express from 'express';
-import { existsSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 import { resolve } from 'path';
 
 const SEED_IMAGES_DIR = resolve(process.cwd(), 'seed', 'images');
@@ -40,6 +40,12 @@ export function configureApp(app: INestApplication): void {
     app.use('/uploads', express.static(UPLOADS_DIR));
   }
 
+  // GEN-08: user uploads land on the machine that runs the demo. Created here so
+  // the static mount exists before the first post image arrives.
+  const uploadsDir = resolve(process.cwd(), config.get<string>('UPLOAD_DIR') ?? './uploads');
+  mkdirSync(uploadsDir, { recursive: true });
+  app.use('/uploads', express.static(uploadsDir));
+
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Travel Planning & Booking Platform API')
     .setDescription(
@@ -57,6 +63,8 @@ export function configureApp(app: INestApplication): void {
     .addTag('Reference')
     .addTag('Flights')
     .addTag('Hotels')
+    .addTag('Payments')
+    .addTag('Blog')
     .build();
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
 

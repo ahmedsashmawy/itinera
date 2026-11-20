@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 
@@ -12,10 +12,12 @@ import {
 import { AirportSchema } from '../../database/schemas/reference.schemas';
 import { AirlinesModule } from '../airlines/airlines.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { PaymentsModule } from '../payments/payments.module';
 import { CurrencyService } from '../reference/currency.service';
 import { ReferenceModule } from '../reference/reference.module';
 import { LocalFlightBookingsAdapter } from './adapters/local-flight-bookings.adapter';
 import { LocalRefundAdapter } from './adapters/local-refund.adapter';
+import { PaymentsRefundAdapter } from './adapters/payments-refund.adapter';
 import { AirportsController } from './airports.controller';
 import { FlightBookingsController } from './flight-bookings.controller';
 import { FlightBookingsService } from './flight-bookings.service';
@@ -45,9 +47,9 @@ import {
  *
  * P3's three ports are the only place it touches P4/P7 data. `FLIGHT_INVENTORY`
  * binds to P4's `FlightInventoryService` — the seat arithmetic lives there and
- * nowhere else (`docs/design/modules.md` 3). The bookings and refund ports stay
- * on P3's local adapters until P4's vertical and P7's refunds implement the
- * interfaces they expect.
+ * nowhere else (`docs/design/modules.md` 3). `REFUND` binds to P7's adapter,
+ * which keeps the local row only for a seeded booking without a payment; the
+ * booking reads still use the local adapter over the real collection.
  *
  * Exports the inventory adapter for P7's transitions, the search service for
  * P8's ITN-26 and the PDF service for P5's ITN-28.
@@ -62,6 +64,7 @@ import {
     ]),
     AirlinesModule,
     NotificationsModule,
+    forwardRef(() => PaymentsModule),
     ReferenceModule,
   ],
   controllers: [
@@ -90,7 +93,8 @@ import {
     },
     { provide: FLIGHT_INVENTORY, useExisting: FlightInventoryService },
     { provide: FLIGHT_BOOKINGS, useClass: LocalFlightBookingsAdapter },
-    { provide: REFUND, useClass: LocalRefundAdapter },
+    LocalRefundAdapter,
+    { provide: REFUND, useClass: PaymentsRefundAdapter },
   ],
   exports: [
     FlightsService,

@@ -13,12 +13,14 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AirlinesModule } from './modules/airlines/airlines.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BlogModule } from './modules/blog/blog.module';
 import { FlightsModule } from './modules/flights/flights.module';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { FxModule } from './modules/fx/fx.module';
 import { MailModule } from './modules/mail/mail.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { PaymentsModule } from './modules/payments/payments.module';
 import { ReferenceModule } from './modules/reference/reference.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { UsersModule } from './modules/users/users.module';
@@ -49,6 +51,8 @@ import { UsersModule } from './modules/users/users.module';
     ReferenceModule,
     AirlinesModule,
     FlightsModule,
+    PaymentsModule,
+    BlogModule,
     FxModule,
     AuthModule,
     UsersModule,

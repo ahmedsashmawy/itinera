@@ -11,7 +11,7 @@ import type { Request } from 'express';
 import { Model } from 'mongoose';
 import { Session, SessionDocument } from '../../database/schemas/session.schema';
 import { AppError } from '../errors/app-error';
-import { AuthContext, IS_PUBLIC_KEY } from './auth.decorators';
+import { AuthContext, IS_PUBLIC_KEY, OPTIONAL_AUTH_KEY } from './auth.decorators';
 import { readCookie } from './http-cookies';
 import {
   ACCESS_COOKIE,
@@ -44,20 +44,36 @@ export class SessionGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
+    const optional = this.reflector.getAllAndOverride<boolean>(OPTIONAL_AUTH_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
     const request = context.switchToHttp().getRequest<Request & { auth?: AuthContext }>();
     const rawAccess = readCookie(request, ACCESS_COOKIE);
-    if (!rawAccess) throw authRequired(request);
+    if (!rawAccess) {
+      if (optional) return true;
+      throw authRequired(request);
+    }
 
-    const claims = this.tokens.verifyAccess(rawAccess);
+    let claims: ReturnType<SessionTokensService['verifyAccess']>;
+    try {
+      claims = this.tokens.verifyAccess(rawAccess);
+    } catch (error) {
+      // A stale cookie on an optional route is a guest, not a failed read.
+      if (optional) return true;
+      throw error;
+    }
     const session = await this.sessions.findById(claims.sid).lean().exec();
 
     const now = Date.now();
     if (!session || session.revokedAt || session.expiresAt.getTime() <= now) {
+      if (optional) return true;
       throw authRequired(request);
     }
 
     if (now - session.lastActivityAt.getTime() > IDLE_TIMEOUT_MS) {
       await this.sessions.updateOne({ _id: session._id }, { $set: { revokedAt: new Date(now) } }).exec();
+      if (optional) return true;
       throw authRequired(request);
     }
 
