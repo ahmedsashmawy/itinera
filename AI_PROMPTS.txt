@@ -276,3 +276,63 @@ What is a reliable way in a NestJS moderation service to make report decisions c
 
 How the output was used:
 Added the report intake and admin moderation endpoints with the admin role guard on the audit read. Each decision is conditional on the report status, and hiding or deleting a review recomputes hotel rating aggregates while deleting a comment updates the post counters.
+
+Date: 2026-11-17
+Student: Fares Yasser
+Related Requirement: M1 planning
+
+Prompt:
+Help me plan the hotel booking lane: the MongoDB schemas for room inventory, bookings, room nights and reviews, how a room_nights record can prevent overlapping bookings of the same room, and a task/branch plan for the HTL requirements.
+
+How the output was used:
+Used the schema and room_nights overlap design as the basis for the hotel schemas, and the task list to split the lane into commits on feature/HTL-16-hotel-services. I checked the schema and room_nights design against the plan docs and kept it as is.
+
+Date: 2026-11-17
+Student: Fares Yasser
+Related Requirement: HTL-11, HTL-12, HTL-16, HTL-17, HTL-18, HTL-20, HTL-21, HTL-23
+
+Prompt:
+Implement the pure logic for the hotel lane with unit tests: night counting and availability, stay date and guest validation, the search qualifying rule and filters, refund tier selection, the completion check and booking grouping, the booking reference generator, plus the Mongoose schemas and lane error codes.
+
+How the output was used:
+Kept the generated schemas (hotel booking, room night, review), error codes and typed failures, and the pure functions with their specs, committed as separate feature commits. I read the functions and ran the unit specs; I changed nothing.
+
+Date: 2026-11-18
+Student: Fares Yasser
+Related Requirement: HTL-16, HTL-17, HTL-18, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24
+
+Prompt:
+Build the hotel services on top of the pure logic: booking hold, hold expiry, confirm, cancel with refund, completion, the reservations list, reviews and hotel search, with request DTOs and integration tests against an in-memory MongoDB replica set.
+
+How the output was used:
+Kept HotelBookingService, HotelReservationsService, HotelReviewsService, HotelSearchService, the status-transition and booking-view helpers, the DTOs, and the integration specs with shared fixtures. Temporary stand-ins (ids, pagination, transactions) were used until the shared skeleton was available. I read the services and ran the integration specs; I changed nothing.
+
+Date: 2026-11-18
+Student: Fares Yasser
+Related Requirement: HTL-16, HTL-17, HTL-18, HTL-20, HTL-21, HTL-23
+
+Prompt:
+Integrate the hotel lane with the shared skeleton: replace my stand-ins with the common TransactionRunner, pagination, error handling, GEN-11 booking status enum and timezone service, wire in notifications, add the hotel module and expiry/completion scheduler, and move the tests into test/unit and test/e2e.
+
+How the output was used:
+Deleted the stand-in files, added hotel-bookings.module.ts, hotel-bookings.scheduler.ts (with a unit spec) and hotel-booking.constants.ts, registered the module in app.module.ts, and moved all hotel specs into backend/test/. I checked the stand-ins were replaced and ran the lane tests; I changed nothing.
+
+Date: 2026-11-20
+Student: Fares Yasser
+Related Requirement: HTL-08, HTL-11, HTL-12, HTL-15, HTL-16, HTL-18, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24, HTL-26, ACC-02
+
+Prompt:
+After rebasing onto develop with P5's hotel catalog, align my lane with P5's real schema and date helpers, wire the services into the module, fill P5's ROOM_OCCUPANCY seam, then build the hotel controllers with Swagger docs, HTTP e2e tests, a Swagger audit and a demo seed, keeping P7 payments behind a stand-in.
+
+How the output was used:
+Switched to P5's Hotel/Room models and date helpers, added RoomOccupancyAdapter and a payments stand-in that returns a typed 409, made the booking list paginated with a group field as PLAN.md requires, added the email-verified check, three controllers for the 12 lane routes, HTTP e2e and Swagger audit specs, and an idempotent demo seed. I chose the payments stand-in (refuse refunds) and the no-cycle module wiring, and ran lint, build, unit and e2e tests.
+
+Date: 2026-11-20
+Student: Fares Yasser
+Related Requirement: HTL-16, HTL-21, HTL-24
+
+Prompt:
+Get the hotel lane PR ready on the new develop: rebase onto develop with P2's merge, import HotelsModule instead of re-registering its models and export RoomInventoryService, put ratingAvg and ratingCount inside meta on the hotel reviews list, and make sure the Stripe refund is sent only after the cancel transaction commits, with tests.
+
+How the output was used:
+The lane now imports HotelsModule and exports RoomInventoryService, the reviews list returns the rating in meta, and the payments port gained issueRefund, which cancel calls only after commit, with tests for the order, for a failed transaction and for a Stripe failure. I approved the rebase, chose to keep both sides of the AI_PROMPTS.txt merge, approved npm install, and ran and checked the test results.

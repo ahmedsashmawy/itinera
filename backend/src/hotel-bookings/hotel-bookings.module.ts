@@ -1,0 +1,58 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+
+import { HotelsModule } from '../modules/hotels/hotels.module';
+import { NotificationsModule } from '../modules/notifications/notifications.module';
+import { HotelBookingsController } from './booking/hotel-bookings.controller';
+import { HotelBookingService } from './booking/hotel-booking.service';
+import { HotelReservationsService } from './booking/reservations.service';
+import { HotelBookingsScheduler } from './hotel-bookings.scheduler';
+import { RoomInventoryService } from './inventory/room-inventory.service';
+import { RoomOccupancyAdapter } from './inventory/room-occupancy.adapter';
+import { PaymentsUnavailableAdapter } from './payments-unavailable.adapter';
+import { PAYMENTS_PORT } from './ports';
+import { HotelReviewsController } from './reviews/reviews.controller';
+import { HotelReviewsService } from './reviews/reviews.service';
+import { HOTEL_BOOKING_MODEL, HotelBookingSchema } from './schemas/hotel-booking.schema';
+import { REVIEW_MODEL, ReviewSchema } from './schemas/review.schema';
+import { ROOM_NIGHT_MODEL, RoomNightSchema } from './schemas/room-night.schema';
+import { HotelSearchController } from './search/hotel-search.controller';
+import { HotelSearchService } from './search/hotel-search.service';
+
+/**
+ * Lane P6: hotel search, booking, room inventory and reviews.
+ *
+ * P5's HotelsModule supplies the Hotel, Room and User models and HotelAccessService
+ * (moderator binding, HTL-22/26). It does not import this module, so there is no
+ * cycle. If P5 later binds ROOM_OCCUPANCY to the exported RoomOccupancyAdapter by
+ * importing this module, both sides need forwardRef.
+ *
+ * TransactionRunner, TimezoneService and JobLeaseService come from the global CommonModule.
+ */
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: HOTEL_BOOKING_MODEL, schema: HotelBookingSchema },
+      { name: ROOM_NIGHT_MODEL, schema: RoomNightSchema },
+      { name: REVIEW_MODEL, schema: ReviewSchema },
+    ]),
+    HotelsModule,
+    NotificationsModule,
+  ],
+  // HotelSearchController first: its literal `hotels/search` must not reach a `hotels/:id` route.
+  controllers: [HotelSearchController, HotelBookingsController, HotelReviewsController],
+  providers: [
+    RoomInventoryService,
+    RoomOccupancyAdapter,
+    HotelBookingService,
+    HotelReservationsService,
+    HotelReviewsService,
+    HotelSearchService,
+    HotelBookingsScheduler,
+    // TODO(P7): bind PAYMENTS_PORT to the payments module.
+    { provide: PAYMENTS_PORT, useClass: PaymentsUnavailableAdapter },
+  ],
+  // RoomInventoryService and RoomOccupancyAdapter for P5's ROOM_OCCUPANCY; HotelBookingService for P7's confirm.
+  exports: [RoomInventoryService, RoomOccupancyAdapter, HotelBookingService],
+})
+export class HotelBookingsModule {}
