@@ -82,7 +82,7 @@ export class LocalFlightBookingsAdapter implements FlightBookingsPort {
   async attachCancellationRefund(
     bookingId: Types.ObjectId,
     refundId: Types.ObjectId,
-    session: ClientSession,
+    session?: ClientSession,
   ): Promise<void> {
     await this.bookings().updateOne(
       { _id: bookingId },
@@ -94,7 +94,7 @@ export class LocalFlightBookingsAdapter implements FlightBookingsPort {
           'cancellation.refundId': refundId,
         },
       },
-      { session },
+      session ? { session } : {},
     );
   }
 

@@ -86,7 +86,7 @@ async function insertFlightBooking(options: {
     holdExpiresAt: new Date(now.getTime() + (options.holdMinutesFromNow ?? 10) * 60_000),
     ...(options.policyAcceptedAt ? { policyAcceptedAt: options.policyAcceptedAt } : {}),
     segments: [{ flightId: options.flightId }],
-    passengers: [],
+    passengers: [{ name: 'Policy Passenger', passengerType: 'adult' }],
     heldSeats: [],
     changeHistory: [],
     createdAt: now,

@@ -21,8 +21,11 @@ export interface StoredMedia {
 
 export interface MediaPort {
   /**
-   * Validates and stores one image for a post that already holds `existing`
-   * images. The count cap applies before the bytes are written.
+   * Validates and stores one image for `postId`; the per-post count cap and
+   * the 5 MB/type rules belong to P2's service, not the caller.
    */
-  store(file: UploadedFileLike, existing: number): Promise<StoredMedia>;
+  store(postId: string, file: UploadedFileLike): Promise<StoredMedia>;
+
+  /** Removes the stored file behind `url`, if this post owns one; absent is a no-op. */
+  remove(postId: string, url: string): Promise<void>;
 }

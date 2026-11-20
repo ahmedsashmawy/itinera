@@ -59,7 +59,7 @@ export interface FlightBookingsPort {
   attachCancellationRefund(
     bookingId: Types.ObjectId,
     refundId: Types.ObjectId,
-    session: ClientSession,
+    session?: ClientSession,
   ): Promise<void>;
   expireHold(bookingId: Types.ObjectId, session: ClientSession): Promise<boolean>;
   setPassengerSeat(bookingId: Types.ObjectId, passengerIndex: number, seatNo: string): Promise<void>;

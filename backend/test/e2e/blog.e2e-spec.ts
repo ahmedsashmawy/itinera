@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { Agent, Harness, createHarness, newAgent, registerUser } from './harness';
+import { Agent, Harness, createAdmin, createHarness, newAgent, registerUser } from './harness';
 
 process.env.STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET ?? 'whsec_blog_e2e_only';
 delete process.env.STRIPE_SECRET_KEY;
@@ -129,6 +129,42 @@ describe('blog posts (BLG-01..04)', () => {
       .send({ title: 'Nope', body: 'Nope' })
       .expect(401);
     expect(response.body.error).toBe('AUTH_REQUIRED');
+  });
+});
+
+describe('draft and hidden reads (BLG-03, GEN-10)', () => {
+  it('shows a draft to its author and to nobody else', async () => {
+    const draft = await createPost(author, { title: 'Private draft' });
+
+    const owner = await author.get(`/api/posts/${draft.id}`).expect(200);
+    expect(owner.body).toMatchObject({ id: draft.id, status: 'draft', title: 'Private draft' });
+
+    await reader.get(`/api/posts/${draft.id}`).expect(404);
+    await newAgent(harness).get(`/api/posts/${draft.id}`).expect(404);
+  });
+
+  it('shows a hidden post and its hidden comments to the author and an admin', async () => {
+    const post = await createPost(author, { title: 'Under review', status: 'published' });
+    const comment = await reader
+      .post(`/api/posts/${post.id}/comments`)
+      .send({ body: 'Flagged by a reader' })
+      .expect(201);
+
+    await harness.connection
+      .collection('posts')
+      .updateOne({ _id: new Types.ObjectId(String(post.id)) }, { $set: { isHidden: true } });
+    await harness.connection
+      .collection('comments')
+      .updateOne({ _id: new Types.ObjectId(String(comment.body.id)) }, { $set: { isHidden: true } });
+
+    await reader.get(`/api/posts/${post.id}`).expect(404);
+    await newAgent(harness).get(`/api/posts/${post.id}`).expect(404);
+
+    const admin = await createAdmin(harness, `blog-admin-${new Types.ObjectId()}@travel.local`);
+    for (const viewer of [author, admin]) {
+      const detail = await viewer.get(`/api/posts/${post.id}`).expect(200);
+      expect(detail.body.comments.map((row: { id: string }) => row.id)).toContain(String(comment.body.id));
+    }
   });
 });
 
@@ -371,7 +407,10 @@ describe('post images (BLG-10, GEN-08)', () => {
       .expect(201);
 
     expect(upload.body).toMatchObject({ mime: 'image/png', sizeBytes: PNG.length });
-    expect(upload.body.url).toMatch(/^\/uploads\/[a-f0-9]+\.png$/);
+    // P2's MediaService serves an absolute /uploads URL under the post owner.
+    expect(upload.body.url).toMatch(
+      new RegExp(`^http://localhost:3000/uploads/post/${postId}/[^/]+\\.png$`),
+    );
     expect(upload.body.images).toEqual([upload.body.url]);
 
     const detail = await newAgent(harness).get(`/api/posts/${postId}`).expect(200);

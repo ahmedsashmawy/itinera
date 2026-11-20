@@ -8,15 +8,15 @@ import {
   Post,
   PostSchema,
 } from '../../database/schemas/post.schema';
-import { LocalMediaAdapter } from './adapters/local-media.adapter';
+import { SharedMediaAdapter } from './adapters/shared-media.adapter';
 import { AuthorsController, BlogController, TagsController } from './blog.controller';
 import { BlogService } from './blog.service';
 import { CommentsController } from './comments.controller';
 import { MEDIA } from './ports/media.port';
 
 /**
- * P7's blog lane. The media binding is a local stand-in for P2's shared
- * service (GEN-08); P2 replaces the one provider line when it merges.
+ * P7's blog lane. Images go through P2's shared `MediaService` (GEN-08) behind
+ * the `MEDIA` seam, so the upload rules are the same in every lane.
  */
 @Module({
   imports: [
@@ -27,7 +27,7 @@ import { MEDIA } from './ports/media.port';
     ]),
   ],
   controllers: [BlogController, CommentsController, TagsController, AuthorsController],
-  providers: [BlogService, { provide: MEDIA, useClass: LocalMediaAdapter }],
+  providers: [BlogService, { provide: MEDIA, useClass: SharedMediaAdapter }],
   exports: [BlogService],
 })
 export class BlogModule {}

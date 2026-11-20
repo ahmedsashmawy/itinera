@@ -56,7 +56,14 @@ export type PaymentDocument = HydratedDocument<Payment>;
 
 export const PaymentSchema = SchemaFactory.createForClass(Payment);
 PaymentSchema.index({ stripePaymentIntentId: 1 }, { unique: true });
-PaymentSchema.index({ bookingType: 1, bookingId: 1 });
+/**
+ * One booking-purpose intent per booking (PAY-01). Fare-difference rows are a
+ * later, separate purpose and are deliberately left out of the uniqueness.
+ */
+PaymentSchema.index(
+  { bookingType: 1, bookingId: 1 },
+  { unique: true, partialFilterExpression: { purpose: 'booking' } },
+);
 
 @Schema({ collection: 'refunds' })
 export class Refund {

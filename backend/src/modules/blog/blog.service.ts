@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, PipelineStage, Types } from 'mongoose';
+import type { AuthContext } from '../../common/auth/auth.decorators';
 import { AppError } from '../../common/errors/app-error';
 import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import {
@@ -14,6 +15,7 @@ import {
   CommentDocument,
   Like,
   LikeDocument,
+  MAX_IMAGES,
   Post,
   PostDocument,
   PostStatus,
@@ -139,10 +141,28 @@ export class BlogService {
     };
   }
 
-  /** BLG-02: a published post with its comments, or 404 for a draft. */
-  async getPublic(id: string): Promise<PostDetailView> {
-    const post = await this.requirePublicPost(id);
-    return this.detailFor(post);
+  /**
+   * BLG-02/BLG-03/GEN-10: a published post is public. A draft or hidden post is
+   * still readable by its author and by an admin, with its hidden comments, so
+   * moderation and the author's own preview do not need a second route.
+   */
+  async getPublic(id: string, viewer?: AuthContext): Promise<PostDetailView> {
+    const post = await this.posts.findById(asObjectId(id));
+    if (!post) throw notFound();
+
+    const privileged =
+      viewer !== undefined &&
+      (viewer.role === 'admin' || String(post.authorId) === viewer.userId);
+    if (!privileged) {
+      if (post.status !== 'published' || post.isHidden) throw notFound();
+
+      const author = await this.connection
+        .collection<{ _id: Types.ObjectId; status: UserStatus }>('users')
+        .findOne({ _id: post.authorId }, { projection: { status: 1 } });
+      if (!author || author.status === 'deactivated') throw notFound();
+    }
+
+    return this.detailFor(post, privileged);
   }
 
   /** BLG-04/BLG-08: the author edits their own post. */
@@ -232,8 +252,13 @@ export class BlogService {
       throw error;
     }
 
-    await this.posts.updateOne({ _id: post._id }, { $inc: { likeCount: 1, score: 1 } });
-    return { liked: true, likeCount: post.likeCount + 1 };
+    const updated = await this.posts.findOneAndUpdate(
+      { _id: post._id },
+      { $inc: { likeCount: 1, score: 1 } },
+      { new: true },
+    );
+    if (!updated) throw notFound();
+    return { liked: true, likeCount: updated.likeCount };
   }
 
   async unlike(userId: string, postId: string): Promise<LikeResult> {
@@ -243,11 +268,13 @@ export class BlogService {
       throw new AppError('NOT_FOUND', 'You have not liked this post.');
     }
 
-    await this.posts.updateOne(
+    const updated = await this.posts.findOneAndUpdate(
       { _id: post._id, likeCount: { $gt: 0 } },
       { $inc: { likeCount: -1, score: -1 } },
+      { new: true },
     );
-    return { liked: false, likeCount: Math.max(0, post.likeCount - 1) };
+    if (!updated) throw notFound();
+    return { liked: false, likeCount: updated.likeCount };
   }
 
   // --- tags and authors ----------------------------------------------------
@@ -312,21 +339,44 @@ export class BlogService {
     }
 
     const post = await this.requireOwnedPost(authorId, postId);
-    const stored = await this.media.store(file, post.images.length);
-    const images = [...post.images, stored.url];
-    await this.posts.updateOne({ _id: post._id }, { $set: { images } });
+    const stored = await this.media.store(String(post._id), file);
 
-    return { ...stored, images };
+    // Two uploads can pass the count check above together; the guarded push is
+    // the tiebreaker, and the loser deletes the bytes it just wrote.
+    const updated = await this.posts.findOneAndUpdate(
+      {
+        _id: post._id,
+        $expr: { $lt: [{ $size: { $ifNull: ['$images', []] } }, MAX_IMAGES] },
+      },
+      { $push: { images: stored.url } },
+      { new: true },
+    );
+    if (!updated) {
+      await this.media.remove(String(post._id), stored.url).catch(() => undefined);
+      throw new AppError(
+        'UPLOAD_REJECTED',
+        `A post can have at most ${MAX_IMAGES} images.`,
+        [{ field: 'file', issue: `at most ${MAX_IMAGES} per post`, limit: MAX_IMAGES }],
+      );
+    }
+
+    return { ...stored, images: updated.images };
   }
 
   /** `imageId` is the stored URL (URL-encoded by the client). */
   async removeImage(authorId: string, postId: string, imageId: string): Promise<{ images: string[] }> {
     const post = await this.requireOwnedPost(authorId, postId);
-    if (!post.images.includes(imageId)) throw notFound();
 
-    const images = post.images.filter((image) => image !== imageId);
-    await this.posts.updateOne({ _id: post._id }, { $set: { images } });
-    return { images };
+    const updated = await this.posts.findOneAndUpdate(
+      { _id: post._id, images: imageId },
+      { $pull: { images: imageId } },
+      { new: true },
+    );
+    if (!updated) throw notFound();
+
+    // Row and file are best-effort: a URL seeded before P2's media lane has no row.
+    await this.media.remove(String(post._id), imageId).catch(() => undefined);
+    return { images: updated.images };
   }
 
   // --- internals -----------------------------------------------------------
@@ -412,10 +462,13 @@ export class BlogService {
     ];
   }
 
-  private async detailFor(post: PostDocument): Promise<PostDetailView> {
+  private async detailFor(
+    post: PostDocument,
+    includeHidden = false,
+  ): Promise<PostDetailView> {
     const author = await this.authorOf(post.authorId);
     const comments = await this.comments
-      .find({ postId: post._id, isHidden: { $ne: true } })
+      .find({ postId: post._id, ...(includeHidden ? {} : { isHidden: { $ne: true } }) })
       .sort({ createdAt: 1, _id: 1 })
       .lean<RawCommentRow[]>();
 

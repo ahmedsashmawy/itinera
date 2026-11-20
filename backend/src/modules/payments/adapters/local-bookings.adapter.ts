@@ -3,6 +3,9 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { ClientSession, Connection, Types } from 'mongoose';
 import { BookingStatus, transitionSource } from '../../../common/enums/booking-status';
 import { BookingType } from '../../../database/schemas/payment.schema';
+import { generateHotelReference } from '../../../hotel-bookings/reference';
+import { FlightInventoryService } from '../../flights/inventory/flight-inventory.service';
+import { RoomInventoryService } from '../../../hotel-bookings/inventory/room-inventory.service';
 import { bookingReference } from '../booking-reference';
 import {
   BookingsPort,
@@ -27,6 +30,7 @@ interface BookingRow {
   paymentId?: Types.ObjectId;
   segments?: { flightId: Types.ObjectId }[];
   hotelId?: Types.ObjectId;
+  passengers?: { name: string; passengerType?: string }[];
 }
 
 /**
@@ -36,7 +40,11 @@ interface BookingRow {
  */
 @Injectable()
 export class LocalBookingsAdapter implements BookingsPort {
-  constructor(@InjectConnection() private readonly connection: Connection) {}
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    private readonly flightInventory: FlightInventoryService,
+    private readonly roomInventory: RoomInventoryService,
+  ) {}
 
   async find(type: BookingType, id: string, session?: ClientSession): Promise<BookingView | null> {
     const bookingId = asObjectId(id);
@@ -57,6 +65,7 @@ export class LocalBookingsAdapter implements BookingsPort {
       ...(row.paymentId ? { paymentId: String(row.paymentId) } : {}),
       ...(row.segments ? { segments: row.segments.map((leg) => ({ flightId: String(leg.flightId) })) } : {}),
       ...(row.hotelId ? { hotelId: String(row.hotelId) } : {}),
+      ...(row.passengers ? { passengers: row.passengers.map(toPassenger) } : {}),
       ...(row.policySnapshot ? { policySnapshot: row.policySnapshot } : {}),
     };
   }
@@ -72,15 +81,29 @@ export class LocalBookingsAdapter implements BookingsPort {
     if (!bookingId || !from) return { applied: false, currentStatus: null };
 
     const update: Record<string, unknown> = { status: to, updatedAt: new Date() };
-    // The reference is issued by the confirmation itself (OQ-3).
-    if (to === 'confirmed') update.reference = bookingReference(type, id);
+    // The reference is issued by the confirmation itself (OQ-3). P6 gives hotel
+    // references the `HB-` shape its read side documents; flights keep FL-.
+    if (to === 'confirmed') {
+      update.reference = type === 'hotel' ? generateHotelReference() : bookingReference(type, id);
+    }
 
     const result = await this.collection(type).updateOne(
       { _id: bookingId, status: from },
       { $set: update },
       { session },
     );
-    if (result.modifiedCount === 1) return { applied: true, currentStatus: to };
+    if (result.modifiedCount === 1) {
+      // P4/P6 own the counters: the transition and the inventory move commit together,
+      // so a cabin or room-night that no longer matches aborts the whole webhook.
+      if (to === 'confirmed') {
+        if (type === 'flight') {
+          await this.flightInventory.confirm(bookingId, session);
+        } else {
+          await this.roomInventory.confirm(bookingId, session);
+        }
+      }
+      return { applied: true, currentStatus: to };
+    }
 
     const current = await this.collection(type).findOne({ _id: bookingId }, { session, projection: { status: 1 } });
     return { applied: false, currentStatus: current?.status ?? null };
@@ -132,4 +155,14 @@ export class LocalBookingsAdapter implements BookingsPort {
 
 function asObjectId(id: string): Types.ObjectId | null {
   return Types.ObjectId.isValid(id) ? new Types.ObjectId(id) : null;
+}
+
+function toPassenger(row: { name: string; passengerType?: string }): {
+  name: string;
+  passengerType?: string;
+} {
+  return {
+    name: row.name,
+    ...(row.passengerType ? { passengerType: row.passengerType } : {}),
+  };
 }

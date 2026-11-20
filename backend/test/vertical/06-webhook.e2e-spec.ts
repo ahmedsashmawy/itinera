@@ -38,6 +38,18 @@ describe('Vertical spec 6 - the webhook confirms from a locally signed payload',
     await harness?.close();
   });
 
+  /** The outbound cabin's held counter, the number P4's confirm must release. */
+  async function cabinHeld(): Promise<number | undefined> {
+    const flight = await harness.connection.collection('flights').findOne(
+      {
+        _id: new Types.ObjectId(String(seeds.outboundFlightId)),
+        'cabins._id': new Types.ObjectId(String(seeds.outboundCabinId)),
+      },
+      { projection: { 'cabins.$': 1 } },
+    );
+    return (flight as { cabins?: { held: number }[] } | null)?.cabins?.[0]?.held;
+  }
+
   it('rejects a wrong signature and an unsigned event', async () => {
     const event = intentEvent('evt_unsigned', 'pi_whatever', 'payment_intent.succeeded', 24_500);
 
@@ -52,6 +64,7 @@ describe('Vertical spec 6 - the webhook confirms from a locally signed payload',
 
   it('confirms the booking from a signed event, and a replay changes nothing', async () => {
     const booking = await holdAndComplete(user, seeds);
+    expect(await cabinHeld()).toBe(1);
     await acceptPolicies(user, booking.bookingId);
     const intent = await createIntent(user, booking.bookingId);
     const intentId = await intentIdFor(harness, intent.paymentId);
@@ -70,6 +83,9 @@ describe('Vertical spec 6 - the webhook confirms from a locally signed payload',
       .findOne({ _id: new Types.ObjectId(booking.bookingId) });
     expect(stored?.status).toBe('confirmed');
     expect(stored?.reference).toMatch(/^FL-[0-9A-F]{8}$/);
+    // P0: the webhook confirm moves P4's inventory in the same transaction.
+    expect(stored?.held).toBe(false);
+    expect(await cabinHeld()).toBe(0);
 
     const payment = await harness.connection
       .collection('payments')
@@ -106,6 +122,7 @@ describe('Vertical spec 6 - the webhook confirms from a locally signed payload',
       .collection('flight_bookings')
       .findOne({ _id: new Types.ObjectId(booking.bookingId) });
     expect(afterReplay?.reference).toBe(stored?.reference);
+    expect(await cabinHeld()).toBe(0);
 
     const confirmedNotifications = await harness.connection
       .collection('notifications')
@@ -115,6 +132,7 @@ describe('Vertical spec 6 - the webhook confirms from a locally signed payload',
 
   it('leaves the hold alive when the payment fails', async () => {
     const booking = await holdAndComplete(user, seeds, 'Failed Card');
+    expect(await cabinHeld()).toBe(1);
     await acceptPolicies(user, booking.bookingId);
     const intent = await createIntent(user, booking.bookingId);
     const intentId = await intentIdFor(harness, intent.paymentId);
@@ -135,6 +153,8 @@ describe('Vertical spec 6 - the webhook confirms from a locally signed payload',
       .findOne({ _id: new Types.ObjectId(booking.bookingId) });
     expect(stored?.status).toBe('pending_payment');
     expect(stored?.reference).toBeUndefined();
+    expect(stored?.held).toBe(true);
+    expect(await cabinHeld()).toBe(1);
 
     const payment = await harness.connection
       .collection('payments')

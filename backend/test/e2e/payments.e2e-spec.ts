@@ -26,6 +26,7 @@ async function insertFlightBooking(
     policyAccepted?: boolean;
     holdMinutesFromNow?: number;
     totalMinor?: number;
+    passengers?: { name: string; passengerType?: string }[];
   },
 ): Promise<BookingFixture> {
   const _id = new Types.ObjectId();
@@ -43,7 +44,7 @@ async function insertFlightBooking(
       ? {}
       : { policyAcceptedAt: now, policySnapshot: { cancellationTiers: [] } }),
     segments: [],
-    passengers: [],
+    passengers: options.passengers ?? [{ name: 'E2E Passenger', passengerType: 'adult' }],
     heldSeats: [],
     changeHistory: [],
     createdAt: now,
@@ -153,6 +154,38 @@ describe('PAY-01 payments (e2e)', () => {
       .send({ bookingType: 'flight', bookingId: booking.id })
       .expect(409);
     expect(response.body.error).toBe('HOLD_EXPIRED');
+  });
+
+  it('refuses a flight hold that has no passengers', async () => {
+    const booking = await insertFlightBooking(harness, { userId, passengers: [] });
+    const response = await agent
+      .post('/api/payments')
+      .send({ bookingType: 'flight', bookingId: booking.id })
+      .expect(400);
+    expect(response.body.error).toBe('VALIDATION_FAILED');
+
+    // The hold itself is untouched: the client can still complete the passenger form.
+    const stored = await harness.connection
+      .collection('flight_bookings')
+      .findOne({ _id: new Types.ObjectId(booking.id) });
+    expect(stored?.status).toBe('pending_payment');
+  });
+
+  it('answers two concurrent payment requests with one intent', async () => {
+    const booking = await insertFlightBooking(harness, { userId });
+    const [first, second] = await Promise.all([
+      agent.post('/api/payments').send({ bookingType: 'flight', bookingId: booking.id }),
+      agent.post('/api/payments').send({ bookingType: 'flight', bookingId: booking.id }),
+    ]);
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+    expect(first.body.paymentId).toBe(second.body.paymentId);
+
+    const rows = await harness.connection
+      .collection('payments')
+      .find({ bookingId: new Types.ObjectId(booking.id), purpose: 'booking' })
+      .toArray();
+    expect(rows).toHaveLength(1);
   });
 
   it('does not reveal another user’s booking', async () => {

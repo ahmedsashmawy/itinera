@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Response } from 'express';
@@ -30,7 +30,11 @@ import {
   assertDistinctAirports,
   durationMinutes,
 } from './flight-validation';
-import { FLIGHT_BOOKINGS, FlightBookingsPort } from './ports/flight-bookings.port';
+import {
+  FLIGHT_BOOKINGS,
+  FlightBookingView,
+  FlightBookingsPort,
+} from './ports/flight-bookings.port';
 import { FLIGHT_INVENTORY, FlightInventoryPort } from './ports/flight-inventory.port';
 import { REFUND, RefundPort } from './ports/refund.port';
 
@@ -65,6 +69,8 @@ export interface FlightView {
  */
 @Injectable()
 export class FlightsService {
+  private readonly logger = new Logger(FlightsService.name);
+
   constructor(
     @InjectModel(Flight.name) private readonly flights: Model<FlightDocument>,
     @InjectModel('Airport') private readonly airports: Model<Airport>,
@@ -307,32 +313,20 @@ export class FlightsService {
 
     const currency = (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
 
-    const refunds = await this.transactions.run(async (session) => {
+    // Status and inventory commit first; the Stripe refunds run after commit
+    // because P7's adapter is an external call and must not sit in the session.
+    const cancelled: FlightBookingView[] = await this.transactions.run(async (session) => {
       await this.flights.updateOne(
         { _id: flightObjectId, status: 'scheduled' },
         { $set: { status: 'cancelled' } },
         { session },
       );
 
-      const issued: Array<{ bookingId: string; id: string; stripeRefundId: string }> = [];
+      const marked: FlightBookingView[] = [];
       for (const booking of confirmed) {
-        const bookingObjectId = new Types.ObjectId(booking.id);
-        if (!(await this.bookings.markCancelled(bookingObjectId, session))) continue;
-
-        const refund = await this.refunds.issue({
-          bookingId: bookingObjectId,
-          bookingType: 'flight',
-          amountMinor: booking.totalMinor,
-          currency,
-          reason: 'flight_cancelled',
-          session,
-        });
-        await this.bookings.attachCancellationRefund(
-          bookingObjectId,
-          new Types.ObjectId(refund.id),
-          session,
-        );
-        issued.push({ bookingId: booking.id, ...refund });
+        if (await this.bookings.markCancelled(new Types.ObjectId(booking.id), session)) {
+          marked.push(booking);
+        }
       }
 
       for (const booking of holds) {
@@ -341,26 +335,56 @@ export class FlightsService {
         await this.bookings.expireHold(bookingObjectId, session);
       }
 
-      return issued;
+      return marked;
     });
 
-    for (const booking of confirmed) {
+    const refunds: Array<{ bookingId: string; id: string; stripeRefundId: string }> = [];
+    for (const booking of cancelled) {
+      const bookingObjectId = new Types.ObjectId(booking.id);
+      try {
+        const refund = await this.refunds.issue({
+          bookingId: bookingObjectId,
+          bookingType: 'flight',
+          amountMinor: booking.totalMinor,
+          currency,
+          reason: 'flight_cancelled',
+        });
+        await this.bookings.attachCancellationRefund(
+          bookingObjectId,
+          new Types.ObjectId(refund.id),
+        );
+        refunds.push({ bookingId: booking.id, ...refund });
+      } catch (error) {
+        // The cancellation stands; P7's reconcile can pick the refund up. Never
+        // fail the whole route after its transaction has already committed.
+        this.logger.error(
+          `Flight ${flightId} cancelled but the refund for booking ${booking.id} failed: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
+    const refunded = new Set(refunds.map((refund) => refund.bookingId));
+    for (const booking of cancelled) {
       await this.notifications.notify(booking.userId, 'booking_cancelled', {
         reference: booking.reference,
         bookingType: 'flight',
         bookingId: booking.id,
       });
-      await this.notifications.notify(booking.userId, 'refund_issued', {
-        reference: booking.reference,
-        bookingType: 'flight',
-        bookingId: booking.id,
-        amountMinor: booking.totalMinor,
-      });
+      if (refunded.has(booking.id)) {
+        await this.notifications.notify(booking.userId, 'refund_issued', {
+          reference: booking.reference,
+          bookingType: 'flight',
+          bookingId: booking.id,
+          amountMinor: booking.totalMinor,
+        });
+      }
     }
 
     return {
       status: 'cancelled',
-      cancelledCount: confirmed.length,
+      cancelledCount: cancelled.length,
       releasedHolds: holds.length,
       refunds,
     };

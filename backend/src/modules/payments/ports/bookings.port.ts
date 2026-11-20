@@ -30,6 +30,8 @@ export interface BookingView {
   segments?: { flightId: string }[];
   /** Hotel bookings only. */
   hotelId?: string;
+  /** Flight bookings only: the completed passenger list (PAY-01 refuses an empty hold). */
+  passengers?: { name: string; passengerType?: string }[];
   /** Flight bookings only: the provider policy the customer accepted, once accepted. */
   policySnapshot?: Record<string, unknown>;
 }

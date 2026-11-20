@@ -71,7 +71,13 @@ export class PaymentTransitionsService {
     if (payment) {
       const status = PAYMENT_EVENT_STATUS[event.type];
       if (status) {
-        await this.payments.updateOne({ _id: payment._id }, { $set: { status } }, { session });
+        // Succeeded is terminal: an out-of-order `payment_failed` must not undo
+        // a confirmation that already committed.
+        await this.payments.updateOne(
+          { _id: payment._id, status: { $ne: 'succeeded' } },
+          { $set: { status } },
+          { session },
+        );
       }
 
       if (status === 'succeeded') {

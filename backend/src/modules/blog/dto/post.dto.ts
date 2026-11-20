@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { Transform, TransformFnParams } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -26,12 +27,14 @@ import {
  */
 export class CreatePostDto {
   @ApiProperty({ example: 'Three days in Kyoto' })
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   @MaxLength(200)
   title: string;
 
   @ApiProperty({ example: 'The temples open early, and the light is worth it.' })
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   @MaxLength(20_000)
@@ -41,6 +44,7 @@ export class CreatePostDto {
     example: ['japan', 'kyoto'],
     description: `At most ${MAX_TAGS} tags, each at most ${MAX_TAG_LENGTH} characters.`,
   })
+  @Transform(trimEach)
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_TAGS)
@@ -50,10 +54,14 @@ export class CreatePostDto {
   tags?: string[];
 
   @ApiPropertyOptional({ example: ['/uploads/posts/kyoto.png'], description: `At most ${MAX_IMAGES}.` })
+  @Transform(trimEach)
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_IMAGES)
-  @Matches(/^(\/|https?:\/\/)/, { each: true, message: 'each image must be an upload path or http(s) URL' })
+  @Matches(/^(?:https?:\/\/[^\s/]+\/uploads\/[^\s]+|\/uploads\/[^\s]+)$/, {
+    each: true,
+    message: 'each image must be an /uploads path or an http(s) URL under /uploads',
+  })
   images?: string[];
 
   @ApiPropertyOptional({ example: '66f1c0a1b2c3d4e5f6071830' })
@@ -72,6 +80,7 @@ export class UpdatePostDto extends PartialType(CreatePostDto) {}
 
 export class CreateCommentDto {
   @ApiProperty({ example: 'I would add the Philosopher’s Path at dawn.', maxLength: MAX_COMMENT_LENGTH })
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty()
   @MaxLength(MAX_COMMENT_LENGTH)
@@ -84,15 +93,27 @@ export class CreateCommentDto {
  */
 export class PostListQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ example: 'kyoto', maxLength: MAX_TAG_LENGTH })
+  @Transform(trimString)
   @IsOptional()
   @IsString()
   @MaxLength(MAX_TAG_LENGTH)
   tag?: string;
 
   @ApiPropertyOptional({ example: 'kyoto', maxLength: 120 })
+  @Transform(trimString)
   @IsOptional()
   @IsString()
   @MaxLength(120)
   q?: string;
+}
+
+function trimString({ value }: TransformFnParams): unknown {
+  return typeof value === 'string' ? value.trim() : value;
+}
+
+function trimEach({ value }: TransformFnParams): unknown {
+  return Array.isArray(value)
+    ? value.map((entry) => (typeof entry === 'string' ? entry.trim() : entry))
+    : value;
 }
 

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AppError } from '../../common/errors/app-error';
+import { extractDuplicateFields, isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import {
   BookingType,
@@ -62,6 +63,15 @@ export class PaymentsService {
     const booking = await this.loadOwnBooking(userId, dto.bookingType, dto.bookingId);
     this.assertPayable(booking);
 
+    // A flight hold without passengers is not a booking yet: completing it is
+    // what writes the fare, and a zero-passenger intent could never be refunded
+    // to anybody. The hold stays alive so the client can finish the form.
+    if (booking.type === 'flight' && (booking.passengers?.length ?? 0) === 0) {
+      throw new AppError('VALIDATION_FAILED', 'Complete at least one passenger before paying.', [
+        { field: 'bookingId', issue: 'the hold has no passengers' },
+      ]);
+    }
+
     if (booking.totalMinor <= 0) {
       throw new AppError('VALIDATION_FAILED', 'The booking has nothing to pay.', [
         { field: 'bookingId', issue: 'totalMinor must be greater than zero' },
@@ -83,17 +93,38 @@ export class PaymentsService {
       userId,
     });
 
-    const payment = await this.payments.create({
-      bookingType: booking.type,
-      bookingId: new Types.ObjectId(booking.id),
-      userId: new Types.ObjectId(userId),
-      amountMinor: booking.totalMinor,
-      currency: intent.currency || this.platformCurrency(),
-      stripePaymentIntentId: intent.id,
-      status: intentStatusToPaymentStatus(intent.status),
-      purpose: BOOKING_PURPOSE,
-      createdAt: new Date(),
-    });
+    let payment: PaymentDocument;
+    try {
+      payment = await this.payments.create({
+        bookingType: booking.type,
+        bookingId: new Types.ObjectId(booking.id),
+        userId: new Types.ObjectId(userId),
+        amountMinor: booking.totalMinor,
+        currency: intent.currency || this.platformCurrency(),
+        stripePaymentIntentId: intent.id,
+        status: intentStatusToPaymentStatus(intent.status),
+        purpose: BOOKING_PURPOSE,
+        createdAt: new Date(),
+      });
+    } catch (error) {
+      // Two taps can both miss the read above. The partial unique index on
+      // (bookingType, bookingId) for `booking` is the tiebreaker: the loser
+      // cancels the intent it just created and answers with the winner.
+      if (!isDuplicateKeyError(error) || !isBookingIntentCollision(error)) throw error;
+
+      const winner = await this.payments.findOne({
+        bookingType: booking.type,
+        bookingId: new Types.ObjectId(booking.id),
+        purpose: BOOKING_PURPOSE,
+      });
+      if (!winner) throw error;
+
+      await this.stripe.cancelIntent(intent.id).catch(() => undefined);
+      await this.runner.run((session) =>
+        this.bookings.attachPayment(booking.type, booking.id, winner._id, session),
+      );
+      return this.reuse(winner, booking);
+    }
 
     await this.runner.run((session) =>
       this.bookings.attachPayment(booking.type, booking.id, payment._id, session),
@@ -223,7 +254,8 @@ export class PaymentsService {
 
   private async syncStatus(payment: PaymentDocument, intent: PaymentIntentView): Promise<void> {
     const status = intentStatusToPaymentStatus(intent.status);
-    if (status === payment.status) return;
+    // Succeeded is terminal: a stale retrieve must never reopen a paid booking.
+    if (payment.status === 'succeeded' || status === payment.status) return;
     await this.payments.updateOne({ _id: payment._id }, { $set: { status } });
     payment.status = status;
   }
@@ -301,6 +333,12 @@ function toView(payment: PaymentDocument): PaymentView {
 
 function isPast(date: Date | undefined): boolean {
   return date !== undefined && date.getTime() <= Date.now();
+}
+
+/** The one-intent-per-booking index, not the intent id or any other unique key. */
+function isBookingIntentCollision(error: unknown): boolean {
+  const fields = extractDuplicateFields(error);
+  return fields.includes('bookingType') && fields.includes('bookingId');
 }
 
 /**

@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { HotelBookingsModule } from '../../hotel-bookings/hotel-bookings.module';
 import {
   Payment,
   PaymentSchema,
@@ -9,6 +10,7 @@ import {
   WebhookEvent,
   WebhookEventSchema,
 } from '../../database/schemas/payment.schema';
+import { FlightsModule } from '../flights/flights.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { LocalBookingsAdapter } from './adapters/local-bookings.adapter';
 import { LocalProviderPoliciesAdapter } from './adapters/local-provider-policies.adapter';
@@ -38,6 +40,11 @@ import { STRIPE } from './ports/stripe.port';
       { name: WebhookEvent.name, schema: WebhookEventSchema },
     ]),
     NotificationsModule,
+    // The webhook confirms the booking and its inventory in one transaction, so
+    // the two booking lanes' services are injected into LocalBookingsAdapter.
+    // FlightsModule imports this module for its refund port, hence forwardRef.
+    forwardRef(() => FlightsModule),
+    HotelBookingsModule,
   ],
   controllers: [PaymentsController, BookingPoliciesController, RefundsController],
   providers: [

@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 
@@ -64,7 +64,7 @@ import {
     ]),
     AirlinesModule,
     NotificationsModule,
-    PaymentsModule,
+    forwardRef(() => PaymentsModule),
     ReferenceModule,
   ],
   controllers: [

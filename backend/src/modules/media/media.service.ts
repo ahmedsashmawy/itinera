@@ -122,13 +122,28 @@ export class MediaService {
       .exec();
     if (!row) throw new AppError('NOT_FOUND', 'Image not found.');
 
-    const name = basename(new URL(row.url).pathname);
-    const absolutePath = join(this.uploadRoot(), ownerType, owner.toString(), name);
-    await unlink(absolutePath).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT') {
-        this.logger.warn(`Media row ${id.toString()} deleted but its file stayed: ${error.message}`);
-      }
-    });
+    await this.removeFile(ownerType, owner, row.url);
+  }
+
+  /**
+   * Blog images are addressed by URL, not media id. A URL with no row is not an
+   * error: seeded or pre-media rows still have to stay removable from a post.
+   */
+  async removeByUrl(
+    ownerType: MediaOwnerType,
+    ownerId: Types.ObjectId | string,
+    url: string,
+  ): Promise<void> {
+    if (!isMediaOwnerType(ownerType)) throw new TypeError(`Unknown media owner "${ownerType}"`);
+    const owner = parseObjectId(ownerId, 'ownerId');
+
+    const row = await this.media
+      .findOneAndDelete({ ownerType, ownerId: owner, url })
+      .lean()
+      .exec();
+    if (!row) return;
+
+    await this.removeFile(ownerType, owner, row.url);
   }
 
   /** The owner's images in upload order; empty is an empty array, never a 404. */
@@ -148,6 +163,20 @@ export class MediaService {
     return this.media.countDocuments({
       ownerType,
       ownerId: parseObjectId(ownerId, 'ownerId'),
+    });
+  }
+
+  private async removeFile(
+    ownerType: MediaOwnerType,
+    owner: Types.ObjectId,
+    url: string,
+  ): Promise<void> {
+    const name = basename(new URL(url).pathname);
+    const absolutePath = join(this.uploadRoot(), ownerType, owner.toString(), name);
+    await unlink(absolutePath).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') {
+        this.logger.warn(`Media row for ${owner.toString()} deleted but its file stayed: ${error.message}`);
+      }
     });
   }
 

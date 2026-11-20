@@ -29,7 +29,7 @@ export class LocalRefundAdapter implements RefundPort {
         stripeRefundId,
         createdAt: new Date(),
       },
-      { session: input.session },
+      input.session ? { session: input.session } : undefined,
     );
 
     return { id: id.toHexString(), stripeRefundId };

@@ -11,7 +11,6 @@ import {
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBadRequestResponse,
   ApiBody,
@@ -25,9 +24,10 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentAuth, Public } from '../../common/auth/auth.decorators';
+import { CurrentAuth, OptionalAuth, Public } from '../../common/auth/auth.decorators';
 import type { AuthContext } from '../../common/auth/auth.decorators';
 import { PageQueryDto } from '../../common/pagination/pagination';
+import { MediaUpload } from '../media/media.module';
 import { BlogService } from './blog.service';
 import type { PostSummaryView } from './blog.service';
 import { CreateCommentDto, CreatePostDto, PostListQueryDto, UpdatePostDto } from './dto/post.dto';
@@ -89,12 +89,16 @@ export class BlogController {
   }
 
   @Get(':id')
-  @Public()
-  @ApiOperation({ summary: 'BLG-02: read one published post with its comments' })
+  @OptionalAuth()
+  @ApiOperation({
+    summary: 'BLG-02, BLG-03, GEN-10: read one post with its comments',
+    description:
+      'Published, visible posts are public. A draft or a hidden post is readable by its author and by an admin.',
+  })
   @ApiOkResponse({ description: 'Title, author, date, body, tags, images, counts and comments.' })
-  @ApiNotFoundResponse({ description: 'NOT_FOUND (absent, a draft, hidden, or a deactivated author)' })
-  get(@Param('id') id: string) {
-    return this.blog.getPublic(id);
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (absent, a draft or hidden post for other viewers, or a deactivated author)' })
+  get(@Param('id') id: string, @CurrentAuth() auth: AuthContext | undefined) {
+    return this.blog.getPublic(id, auth);
   }
 
   @Patch(':id')
@@ -152,7 +156,7 @@ export class BlogController {
   }
 
   @Post(':id/images')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(MediaUpload())
   @ApiCookieAuth('access')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'BLG-10, GEN-08: attach an image to your post (JPEG/PNG, 5 MB)' })
