@@ -229,6 +229,34 @@ describe('per-currency exponent (ITN-18, the JPY x100 bug)', () => {
     expect(result.totals.conversionAvailable).toBe(true);
   });
 
+  it('never converts a linked booking price (PAY-04)', () => {
+    const quote: RateQuote = {
+      displayCurrency: 'JPY',
+      rates: { USD: 1, JPY: 149.25 },
+      available: true,
+      rateDate: '2026-11-17',
+    };
+    const result = recalculate(
+      itinerary([
+        day(1, 'cairo', {
+          linkedBookings: [
+            {
+              _id: 'link1',
+              bookingType: 'hotel',
+              bookingId: '507f1f77bcf86cd799439012',
+              amountMinor: 60000,
+              currency: 'USD',
+            },
+          ],
+        }),
+      ]),
+      quote,
+    );
+    // A JPY display would multiply by 149.25 if the booking were converted.
+    expect(result.totals.byCategory.find((c) => c.category === 'activities')!.actualMinor).toBe(60000);
+    expect(result.totals.grandTotalMinor).toBe(60000);
+  });
+
   it('passes the amount through and flags unavailable when there is no rate', () => {
     const quote: RateQuote = {
       displayCurrency: 'EUR',

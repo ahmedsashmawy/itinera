@@ -6,6 +6,10 @@ import { User, UserSchema } from '../database/schemas/user.schema';
 import { FlightsModule } from '../modules/flights/flights.module';
 import { FxModule } from '../modules/fx/fx.module';
 import { HotelBookingsModule } from '../hotel-bookings/hotel-bookings.module';
+import {
+  HOTEL_BOOKING_MODEL,
+  HotelBookingSchema,
+} from '../hotel-bookings/schemas/hotel-booking.schema';
 import { ReferenceModule } from '../modules/reference/reference.module';
 import {
   ActivitiesController,
@@ -39,6 +43,9 @@ import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema';
       { name: 'City', schema: CitySchema },
       { name: 'Airport', schema: AirportSchema },
       { name: User.name, schema: UserSchema },
+      // ITN-27 reads a confirmed hotel booking's owner, status and total. The
+      // flight booking model comes from FlightsModule's exported MongooseModule.
+      { name: HOTEL_BOOKING_MODEL, schema: HotelBookingSchema },
     ]),
     ReferenceModule,
     FxModule,

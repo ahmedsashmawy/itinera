@@ -68,7 +68,7 @@ interface HotelPageView {
  * only public non-hidden itineraries with an active owner, a JPY entry converts
  * without the ×100 error, and /public/search resolves before /:id.
  */
-describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 21, 25, 26, 27', () => {
+describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 21, 25, 26', () => {
   let h: Harness;
 
   beforeAll(async () => {
@@ -1029,6 +1029,102 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
     }
     await h.connection.collection('flights').insertMany(more);
 
+    const created = await createItinerary(agent, { countries: ['JP'] });
+    await addDays(agent, created.body._id, ['tokyo']);
+    const res = await agent
+      .get(`/api/itineraries/${created.body._id}/flights?originAirportId=CAI&direction=one_way`)
+      .expect(200);
+    // 12 routes to NRT and 12 to HND: two pages each, but 24 flights in total,
+    // not 48 (the old total was added once for every page of every route).
+    expect((res.body as FlightPageView).meta).toEqual({
+      page: 1,
+      limit: 10,
+      total: 24,
+      totalPages: 3,
+    });
+  });
+
+  it('clones a day-scoped transport cost onto the new day and drops it with the day', async () => {
+    const author = await registerUser(h);
+    const cloner = await registerUser(h);
+    const created = await createItinerary(author.agent);
+    const id = created.body._id;
+    const withDay = await addDays(author.agent, id, ['cairo', 'luxor']);
+    const firstDay = withDay.body.days[0]._id;
+
+    await author.agent
+      .post(`/api/itineraries/${id}/transport-costs`)
+      .send({
+        mode: 'train',
+        fromCityId: 'cairo',
+        toCityId: 'luxor',
+        amountMinor: 2000,
+        currency: 'USD',
+        dayId: firstDay,
+      })
+      .expect(201);
+    await author.agent
+      .patch(`/api/itineraries/${id}`)
+      .send({ visibility: 'public' })
+      .expect(200);
+
+    const clone = await cloner.agent.post(`/api/itineraries/${id}/clone`).expect(201);
+    const cloneDay = clone.body.days[0]._id;
+    expect(cloneDay).not.toBe(firstDay);
+    expect(clone.body.transportCosts).toMatchObject([{ dayId: cloneDay, amountMinor: 2000 }]);
+
+    const original = await author.agent.get(`/api/itineraries/${id}`).expect(200);
+    expect(String(original.body.transportCosts[0].dayId)).toBe(firstDay);
+
+    const deleted = await author.agent
+      .delete(`/api/itineraries/${id}/days/${firstDay}`)
+      .expect(200);
+    expect(deleted.body.transportCosts).toEqual([]);
+    expect(deleted.body.totals.grandTotalMinor).toBe(0);
+  });
+
+  it('rejects transport cities that are not in Cities.csv (ITN-16)', async () => {
+    const { agent } = await registerUser(h);
+    const created = await createItinerary(agent);
+    const id = created.body._id;
+    const withDay = await addDays(agent, id, ['cairo']);
+    const dayId = withDay.body.days[0]._id;
+    const body = (fromCityId: string, toCityId: string) => ({
+      mode: 'train',
+      fromCityId,
+      toCityId,
+      amountMinor: 2000,
+      currency: 'USD',
+      dayId,
+    });
+
+    const badFrom = await agent
+      .post(`/api/itineraries/${id}/transport-costs`)
+      .send(body('atlantis', 'luxor'))
+      .expect(400);
+    expect(badFrom.body).toMatchObject({ error: 'VALIDATION_FAILED', details: [{ field: 'cityId' }] });
+
+    const badTo = await agent
+      .post(`/api/itineraries/${id}/transport-costs`)
+      .send(body('cairo', 'atlantis'))
+      .expect(400);
+    expect(badTo.body.details).toEqual([
+      { field: 'cityId', issue: '"atlantis" is not a city id from Cities.csv' },
+    ]);
+
+    const added = await agent
+      .post(`/api/itineraries/${id}/transport-costs`)
+      .send(body('cairo', 'luxor'))
+      .expect(201);
+    const transportId = added.body.transportCosts[0]._id;
+    const badUpdate = await agent
+      .patch(`/api/transport-costs/${transportId}`)
+      .send({ fromCityId: 'atlantis' })
+      .expect(400);
+    expect(badUpdate.body.error).toBe('VALIDATION_FAILED');
+  });
+
+
   /* -------------------------------------------------------------- ITN-27 */
 
   const seedConfirmedBookings = async (userId: string) => {
@@ -1158,99 +1254,4 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
       .send({ dayId, bookingType: 'hotel', bookingId: String(hotelId) })
       .expect(404);
   });
-    const created = await createItinerary(agent, { countries: ['JP'] });
-    await addDays(agent, created.body._id, ['tokyo']);
-    const res = await agent
-      .get(`/api/itineraries/${created.body._id}/flights?originAirportId=CAI&direction=one_way`)
-      .expect(200);
-    // 12 routes to NRT and 12 to HND: two pages each, but 24 flights in total,
-    // not 48 (the old total was added once for every page of every route).
-    expect((res.body as FlightPageView).meta).toEqual({
-      page: 1,
-      limit: 10,
-      total: 24,
-      totalPages: 3,
-    });
-  });
-
-  it('clones a day-scoped transport cost onto the new day and drops it with the day', async () => {
-    const author = await registerUser(h);
-    const cloner = await registerUser(h);
-    const created = await createItinerary(author.agent);
-    const id = created.body._id;
-    const withDay = await addDays(author.agent, id, ['cairo', 'luxor']);
-    const firstDay = withDay.body.days[0]._id;
-
-    await author.agent
-      .post(`/api/itineraries/${id}/transport-costs`)
-      .send({
-        mode: 'train',
-        fromCityId: 'cairo',
-        toCityId: 'luxor',
-        amountMinor: 2000,
-        currency: 'USD',
-        dayId: firstDay,
-      })
-      .expect(201);
-    await author.agent
-      .patch(`/api/itineraries/${id}`)
-      .send({ visibility: 'public' })
-      .expect(200);
-
-    const clone = await cloner.agent.post(`/api/itineraries/${id}/clone`).expect(201);
-    const cloneDay = clone.body.days[0]._id;
-    expect(cloneDay).not.toBe(firstDay);
-    expect(clone.body.transportCosts).toMatchObject([{ dayId: cloneDay, amountMinor: 2000 }]);
-
-    const original = await author.agent.get(`/api/itineraries/${id}`).expect(200);
-    expect(String(original.body.transportCosts[0].dayId)).toBe(firstDay);
-
-    const deleted = await author.agent
-      .delete(`/api/itineraries/${id}/days/${firstDay}`)
-      .expect(200);
-    expect(deleted.body.transportCosts).toEqual([]);
-    expect(deleted.body.totals.grandTotalMinor).toBe(0);
-  });
-
-  it('rejects transport cities that are not in Cities.csv (ITN-16)', async () => {
-    const { agent } = await registerUser(h);
-    const created = await createItinerary(agent);
-    const id = created.body._id;
-    const withDay = await addDays(agent, id, ['cairo']);
-    const dayId = withDay.body.days[0]._id;
-    const body = (fromCityId: string, toCityId: string) => ({
-      mode: 'train',
-      fromCityId,
-      toCityId,
-      amountMinor: 2000,
-      currency: 'USD',
-      dayId,
-    });
-
-    const badFrom = await agent
-      .post(`/api/itineraries/${id}/transport-costs`)
-      .send(body('atlantis', 'luxor'))
-      .expect(400);
-    expect(badFrom.body).toMatchObject({ error: 'VALIDATION_FAILED', details: [{ field: 'cityId' }] });
-
-    const badTo = await agent
-      .post(`/api/itineraries/${id}/transport-costs`)
-      .send(body('cairo', 'atlantis'))
-      .expect(400);
-    expect(badTo.body.details).toEqual([
-      { field: 'cityId', issue: '"atlantis" is not a city id from Cities.csv' },
-    ]);
-
-    const added = await agent
-      .post(`/api/itineraries/${id}/transport-costs`)
-      .send(body('cairo', 'luxor'))
-      .expect(201);
-    const transportId = added.body.transportCosts[0]._id;
-    const badUpdate = await agent
-      .patch(`/api/transport-costs/${transportId}`)
-      .send({ fromCityId: 'atlantis' })
-      .expect(400);
-    expect(badUpdate.body.error).toBe('VALIDATION_FAILED');
-  });
-
 });

@@ -201,7 +201,10 @@ function computeTotals(
       }
     }
     for (const link of day.linkedBookings) {
-      const v = convert(link.amountMinor, link.currency, quote, state);
+      // PAY-04: a confirmed booking is priced in the platform currency and is
+      // never converted, not even when the itinerary is displayed in another
+      // currency. Budget entries convert; booking prices do not.
+      const v = link.amountMinor;
       catMap.get('activities')!.actualMinor += v;
       dayActual += v;
     }
