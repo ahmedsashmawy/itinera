@@ -1,10 +1,10 @@
 # API Conventions
 
-Every endpoint in this milestone follows this document. It is pasted into every agent prompt, and an endpoint that deviates is a bug even if it works.
+Every endpoint in this milestone follows this document. An endpoint that deviates is a bug even if it works.
 
-**Changing this file** means: a PR that touches only this file, all eight owners acknowledge it in that PR, and the new version is pasted into the prompts again. Schemas, services and internals evolve freely.
+**Changing this file** means: a PR that touches only this file, all eight owners acknowledge it in that PR, and the team works from the updated version. Schemas, services and internals evolve freely.
 
-Section 7 of the plan is copied verbatim into every agent prompt, and a prompt that paraphrases or extends it is a bug. A PR that changes an endpoint shape, an error code or the envelope does not merge until P5 has said so in that PR.
+Section 7 of the plan is the shared contract across all lanes, and paraphrasing or extending it is a bug. A PR that changes an endpoint shape, an error code or the envelope does not merge until Sayed (or Mohannad from P5 on Sayed's own PRs) has said so in that PR.
 
 ## 1. Base
 
@@ -48,7 +48,12 @@ Section 7 of the plan is copied verbatim into every agent prompt, and a prompt t
 ```
 
 - Empty results return `data: []` with `meta`, never a 404.
-- Filters and sorts are query parameters documented per endpoint. An unknown parameter is ignored; an invalid value is a 400.
+- Requirement-mandated list metadata extends `meta` without breaking `{ data, meta }`:
+  - `GET /api/notifications` (`GEN-01`): `meta` includes `unreadCount` (integer >= 0).
+  - `GET /api/flights/:id/bookings` (`FLT-29`): `meta` includes `seatsRemaining: [{ cabinId, cabinClass, capacity, available, held, booked }]`.
+  - `GET /api/hotels/:id/reviews` (`HTL-24`): `meta` includes `ratingAvg` and `ratingCount`.
+  - `GET /api/flights/search` (`FLT-12`): when `returnDate` is provided (round-trip), the response includes `returnData` and `returnMeta` alongside `data` and `meta`; search accepts `passengers` or `adults`/`children`/`infants` (required seats = `adults + children`, infant fare = 10%).
+- Filters and sorts are query parameters documented per endpoint. An unknown query parameter is ignored (`whitelist: true` on query DTOs); an invalid value is a 400. Request bodies reject unknown fields (`forbidNonWhitelisted: true`, section 11).
 
 ## 6. Errors
 
@@ -59,12 +64,12 @@ One exception filter, one body:
   "details": [], "timestamp": "2026-11-15T18:00:00.000Z", "path": "/api/flight-bookings/hold" }
 ```
 
-`error` is the machine code from the list below. `message` is a human sentence. `details` carries `[{ "field": "email", "issue": "must be an email" }]` for validation, or `[{ "currentStatus": "Expired" }]` for a failed transition.
+`error` is the machine code from the list below. `message` is a human sentence. `details` carries `[{ "field": "email", "issue": "must be an email" }]` for validation, or `[{ "currentStatus": "expired" }]` for a failed transition.
 
 | Code | Status | When |
 |---|---|---|
 | `AUTH_REQUIRED` | 401 | no or invalid session; `details` carries the requested path |
-| `INVALID_CREDENTIALS` | 401 | wrong email or password, generic on purpose |
+| `INVALID_CREDENTIALS` | 401 | wrong email or password, or deactivated account (generic on purpose) |
 | `ACCOUNT_SUSPENDED` | 403 | suspended account, checked before the password |
 | `ACCOUNT_LOCKED` | 403 | 5 failed logins, 15 minutes |
 | `EMAIL_NOT_VERIFIED` | 403 | booking attempted before verification |
@@ -96,7 +101,8 @@ Unhandled failures return 500 with `error: "INTERNAL"` and no stack trace.
 - The access token carries `sid`; the guard loads the session on every request and rejects revoked or idle sessions.
 - A missing session on a protected route returns 401 `AUTH_REQUIRED` with the requested path in `details`, so the client can return the user there after login (ACC-10).
 - **Public, cookie-free:** hotel and flight search, hotel and flight detail, hotel reviews, published posts, public itineraries, tags, author pages, reference lists, airports.
-- **Public, session-free writes:** `POST /api/auth/register`, `/api/auth/login`, `/api/auth/forgot-password`, `/api/auth/reset-password`, `/api/auth/verify-email`. They set cookies on success but require no session.
+- **Public, session-free routes:** `POST /api/auth/register` and `POST /api/auth/login` require no session and set cookies on success; `POST /api/auth/forgot-password`, `POST /api/auth/reset-password` (which revokes all sessions), `GET /api/auth/verify-email` (which marks the email verified), and (bonus) `POST /api/auth/resend-verification` require no session and set no cookies.
+- **Refresh:** `POST /api/auth/refresh` authenticates with the `refresh` cookie, rotates `jti`, and issues a new `access` cookie.
 - **Signature only:** `POST /api/payments/webhook`. Never behind the session guard, because a guard in front of it rejects every Stripe event. Authenticity is the verified signature against the raw body.
 - **Admin only:** everything under `/api/admin/*`.
 - **Moderator only:** writes to their own provider and its subresources.
@@ -107,6 +113,8 @@ Unhandled failures return 500 with `error: "INTERNAL"` and no stack trace.
 - Every stored instant is UTC, ISO-8601 with `Z`.
 - A flight search date is a calendar date interpreted in the **departure airport's** IANA zone.
 - Hotel `checkIn` and `checkOut` are calendar dates in the **hotel's** zone.
+- **A hotel's zone is derived, never supplied.** `hotels.timeZone` is the zone of an airport in the same city, otherwise of any airport in the same country, otherwise `UTC`. Within each step the airport with the lowest IATA code wins, so the answer is stable across re-seeds. The known limit: in a country that spans several zones, a hotel in a city with no airport takes the zone of that country's lowest-coded airport, which can be hours off. The booking lane reads the zone from the hotel record.
+- Room availability windows and blocked ranges are `[from, to)` calendar dates: `from` inclusive, `to` exclusive, the same convention as a stay's `[checkIn, checkOut)` nights. Windows that merely touch (`to` of one equals `from` of the next) do not overlap.
 - Itinerary days are calendar dates with no zone at all.
 - Any response that shows a time also returns its zone as `timeZone` (IANA string). One utility does the conversion; no module does its own.
 

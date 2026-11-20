@@ -35,4 +35,4 @@ Writing `lastActivityAt` on every request turns a read-heavy API into a write-he
 ## References
 
 - `docs/PLAN.md` sections 6 (sessions, ACC-16), 8.6 (session guard)
-- `docs/api-conventions.md` section 4
+- `docs/api-conventions.md` section 7 (auth)

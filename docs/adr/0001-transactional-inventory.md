@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 17/11/2026
-- **Owners:** P5 (decision), P1 (TransactionRunner), P3 and P6 (inventory), P7 (payments)
+- **Owners:** P1 (decision and TransactionRunner), P3 and P6 (inventory), P7 (payments)
 - **Requirements:** FLT-22, FLT-27, HTL-06, HTL-18
 
 ## Context

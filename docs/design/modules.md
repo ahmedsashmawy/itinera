@@ -1,8 +1,8 @@
 # Module design — Milestone 1
 
-Four modules carry the depth in this milestone, on one shared primitive; the other twelve feature modules are thin on purpose. This file states what each interface must guarantee, so that eight owners and their agents implement one behaviour once.
+Four modules carry the depth in this milestone, on one shared primitive; the other twelve feature modules are thin on purpose. This file states what each interface must guarantee, so that all eight owners implement one behaviour once.
 
-It adds no endpoints, no fields and no rules. Where it disagrees with section 7 of the plan, with section 8, or with `docs/api-conventions.md`, those win and the difference is a bug. Section 7 is copied into each prompt verbatim; this file is pasted alongside it for the owner who works on the module.
+It adds no endpoints, no fields and no rules. Where it disagrees with section 7 of the plan, with section 8, or with `docs/api-conventions.md`, those win and the difference is a bug. Section 7 is the shared contract; this file is the module interface reference for the owner who works on the module.
 
 ## 1. Where the depth is
 
@@ -75,7 +75,7 @@ availableRooms(hotelId, from, to, guests, session): Promise<Room[]>
 4. on the webhook, `confirm` plus the status transition;
 5. on expiry, cancel the intent, then `release` plus the transition.
 
-`POST /api/flight-bookings` and `POST /api/hotel-bookings` complete the booking and snapshot the total; they create no intent and store no acceptance, because PAY-02 and PAY-01 own both. Acceptance exists before any intent does, and payment is refused until it does: `POLICY_NOT_ACCEPTED`. Completion without a live hold throws `NO_HOLD`; a lapsed hold throws `HOLD_EXPIRED`. These are the interface's ordering facts, not controller checks. A failed payment changes nothing and the user retries until the hold expires; only expiry releases inventory (PAY-01).
+`POST /api/flight-bookings` completes a live flight hold (`POST /api/flight-bookings/hold`) by attaching passengers and baggage and snapshotting the total (without a live hold it throws `NO_HOLD`; a lapsed hold throws `HOLD_EXPIRED`). `POST /api/hotel-bookings` creates the hold, reserves `room_nights`, and snapshots the rooms and total in one transaction (on conflict it throws `ROOM_UNAVAILABLE`). Neither creates an intent or stores policy acceptance, because PAY-02 and PAY-01 own both. Acceptance exists before any intent does, and payment is refused until it does: `POLICY_NOT_ACCEPTED`. These are the interface's ordering facts, not controller checks. A failed payment changes nothing and the user retries until the hold expires; only expiry releases inventory (PAY-01).
 
 ## 6. Payments transitions (P7)
 
@@ -106,7 +106,7 @@ Two document builders over one renderer. The routes return the bytes with `Conte
 
 - `type` is exactly these six literals: `booking_confirmed`, `booking_cancelled`, `refund_issued`, `schedule_changed`, `account_suspended`, `provider_deactivated`. `payload` is `{ reference?, bookingType?, bookingId?, status?, amountMinor?, effectiveDate? }` — no other keys.
 - `action` is exactly these six literals: `account_suspended`, `content_deleted`, `provider_deactivated`, `moderator_created`, `admin_password_reset`, `report_decided`. `metadata` is a flat JSON object of primitives and never carries a secret.
-- A new type or action is a change to this file and a PR P5 sees. An agent that needs a seventh event is describing a requirement that does not exist.
+- A new type or action is a change to this file and a PR Sayed sees. Any code path that needs a seventh event is describing a requirement that does not exist.
 
 `NotificationWriter` writes the in-app row and queues the email; the email channel is inside the module, and GEN-01-B must not change the interface.
 
@@ -134,7 +134,7 @@ Every other code in that section belongs to a thin module or to the auth guard; 
 Callers and tests cross the same seam. Two layers, both required:
 
 - **Module tests, written first**, call these interfaces directly: 21 parallel `reserve` calls on five seats; the invariant `available + held <= capacity` after `confirm`, after expiry and after a cancel; `release` freeing exactly what `heldSeats` records; `availableRooms` ignoring a lapsed hold; `apply` returning `duplicate` for a replayed event and `moved` for a late payment; `changeCapacity` refusing a reduction below sold seats.
-- **The Wednesday gate specs (plan 4.1) go through HTTP** on `travel_e2e` and are hand-owned, not regenerated per branch: if each agent writes its own version, "green" means eight different things.
+- **The Wednesday gate specs (plan 4.1) go through HTTP** on `travel_e2e` and are hand-owned, not regenerated per branch: if each developer writes their own version, "green" means eight different things.
 
 Unit tests underneath both cover tier selection, minor-unit conversion per currency, and night expansion.
 

@@ -37,4 +37,4 @@ Money also has a per-currency exponent: JPY has no minor unit, so a fixed `×100
 ## References
 
 - `docs/PLAN.md` section 7 (money and dates), section 5 (payments, refunds, itineraries)
-- `docs/api-conventions.md` section 3
+- `docs/api-conventions.md` section 2 (money)

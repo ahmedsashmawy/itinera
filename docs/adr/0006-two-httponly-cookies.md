@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 17/11/2026
-- **Owners:** P1 (auth), P5 (release), P8 (CORS for the M2 client)
+- **Owners:** P1 (auth and release), P8 (CORS for the M2 client)
 - **Requirements:** ACC-04, ACC-06, ACC-19
 
 ## Context
@@ -36,4 +36,4 @@ Two cookies, both `httpOnly`, `Secure` in production and `SameSite=Lax`:
 ## References
 
 - `docs/PLAN.md` sections 6 (sessions), 7 (auth matrix, CORS), 8.6
-- `docs/api-conventions.md` section 4
+- `docs/api-conventions.md` section 7 (auth)
