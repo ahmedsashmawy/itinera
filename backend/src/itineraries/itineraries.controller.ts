@@ -8,11 +8,21 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { AuthContext, CurrentAuth, Public } from '../common/auth/auth.decorators';
 import { ParseObjectIdPipe } from '../common/validation/parse-object-id.pipe';
+import { MediaUpload } from '../modules/media/media.module';
+import type { UploadedMediaFile } from '../modules/media/media.types';
 import {
   ActivityDto,
   AddDayDto,
@@ -275,6 +285,43 @@ export class ActivitiesController {
     @Body() dto: UpdateActivityDto,
   ) {
     return this.itineraries.updateActivity(user, id, dto);
+  }
+
+  @Post(':id/images')
+  @UseInterceptors(MediaUpload())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    description: 'One JPEG or PNG, at most 5 MB; at most 5 images per activity (GEN-08).',
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOperation({
+    summary: 'ITN-12 / GEN-08 - Attach an image to an activity',
+    description:
+      "Validation, the 5 MB cap, the five-per-activity cap and the file belong to P2's MediaService. Returns the stored image (its `_id` is what DELETE takes) and the activity's URLs.",
+  })
+  uploadImage(
+    @CurrentAuth() user: AuthContext,
+    @Param('id') id: string,
+    @UploadedFile() file: UploadedMediaFile,
+  ) {
+    return this.itineraries.addActivityImage(user, id, file);
+  }
+
+  @Delete(':id/images/:imageId')
+  @ApiOperation({
+    summary: 'ITN-12 - Remove an image from an activity',
+    description: "The media row and its file go together; someone else's image is 404.",
+  })
+  removeImage(
+    @CurrentAuth() user: AuthContext,
+    @Param('id') id: string,
+    @Param('imageId') imageId: string,
+  ) {
+    return this.itineraries.removeActivityImage(user, id, imageId);
   }
 
   @Delete(':id')

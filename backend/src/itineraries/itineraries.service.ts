@@ -19,6 +19,8 @@ import { User } from '../database/schemas/user.schema';
 import { SearchFlightsQueryDto } from '../modules/flights/dto/search-flights.dto';
 import { FlightSearchService, SearchFlight } from '../modules/flights/flight-search.service';
 import { FxService, RatesSnapshot } from '../modules/fx/fx.service';
+import { MediaService, StoredMedia } from '../modules/media/media.service';
+import type { UploadedMediaFile } from '../modules/media/media.types';
 import { CurrencyService } from '../modules/reference/currency.service';
 import {
   MAX_DAYS,
@@ -45,6 +47,7 @@ import {
   UpdateTransportCostDto,
 } from './dto/itinerary.dto';
 import type {
+  Activity,
   ComputedItinerary,
   ItineraryDay,
   ItineraryDoc,
@@ -99,6 +102,7 @@ export class ItinerariesService {
     private readonly currency: CurrencyService,
     private readonly fx: FxService,
     private readonly flightSearch: FlightSearchService,
+    private readonly media: MediaService,
     private readonly config: ConfigService,
   ) {}
 
@@ -696,6 +700,53 @@ export class ItinerariesService {
     const snapshot = await this.fx.getRates();
     if (!snapshot) throw this.notFound('Exchange-rate cache');
     return snapshot;
+  }
+
+  /* --------------------------------------------------------- ITN-12 */
+
+  /**
+   * ITN-12 (PLAN.md §7, GEN-08): attaching an image is P2's `MediaService` plus
+   * one `$set`. The service owns the magic-byte check, the 5 MB cap, the
+   * five-per-activity cap and the file; this lane only mirrors the URLs it
+   * returns onto the activity, so the two can never disagree.
+   */
+  async addActivityImage(
+    caller: AuthContext,
+    activityId: string,
+    file: UploadedMediaFile | undefined,
+  ): Promise<{ image: StoredMedia; images: string[] }> {
+    const { doc, day, activity } = await this.findActivity(caller, activityId);
+    const image = await this.media.store(file, 'activity', String(activity._id));
+    const images = await this.media.urlsFor('activity', String(activity._id));
+    await this.saveImages(caller, doc, day, activity, images);
+    return { image, images };
+  }
+
+  /** ITN-12: the media row and the file go together; the activity keeps the rest. */
+  async removeActivityImage(
+    caller: AuthContext,
+    activityId: string,
+    imageId: string,
+  ): Promise<{ deleted: true; images: string[] }> {
+    const { doc, day, activity } = await this.findActivity(caller, activityId);
+    await this.media.remove('activity', String(activity._id), imageId);
+    const images = await this.media.urlsFor('activity', String(activity._id));
+    await this.saveImages(caller, doc, day, activity, images);
+    return { deleted: true, images };
+  }
+
+  private async saveImages(
+    caller: AuthContext,
+    doc: StoredItinerary,
+    day: ItineraryDay,
+    activity: Activity,
+    images: string[],
+  ): Promise<void> {
+    await this.model.updateOne(
+      { _id: doc._id, userId: caller.userId, 'days.activities._id': activity._id },
+      { $set: { 'days.$[d].activities.$[a].images': images }, $inc: { version: 1 } },
+      { arrayFilters: [{ 'd._id': day._id }, { 'a._id': activity._id }] },
+    );
   }
 
   /* --------------------------------------------------------- ITN-26 */
