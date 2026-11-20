@@ -1,6 +1,6 @@
 import type { ClientSession, Model, Types } from 'mongoose';
 
-import type { HotelBookingStatus } from '../hotel-booking.enums';
+import { canTransition, type BookingStatus } from '../../common/enums/booking-status';
 import type { HotelBookingModel } from '../schemas/hotel-booking.schema';
 
 /**
@@ -15,11 +15,15 @@ import type { HotelBookingModel } from '../schemas/hotel-booking.schema';
 export async function transitionBooking(
   bookings: Model<HotelBookingModel>,
   bookingId: Types.ObjectId,
-  from: HotelBookingStatus,
-  to: HotelBookingStatus,
+  from: BookingStatus,
+  to: BookingStatus,
   session: ClientSession | null,
   options: { set?: Record<string, unknown>; extraFilter?: Record<string, unknown> } = {},
 ): Promise<boolean> {
+  // A pair outside GEN-11's table is a bug in the caller, not a state the user can reach.
+  if (!canTransition(from, to)) {
+    throw new Error(`No booking transition from ${from} to ${to}.`);
+  }
   const result = await bookings.updateOne(
     { _id: bookingId, status: from, ...options.extraFilter },
     { $set: { status: to, ...options.set } },

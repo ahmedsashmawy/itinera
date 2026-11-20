@@ -12,7 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-import { CHILD_MAX_AGE } from '../hotel-booking.enums';
+import { CHILD_MAX_AGE } from '../hotel-booking.constants';
 
 const ISO_CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 

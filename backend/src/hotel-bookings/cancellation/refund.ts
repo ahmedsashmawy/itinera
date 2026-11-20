@@ -1,4 +1,4 @@
-import type { HotelBookingStatus } from '../hotel-booking.enums';
+import type { BookingStatus } from '../../common/enums/booking-status';
 import { daysBetween } from '../inventory/nights';
 
 export interface CancellationTier {
@@ -36,7 +36,7 @@ export interface CancellationQuote {
  * The refund rounds down to a whole minor unit, so it never exceeds the tier's percentage.
  */
 export function quoteCancellation(
-  booking: { status: HotelBookingStatus; checkIn: string; totalMinor: number },
+  booking: { status: BookingStatus; checkIn: string; totalMinor: number },
   tiers: readonly CancellationTier[],
   today: string,
 ): CancellationQuote {

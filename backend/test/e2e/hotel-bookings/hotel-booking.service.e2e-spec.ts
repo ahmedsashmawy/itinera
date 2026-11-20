@@ -1,10 +1,10 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Connection, Types } from 'mongoose';
 
-import { HotelFailure } from '../hotel-failure';
-import { HOTEL_REFERENCE_PATTERN } from '../reference';
-import { addHotel, addRoom, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from '../testing/fixtures';
-import { HoldInput } from './hotel-booking.service';
+import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
+import { HOTEL_REFERENCE_PATTERN } from '../../../src/hotel-bookings/reference';
+import { addHotel, addRoom, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from './fixtures';
+import { HoldInput } from '../../../src/hotel-bookings/booking/hotel-booking.service';
 
 jest.setTimeout(120_000);
 
@@ -248,7 +248,7 @@ describe('confirmAfterPayment (HTL-17)', () => {
     expect(stored?.status).toBe('pending_payment');
     expect(stored?.reference).toBeUndefined();
     expect(await models.roomNights.countDocuments({ state: 'booked' })).toBe(0);
-    expect(kit.notifications.sent).toHaveLength(0);
+    expect(await models.notifications.countDocuments()).toBe(0);
   });
 
   it('notifies once, after commit, with the reservation details', async () => {
@@ -256,7 +256,8 @@ describe('confirmAfterPayment (HTL-17)', () => {
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-01', '2030-03-03'));
     const confirmed = await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
 
-    expect(kit.notifications.sent).toEqual([
+    const rows = await models.notifications.find().lean();
+    expect(rows.map(({ userId, type, payload }) => ({ userId, type, payload }))).toEqual([
       {
         userId: alice,
         type: 'booking_confirmed',
@@ -275,11 +276,15 @@ describe('confirmAfterPayment (HTL-17)', () => {
   it('a notification failure does not undo the confirmation', async () => {
     const { hotel, roomIds } = await setup();
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-01', '2030-03-03'));
-    kit.notifications.fail = true;
+    const notify = jest
+      .spyOn(kit.notifications, 'notify')
+      .mockRejectedValueOnce(new Error('notification store unavailable'));
 
     const confirmed = await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
     expect(confirmed.status).toBe('confirmed');
     expect((await models.bookings.findById(hold.id).lean())?.status).toBe('confirmed');
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(await models.notifications.countDocuments()).toBe(0);
   });
 });
 
@@ -289,7 +294,7 @@ describe('cancellation (HTL-21)', () => {
     const { hotel, roomIds } = await setup(roomCount);
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-10', '2030-03-12'));
     await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
-    kit.notifications.sent = [];
+    await models.notifications.deleteMany({});
     return { hold, hotel, roomIds };
   }
 
@@ -304,7 +309,7 @@ describe('cancellation (HTL-21)', () => {
     const stored = await models.bookings.findById(hold.id).lean();
     expect(stored?.cancellation).toMatchObject({ feeMinor: 30_000, refundPercent: 50 });
     expect(stored?.cancellation?.refundId).toBeDefined();
-    expect(kit.notifications.sent.map((n) => n.type)).toEqual(['booking_cancelled']);
+    expect((await models.notifications.find().lean()).map((n) => n.type)).toEqual(['booking_cancelled']);
   });
 
   it('a 100% tier refunds the full total; a 0% tier creates no refund', async () => {
@@ -329,7 +334,7 @@ describe('cancellation (HTL-21)', () => {
   it('cancelling on the check-in day fails and changes nothing', async () => {
     const { hold } = await confirmedBooking();
     const failure = await failureOf(kit.bookingService.cancel(hold.id, alice, new Date('2030-03-10T08:00:00Z')));
-    expect(failure.code).toBe('VALIDATION_FAILED');
+    expect(failure.code).toBe('VERSION_CONFLICT');
     expect(failure.details[0].currentStatus).toBe('confirmed');
     expect(await models.roomNights.countDocuments({ state: 'booked' })).toBe(2);
   });
@@ -338,7 +343,7 @@ describe('cancellation (HTL-21)', () => {
     const { hotel, roomIds } = await setup();
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-10', '2030-03-12'));
     const failure = await failureOf(kit.bookingService.cancel(hold.id, alice, new Date('2030-03-01T12:00:00Z')));
-    expect(failure.code).toBe('VALIDATION_FAILED');
+    expect(failure.code).toBe('VERSION_CONFLICT');
     expect(failure.details[0].currentStatus).toBe('pending_payment');
   });
 

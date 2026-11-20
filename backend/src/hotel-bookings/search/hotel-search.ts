@@ -1,5 +1,5 @@
 import { HotelFailure } from '../hotel-failure';
-import { RATING_MAX, RATING_MIN } from '../hotel-booking.enums';
+import { RATING_MAX, RATING_MIN } from '../hotel-booking.constants';
 
 /**
  * HTL-11 and HTL-12 as pure functions over data already loaded: the hotels in

@@ -1,10 +1,10 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Connection, Types } from 'mongoose';
 
-import { HotelFailure } from '../hotel-failure';
-import { HotelRecord } from '../hotel-fields';
-import { addHotel, addRoom, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from '../testing/fixtures';
-import { HotelSearchService } from './hotel-search.service';
+import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
+import { HotelRecord } from '../../../src/hotel-bookings/hotel-fields';
+import { addHotel, addRoom, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from './fixtures';
+import { HotelSearchService } from '../../../src/hotel-bookings/search/hotel-search.service';
 
 jest.setTimeout(120_000);
 
@@ -31,7 +31,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await clearModels(models);
   kit = bookingKit(conn, models);
-  search = new HotelSearchService(models.hotels, kit.inventory);
+  search = new HotelSearchService(models.hotels, kit.inventory, kit.timezone);
 });
 
 async function failureOf(promise: Promise<unknown>): Promise<HotelFailure> {

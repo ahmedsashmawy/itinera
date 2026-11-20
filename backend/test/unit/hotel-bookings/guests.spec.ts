@@ -1,5 +1,5 @@
-import { assertGuestsFit, RoomGuestAssignment, totalGuests } from './guests';
-import { HotelFailure } from './hotel-failure';
+import { assertGuestsFit, RoomGuestAssignment, totalGuests } from '../../../src/hotel-bookings/guests';
+import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
 
 const room = (overrides: Partial<RoomGuestAssignment> = {}): RoomGuestAssignment => ({
   roomId: 'r1',

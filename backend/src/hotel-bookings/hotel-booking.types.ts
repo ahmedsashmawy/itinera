@@ -3,7 +3,7 @@
  * against it — `docs/design/data-model.md` 13 and 14. No driver imports, so
  * these types can be used anywhere; ids are typed as strings on the wire.
  */
-import type { HotelBookingStatus } from './hotel-booking.enums';
+import type { BookingStatus } from '../common/enums/booking-status';
 
 /** Snapshot per room, copied at hold time so later moderator edits do not change the booking. */
 export interface HotelBookingRoom {
@@ -43,7 +43,7 @@ export interface HotelBookingShape {
   checkOut: string;
   /** Sum of the rooms' subtotalMinor, platform currency (PAY-04: no currency field). */
   totalMinor: number;
-  status: HotelBookingStatus;
+  status: BookingStatus;
   holdExpiresAt: Date;
   policySnapshot?: HotelPolicySnapshot;
   policyAcceptedAt?: Date;

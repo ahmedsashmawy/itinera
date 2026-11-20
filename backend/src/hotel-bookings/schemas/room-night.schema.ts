@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
-import { ROOM_NIGHT_STATES, type RoomNightState } from '../hotel-booking.enums';
+import { ROOM_NIGHT_STATES, type RoomNightState } from '../hotel-booking.constants';
 
 /**
  * `room_nights` — `docs/design/data-model.md` 12, schema owner and only writer P6.

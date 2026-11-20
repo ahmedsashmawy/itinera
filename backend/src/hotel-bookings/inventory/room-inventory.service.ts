@@ -3,7 +3,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 
 import { HotelFailure } from '../hotel-failure';
-import { isDuplicateKey, toObjectId } from '../ids';
+import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
+import { parseObjectId } from '../../common/validation/object-id';
 import { HOTEL_BOOKING_MODEL, HotelBookingModel } from '../schemas/hotel-booking.schema';
 import { ROOM_NIGHT_MODEL, RoomNightModel } from '../schemas/room-night.schema';
 import { isRoomOpenForStay, occupiedFilter } from './availability';
@@ -90,7 +91,7 @@ export class RoomInventoryService {
     }
 
     const targets = stays.map((stay, i) => ({
-      roomId: toObjectId(stay.roomId, `rooms[${i}].roomId`),
+      roomId: parseObjectId(stay.roomId, `rooms[${i}].roomId`),
       nights: stayNights(stay.from, stay.to),
     }));
     const roomIds = targets.map((t) => t.roomId);
@@ -137,7 +138,7 @@ export class RoomInventoryService {
     try {
       await this.roomNights.insertMany(rows, { session, ordered: true });
     } catch (err) {
-      if (isDuplicateKey(err)) {
+      if (isDuplicateKeyError(err)) {
         throw HotelFailure.roomUnavailable(roomIds.map(String));
       }
       throw err;
@@ -195,7 +196,7 @@ export class RoomInventoryService {
     to: string,
     session: ClientSession | null,
   ): Promise<RoomRecord[]> {
-    const id = toObjectId(hotelId, 'hotelId');
+    const id = parseObjectId(hotelId, 'hotelId');
     const byHotel = await this.availableRoomsByHotel([id], from, to, session);
     return byHotel.get(String(id)) ?? [];
   }
@@ -210,7 +211,7 @@ export class RoomInventoryService {
     const result = new Map<string, RoomRecord[]>();
     const nights = stayNights(from, to);
     if (hotelIds.length === 0) return result;
-    const ids = hotelIds.map((id) => toObjectId(id, 'hotelId'));
+    const ids = hotelIds.map((id) => parseObjectId(id, 'hotelId'));
 
     // Sequential, not Promise.all: one transaction session cannot run operations concurrently.
     const rooms = await this.rooms

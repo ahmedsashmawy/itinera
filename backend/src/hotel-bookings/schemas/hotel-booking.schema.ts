@@ -1,7 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
-import { HOTEL_BOOKING_STATUSES, type HotelBookingStatus } from '../hotel-booking.enums';
+import { BOOKING_STATUSES, type BookingStatus } from '../../common/enums/booking-status';
 
 /**
  * `hotel_bookings` — `docs/design/data-model.md` 13, schema owner P6.
@@ -99,10 +99,10 @@ export class HotelBookingModel {
   @Prop({
     type: String,
     required: true,
-    enum: HOTEL_BOOKING_STATUSES as unknown as string[],
+    enum: BOOKING_STATUSES as unknown as string[],
     default: 'pending_payment',
   })
-  status!: HotelBookingStatus;
+  status!: BookingStatus;
 
   /** Also the `expiresAt` of every held room_night this booking owns. */
   @Prop({ type: Date, required: true })

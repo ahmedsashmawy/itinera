@@ -1,4 +1,4 @@
-import { quoteCancellation, selectRefundPercent } from './refund';
+import { quoteCancellation, selectRefundPercent } from '../../../src/hotel-bookings/cancellation/refund';
 
 const tiers = [
   { daysBefore: 0, refundPercent: 0 },

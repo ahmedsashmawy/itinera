@@ -1,4 +1,4 @@
-import { expandNights, isCalendarDate, rangeContainsNight, todayIn } from './nights';
+import { expandNights, isCalendarDate, rangeContainsNight } from '../../../src/hotel-bookings/inventory/nights';
 
 describe('expandNights', () => {
   it('returns one entry per night, check-out excluded', () => {
@@ -24,14 +24,6 @@ describe('isCalendarDate', () => {
   });
   it.each(['2026-11-31', '2026-2-01', '20/11/2026', '', 20261120])('rejects %p', (value) => {
     expect(isCalendarDate(value)).toBe(false);
-  });
-});
-
-describe('todayIn', () => {
-  it("uses the hotel's zone, not the server's", () => {
-    const lateEveningUtc = new Date('2026-11-17T23:30:00Z');
-    expect(todayIn('Africa/Cairo', lateEveningUtc)).toBe('2026-11-18');
-    expect(todayIn('UTC', lateEveningUtc)).toBe('2026-11-17');
   });
 });
 

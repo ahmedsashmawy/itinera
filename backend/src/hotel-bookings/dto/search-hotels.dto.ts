@@ -2,7 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, Min, ValidateIf } from 'class-validator';
 
-import { RATING_MAX, RATING_MIN } from '../hotel-booking.enums';
+import { PageQueryDto } from '../../common/pagination/pagination';
+import { RATING_MAX, RATING_MIN } from '../hotel-booking.constants';
 import { HOTEL_SORTS, SORT_ORDERS, type HotelSort, type SortOrder } from '../search/hotel-search';
 
 const ISO_CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -13,7 +14,7 @@ const ISO_CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
  * after check-in and check-in not in the past need the hotel's zone, so the
  * service applies them with `assertStayDates`.
  */
-export class StayDatesQueryDto {
+export class StayDatesQueryDto extends PageQueryDto {
   @ApiProperty({ description: "Calendar date in the hotel's zone; not in the past.", example: '2026-12-10' })
   @Matches(ISO_CALENDAR_DATE, { message: 'checkIn must be a YYYY-MM-DD calendar date' })
   checkIn!: string;
@@ -28,8 +29,7 @@ export class StayDatesQueryDto {
  * City or country is required; the ids are the reference-data keys
  * (`api-conventions.md` 3: `cairo`, `EG`).
  *
- * TODO(P1): `page` comes from P1's pagination query DTO; compose it in when it
- * lands, or the unknown-field rule rejects `?page=`.
+ * `page` comes from the shared PageQueryDto, through StayDatesQueryDto (GEN-05).
  */
 export class SearchHotelsQueryDto extends StayDatesQueryDto {
   @ApiPropertyOptional({ description: 'City id from the reference data. Required unless countryCode is given.', example: 'cairo' })

@@ -1,21 +1,25 @@
 /**
  * Test support for the hotel booking services: model registration on a test
- * connection, stand-ins for P5's hotels and rooms schemas, and fakes for the
- * other lanes' ports. Only mongoose is imported, so nothing here pulls a test
- * dependency into a build; the specs start the in-memory replica set themselves.
+ * connection, the real shared primitives (TransactionRunner, TimezoneService,
+ * NotificationWriter), stand-ins for P5's hotels and rooms schemas, and a
+ * fake for P7's payments port. The specs start the in-memory replica set themselves.
  */
 import { ClientSession, Connection, Model, Schema, Types } from 'mongoose';
 
-import { HotelBookingService } from '../booking/hotel-booking.service';
-import { HOTEL_MODEL, HotelRecord } from '../hotel-fields';
-import { ROOM_MODEL, RoomInventoryService, RoomRecord } from '../inventory/room-inventory.service';
-import { HotelNotificationType, NotificationPayload, NotificationsPort, PaymentsPort } from '../ports';
-import { HOTEL_BOOKING_MODEL, HotelBookingModel, HotelBookingSchema } from '../schemas/hotel-booking.schema';
-import { REVIEW_MODEL, ReviewModel, ReviewSchema } from '../schemas/review.schema';
-import { ROOM_NIGHT_MODEL, RoomNightModel, RoomNightSchema } from '../schemas/room-night.schema';
-import { Transactions } from '../transactions';
+import { TimezoneService } from '../../../src/common/timezone/timezone.service';
+import { TransactionRunner } from '../../../src/common/transactions/transaction-runner.service';
+import { Notification, NotificationDocument, NotificationSchema } from '../../../src/database/schemas/notification.schema';
+import { User, UserSchema } from '../../../src/database/schemas/user.schema';
+import { HotelBookingService } from '../../../src/hotel-bookings/booking/hotel-booking.service';
+import { HOTEL_MODEL, HotelRecord } from '../../../src/hotel-bookings/hotel-fields';
+import { ROOM_MODEL, RoomInventoryService, RoomRecord } from '../../../src/hotel-bookings/inventory/room-inventory.service';
+import { PaymentsPort } from '../../../src/hotel-bookings/ports';
+import { HOTEL_BOOKING_MODEL, HotelBookingModel, HotelBookingSchema } from '../../../src/hotel-bookings/schemas/hotel-booking.schema';
+import { REVIEW_MODEL, ReviewModel, ReviewSchema } from '../../../src/hotel-bookings/schemas/review.schema';
+import { ROOM_NIGHT_MODEL, RoomNightModel, RoomNightSchema } from '../../../src/hotel-bookings/schemas/room-night.schema';
+import { NotificationWriter } from '../../../src/modules/notifications/notification-writer.service';
 
-// Stand-ins for P5's schemas, limited to the fields data-model.md 10 and 11 fix.
+// TODO(P5): replace with P5's hotels and rooms schemas once merged. Limited to the fields data-model.md 10 and 11 fix.
 const HotelTestSchema = new Schema({
   name: String,
   cityId: String,
@@ -48,6 +52,8 @@ export interface TestModels {
   reviews: Model<ReviewModel>;
   hotels: Model<HotelRecord>;
   rooms: Model<RoomRecord>;
+  users: Model<User>;
+  notifications: Model<NotificationDocument>;
 }
 
 /** Registers every model and builds collections and indexes, which transactions need beforehand. */
@@ -58,6 +64,9 @@ export async function registerModels(conn: Connection): Promise<TestModels> {
     reviews: conn.model<ReviewModel>(REVIEW_MODEL, ReviewSchema),
     hotels: conn.model<HotelRecord>(HOTEL_MODEL, HotelTestSchema),
     rooms: conn.model<RoomRecord>(ROOM_MODEL, RoomTestSchema),
+    users: conn.model<User>(User.name, UserSchema),
+    // NotificationWriter types its model as Model<NotificationDocument>, as P1's own writers.spec does.
+    notifications: conn.model(Notification.name, NotificationSchema) as unknown as Model<NotificationDocument>,
   };
   for (const model of Object.values(models) as Model<unknown>[]) {
     await model.createCollection();
@@ -70,24 +79,7 @@ export async function clearModels(models: TestModels): Promise<void> {
   for (const model of Object.values(models) as Model<unknown>[]) await model.deleteMany({});
 }
 
-/** The same behaviour as the stand-in provider, bound to a test connection. */
-export function testTransactions(conn: Connection): Transactions {
-  return {
-    async run<T>(fn: (session: ClientSession) => Promise<T>): Promise<T> {
-      const session = await conn.startSession();
-      try {
-        let result!: T;
-        await session.withTransaction(async () => {
-          result = await fn(session);
-        });
-        return result;
-      } finally {
-        await session.endSession();
-      }
-    },
-  };
-}
-
+/** TODO(P7): the real payments module replaces this fake behind PAYMENTS_PORT. */
 export class FakePayments implements PaymentsPort {
   refunds: Array<{ bookingId: Types.ObjectId; amountMinor: number }> = [];
   cancelledIntents: Types.ObjectId[] = [];
@@ -110,40 +102,48 @@ export class FakePayments implements PaymentsPort {
   }
 }
 
-export class FakeNotifications implements NotificationsPort {
-  sent: Array<{ userId: Types.ObjectId; type: HotelNotificationType; payload: NotificationPayload }> = [];
-  fail = false;
-
-  async notify(userId: Types.ObjectId, type: HotelNotificationType, payload: NotificationPayload): Promise<void> {
-    if (this.fail) throw new Error('notification store unavailable');
-    this.sent.push({ userId, type, payload });
-  }
-}
-
 export interface BookingTestKit {
   models: TestModels;
   inventory: RoomInventoryService;
   bookingService: HotelBookingService;
-  transactions: Transactions;
+  transactions: TransactionRunner;
+  timezone: TimezoneService;
+  notifications: NotificationWriter;
   payments: FakePayments;
-  notifications: FakeNotifications;
 }
 
 export function bookingKit(conn: Connection, models: TestModels): BookingTestKit {
   const inventory = new RoomInventoryService(models.roomNights, models.bookings, models.rooms);
-  const transactions = testTransactions(conn);
+  const transactions = new TransactionRunner(conn);
+  const timezone = new TimezoneService();
+  const notifications = new NotificationWriter(models.notifications);
   const payments = new FakePayments();
-  const notifications = new FakeNotifications();
   const bookingService = new HotelBookingService(
     models.bookings,
     models.hotels,
     models.rooms,
     inventory,
     transactions,
-    payments,
+    timezone,
     notifications,
+    payments,
   );
-  return { models, inventory, bookingService, transactions, payments, notifications };
+  return { models, inventory, bookingService, transactions, timezone, notifications, payments };
+}
+
+export async function addUser(
+  models: TestModels,
+  overrides: Partial<Pick<User, 'name' | 'status'>> & { _id?: Types.ObjectId } = {},
+): Promise<Types.ObjectId> {
+  const _id = overrides._id ?? new Types.ObjectId();
+  await models.users.collection.insertOne({
+    _id,
+    name: overrides.name ?? 'Nour Hassan',
+    email: `${_id}@example.com`,
+    status: overrides.status ?? 'active',
+    role: 'user',
+  });
+  return _id;
 }
 
 export async function addHotel(models: TestModels, overrides: Partial<HotelRecord> = {}): Promise<HotelRecord> {

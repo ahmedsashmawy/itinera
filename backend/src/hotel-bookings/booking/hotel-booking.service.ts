@@ -2,20 +2,23 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 
+import { extractDuplicateFields, isDuplicateKeyError } from '../../common/errors/mongo-errors';
+import { TimezoneService } from '../../common/timezone/timezone.service';
+import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
+import { parseObjectId } from '../../common/validation/object-id';
+import { NotificationType } from '../../database/schemas/notification.schema';
+import { NotificationWriter } from '../../modules/notifications/notification-writer.service';
 import { CancellationQuote, quoteCancellation } from '../cancellation/refund';
 import { assertGuestsFit } from '../guests';
-import { HOLD_MS } from '../hotel-booking.enums';
+import { HOLD_MS } from '../hotel-booking.constants';
 import { cancellationTiers, HOTEL_MODEL, hotelClock, HotelRecord, isHotelActive } from '../hotel-fields';
 import { HotelFailure } from '../hotel-failure';
-import { isDuplicateKey, toObjectId } from '../ids';
-import { todayIn } from '../inventory/nights';
 import { ROOM_MODEL, RoomInventoryService, RoomRecord } from '../inventory/room-inventory.service';
 import { isCompletable } from '../lifecycle';
-import { NOTIFICATIONS_PORT, NotificationsPort, PAYMENTS_PORT, PaymentsPort } from '../ports';
+import { PAYMENTS_PORT, PaymentsPort } from '../ports';
 import { generateHotelReference } from '../reference';
 import { HOTEL_BOOKING_MODEL, HotelBookingModel } from '../schemas/hotel-booking.schema';
 import { assertStayDates } from '../stay-dates';
-import { TRANSACTIONS, Transactions } from '../transactions';
 import { HotelBookingView, StoredBooking, toBookingView } from './booking-view';
 import { transitionBooking } from './status-transition';
 
@@ -43,9 +46,10 @@ export class HotelBookingService {
     @InjectModel(HOTEL_MODEL) private readonly hotels: Model<HotelRecord>,
     @InjectModel(ROOM_MODEL) private readonly rooms: Model<RoomRecord>,
     private readonly inventory: RoomInventoryService,
-    @Inject(TRANSACTIONS) private readonly transactions: Transactions,
+    private readonly transactions: TransactionRunner,
+    private readonly timezone: TimezoneService,
+    private readonly notifications: NotificationWriter,
     @Inject(PAYMENTS_PORT) private readonly payments: PaymentsPort,
-    @Inject(NOTIFICATIONS_PORT) private readonly notifications: NotificationsPort,
   ) {}
 
   /**
@@ -55,16 +59,16 @@ export class HotelBookingService {
    * share one transaction, so a refused room-night leaves no booking behind.
    */
   async createHold(userId: Types.ObjectId | string, input: HoldInput, now: Date = new Date()): Promise<HotelBookingView> {
-    const user = toObjectId(userId, 'userId');
-    const hotelId = toObjectId(input.hotelId, 'hotelId');
+    const user = parseObjectId(userId, 'userId');
+    const hotelId = parseObjectId(input.hotelId, 'hotelId');
     const hotel = await this.hotels.findById(hotelId).lean<HotelRecord>();
     if (!hotel) throw HotelFailure.notFound('Hotel');
     if (!isHotelActive(hotel)) throw HotelFailure.providerDeactivated(String(hotelId));
 
-    const nights = assertStayDates(input.checkIn, input.checkOut, todayIn(hotel.timeZone, now));
+    const nights = assertStayDates(input.checkIn, input.checkOut, this.timezone.dateInZone(now, hotel.timeZone));
     if (input.rooms.length === 0) throw HotelFailure.validation('rooms', 'must contain at least one room');
 
-    const roomIds = input.rooms.map((room, i) => toObjectId(room.roomId, `rooms[${i}].roomId`));
+    const roomIds = input.rooms.map((room, i) => parseObjectId(room.roomId, `rooms[${i}].roomId`));
     const found = await this.rooms.find({ _id: { $in: roomIds }, hotelId }).lean<RoomRecord[]>();
     const byId = new Map(found.map((room) => [String(room._id), room]));
     const missing = roomIds.filter((id) => !byId.has(String(id)));
@@ -121,8 +125,7 @@ export class HotelBookingService {
   /**
    * HTL-18 sweep: every Pending Payment hold whose 10 minutes have passed
    * becomes Expired and its room-nights are released. Returns how many moved.
-   * TODO(P1): call every 30 s from the scheduler once the module is
-   * registered, behind ENABLE_SCHEDULER and the job lease (`PLAN.md` 8.7).
+   * HotelBookingsScheduler runs it every 30 s under the job lease (`PLAN.md` 8.7).
    */
   async expireLapsedHolds(now: Date = new Date()): Promise<number> {
     const due = await this.bookings
@@ -171,8 +174,8 @@ export class HotelBookingService {
     bookingId: Types.ObjectId | string,
     paymentId: Types.ObjectId | string,
   ): Promise<HotelBookingView> {
-    const id = toObjectId(bookingId, 'bookingId');
-    const payment = toObjectId(paymentId, 'paymentId');
+    const id = parseObjectId(bookingId, 'bookingId');
+    const payment = parseObjectId(paymentId, 'paymentId');
 
     let booking: StoredBooking | undefined;
     for (let attempt = 1; booking === undefined; attempt++) {
@@ -182,7 +185,8 @@ export class HotelBookingService {
         );
       } catch (err) {
         // The reference index rejected a collision; the transaction rolled back, so draw again.
-        if (!isDuplicateKey(err, 'reference') || attempt >= REFERENCE_ATTEMPTS) throw err;
+        const duplicateReference = isDuplicateKeyError(err) && extractDuplicateFields(err).includes('reference');
+        if (!duplicateReference || attempt >= REFERENCE_ATTEMPTS) throw err;
       }
     }
 
@@ -284,11 +288,11 @@ export class HotelBookingService {
   /**
    * HTL-23: Confirmed stays whose check-out has passed in the hotel's zone
    * become Completed. Returns how many moved.
-   * TODO(P1): call every minute from the scheduler (`PLAN.md` 8.7).
+   * HotelBookingsScheduler runs it every minute under the job lease (`PLAN.md` 8.7).
    */
   async completeFinishedStays(now: Date = new Date()): Promise<number> {
     // No zone is more than 14 h ahead of UTC, so a check-out after tomorrow's UTC date cannot have passed anywhere.
-    const latestPossible = todayIn('UTC', new Date(now.getTime() + DAY_MS));
+    const latestPossible = this.timezone.dateInZone(new Date(now.getTime() + DAY_MS), 'UTC');
     const candidates = await this.bookings
       .find({ status: 'confirmed', checkOut: { $lte: latestPossible } })
       .lean<StoredBooking[]>();
@@ -317,7 +321,7 @@ export class HotelBookingService {
     now: Date,
     session: ClientSession | null,
   ): Promise<boolean> {
-    if (!isCompletable(booking, hotelClock(hotel, booking), now)) return false;
+    if (!isCompletable(booking, hotelClock(hotel, booking), now, this.timezone)) return false;
     // No inventory changes on completion, so the single conditional update needs no transaction of its own.
     return transitionBooking(this.bookings, booking._id, 'confirmed', 'completed', session, {
       set: { completedAt: now },
@@ -331,7 +335,7 @@ export class HotelBookingService {
     session: ClientSession | null,
   ): Promise<StoredBooking> {
     const booking = await this.bookings
-      .findOne({ _id: toObjectId(bookingId, 'bookingId'), userId: toObjectId(userId, 'userId') })
+      .findOne({ _id: parseObjectId(bookingId, 'bookingId'), userId: parseObjectId(userId, 'userId') })
       .session(session)
       .lean<StoredBooking>();
     if (!booking) throw HotelFailure.notFound('Hotel booking');
@@ -339,7 +343,7 @@ export class HotelBookingService {
   }
 
   quote(booking: StoredBooking, hotel: HotelRecord, now: Date): CancellationQuote {
-    return quoteCancellation(booking, cancellationTiers(hotel, booking), todayIn(hotel.timeZone, now));
+    return quoteCancellation(booking, cancellationTiers(hotel, booking), this.timezone.dateInZone(now, hotel.timeZone));
   }
 
   private async hotelOf(booking: StoredBooking, session: ClientSession | null): Promise<HotelRecord> {
@@ -361,7 +365,7 @@ export class HotelBookingService {
   /** A notification failure must never undo a committed booking change; it is logged instead. */
   private async notifySafely(
     userId: Types.ObjectId,
-    type: 'booking_confirmed' | 'booking_cancelled',
+    type: Extract<NotificationType, 'booking_confirmed' | 'booking_cancelled'>,
     booking: StoredBooking,
     amountMinor: number = booking.totalMinor,
   ): Promise<void> {

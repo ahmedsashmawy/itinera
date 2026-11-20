@@ -7,6 +7,7 @@ import { CommonModule } from './common/common.module';
 import { ErrorFilter } from './common/filters/error.filter';
 import { AppValidationPipe } from './common/validation/app-validation.pipe';
 import { validateEnv } from './config/env';
+import { HotelBookingsModule } from './hotel-bookings/hotel-bookings.module';
 import { mongooseOptions } from './database/mongoose.config';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuditModule } from './modules/audit/audit.module';
@@ -51,6 +52,7 @@ import { UsersModule } from './modules/users/users.module';
     FxModule,
     AuthModule,
     UsersModule,
+    HotelBookingsModule,
     // Route order (api-conventions.md 12): P6's literal `hotels/search` must be registered
     // before this module's `hotels/:id`, so the hotel-bookings module is imported ABOVE this line.
     HotelsModule,

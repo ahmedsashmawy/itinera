@@ -1,16 +1,19 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 
+import { extractDuplicateFields, isDuplicateKeyError } from '../../common/errors/mongo-errors';
+import { buildPage, pageQuery, Paginated } from '../../common/pagination/pagination';
+import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
+import { parseObjectId } from '../../common/validation/object-id';
+import { User } from '../../database/schemas/user.schema';
+import { displayUserName } from '../../modules/users/user-profile';
 import { HotelBookingService } from '../booking/hotel-booking.service';
 import { StoredBooking } from '../booking/booking-view';
-import { RATING_MAX, RATING_MIN, REVIEW_COMMENT_MAX, REVIEW_REPLY_MAX } from '../hotel-booking.enums';
+import { RATING_MAX, RATING_MIN, REVIEW_COMMENT_MAX, REVIEW_REPLY_MAX } from '../hotel-booking.constants';
 import { HOTEL_MODEL, HotelRecord, hotelRatingUpdate } from '../hotel-fields';
 import { HotelFailure } from '../hotel-failure';
-import { isDuplicateKey, toObjectId } from '../ids';
-import { normalizePage, Page, PAGE_SIZE, pageOf, pageSkip } from '../pagination';
 import { REVIEW_MODEL, ReviewModel } from '../schemas/review.schema';
-import { TRANSACTIONS, Transactions } from '../transactions';
 
 interface StoredReview {
   _id: Types.ObjectId;
@@ -28,8 +31,9 @@ export interface ReviewView {
   id: string;
   hotelId: string;
   bookingId: string;
-  // TODO(P1): author name, or "Deleted user" for a deactivated author (ACC-12), once users land.
   userId: string;
+  /** "Deleted user" when the author is deactivated (ACC-12). */
+  author: string;
   rating: number;
   comment?: string;
   reply?: { body: string; at: Date };
@@ -41,14 +45,16 @@ export interface ReviewView {
  * The extra `rating` key is outside the envelope `api-conventions.md` 5 fixes,
  * so it needs P5's sign-off; the alternative is reading it from P5's hotel detail.
  */
-export type HotelReviewsPage = Page<ReviewView> & { rating: { average: number; count: number } };
+export type HotelReviewsPage = Paginated<ReviewView> & { rating: { average: number; count: number } };
 
-function toReviewView(review: StoredReview): ReviewView {
+function toReviewView(review: StoredReview, authors: Map<string, string>): ReviewView {
   return {
     id: String(review._id),
     hotelId: String(review.hotelId),
     bookingId: String(review.bookingId),
     userId: String(review.userId),
+    // Accounts are deactivated, never deleted (ACC-12), so a missing author is a broken reference.
+    author: authors.get(String(review.userId)) ?? 'Deleted user',
     rating: review.rating,
     ...(review.comment !== undefined && { comment: review.comment }),
     ...(review.reply && { reply: { body: review.reply.body, at: review.reply.at } }),
@@ -84,8 +90,9 @@ export class HotelReviewsService {
   constructor(
     @InjectModel(REVIEW_MODEL) private readonly reviews: Model<ReviewModel>,
     @InjectModel(HOTEL_MODEL) private readonly hotels: Model<HotelRecord>,
+    @InjectModel(User.name) private readonly users: Model<User>,
     private readonly bookingService: HotelBookingService,
-    @Inject(TRANSACTIONS) private readonly transactions: Transactions,
+    private readonly transactions: TransactionRunner,
   ) {}
 
   /**
@@ -126,12 +133,12 @@ export class HotelReviewsService {
         created = doc.toObject() as StoredReview;
       } catch (err) {
         // The unique bookingId index is the guarantee, not a prior read.
-        if (isDuplicateKey(err, 'bookingId')) throw HotelFailure.reviewExists(String(booking._id));
+        if (isDuplicateKeyError(err) && extractDuplicateFields(err).includes('bookingId')) throw HotelFailure.reviewExists(String(booking._id));
         throw err;
       }
 
       await this.recalculateHotelRating(booking.hotelId, session);
-      return toReviewView(created);
+      return (await this.withAuthors([created], session))[0];
     });
   }
 
@@ -166,7 +173,7 @@ export class HotelReviewsService {
         )
         .lean<StoredReview>();
       await this.recalculateHotelRating(review.hotelId, session);
-      return toReviewView(updated!);
+      return (await this.withAuthors([updated!], session))[0];
     });
   }
 
@@ -181,29 +188,29 @@ export class HotelReviewsService {
 
   /** HTL-24: public; newest first, hidden reviews excluded, 10 per page. */
   async listHotelReviews(hotelId: Types.ObjectId | string, page?: number): Promise<HotelReviewsPage> {
-    const id = toObjectId(hotelId, 'hotelId');
+    const id = parseObjectId(hotelId, 'hotelId');
     const hotel = await this.hotels.findById(id).lean<HotelRecord>();
     if (!hotel) throw HotelFailure.notFound('Hotel');
 
-    const current = normalizePage(page);
+    const window = pageQuery({ page });
     const visible = { hotelId: id, isHidden: false };
     const total = await this.reviews.countDocuments(visible);
     const rows = await this.reviews
       .find(visible)
       .sort({ createdAt: -1, _id: -1 })
-      .skip(pageSkip(current))
-      .limit(PAGE_SIZE)
+      .skip(window.skip)
+      .limit(window.limit)
       .lean<StoredReview[]>();
 
     return {
-      ...pageOf(rows.map(toReviewView), current, total),
+      ...buildPage(await this.withAuthors(rows, null), total, window.page),
       rating: { average: hotel.ratingAvg, count: hotel.ratingCount },
     };
   }
 
   /**
    * HTL-26 (bonus): one reply, by the moderator of the review's hotel.
-   * TODO(P1): the controller passes the moderator's id and assigned hotel from the session.
+   * The controller (next batch) passes the moderator's id and providerId from the session.
    * A hidden review cannot be seen by the moderator, so it is NOT_FOUND; its reply hides with it.
    */
   async replyToReview(
@@ -217,7 +224,7 @@ export class HotelReviewsService {
     if (text.length === 0 || text.length > REVIEW_REPLY_MAX) {
       throw HotelFailure.validation('body', `must be 1 to ${REVIEW_REPLY_MAX} characters`);
     }
-    const id = toObjectId(reviewId, 'reviewId');
+    const id = parseObjectId(reviewId, 'reviewId');
     const review = await this.reviews.findOne({ _id: id, isHidden: false }).lean<StoredReview>();
     if (!review) throw HotelFailure.notFound('Review');
     if (assignedHotelId === undefined || String(assignedHotelId) !== String(review.hotelId)) {
@@ -228,14 +235,14 @@ export class HotelReviewsService {
     const updated = await this.reviews
       .findOneAndUpdate(
         { _id: id, reply: null },
-        { $set: { reply: { body: text, moderatorId: toObjectId(moderatorId, 'moderatorId'), at: now } } },
+        { $set: { reply: { body: text, moderatorId: parseObjectId(moderatorId, 'moderatorId'), at: now } } },
         { new: true, runValidators: true },
       )
       .lean<StoredReview>();
     if (!updated) {
       throw new HotelFailure('DUPLICATE', 'That review already has a reply.', [{ reviewId: String(id) }]);
     }
-    return toReviewView(updated);
+    return (await this.withAuthors([updated], null))[0];
   }
 
   /**
@@ -270,11 +277,21 @@ export class HotelReviewsService {
     userId: Types.ObjectId | string,
     session: ClientSession,
   ): Promise<StoredReview> {
-    const review = await this.reviews.findById(toObjectId(reviewId, 'reviewId')).session(session).lean<StoredReview>();
+    const review = await this.reviews.findById(parseObjectId(reviewId, 'reviewId')).session(session).lean<StoredReview>();
     if (!review) throw HotelFailure.notFound('Review');
-    if (String(review.userId) !== String(toObjectId(userId, 'userId'))) {
+    if (String(review.userId) !== String(parseObjectId(userId, 'userId'))) {
       throw HotelFailure.forbidden('Only the author can change this review.');
     }
     return review;
+  }
+
+  /** Maps reviews to their views with each author's display name, in one users query. */
+  private async withAuthors(reviews: StoredReview[], session: ClientSession | null): Promise<ReviewView[]> {
+    const users = await this.users
+      .find({ _id: { $in: reviews.map((review) => review.userId) } }, { name: 1, status: 1 })
+      .session(session)
+      .lean<Array<Pick<User, 'name' | 'status'> & { _id: Types.ObjectId }>>();
+    const authors = new Map(users.map((user) => [String(user._id), displayUserName(user)]));
+    return reviews.map((review) => toReviewView(review, authors));
   }
 }

@@ -4,10 +4,10 @@ import { Model } from 'mongoose';
 
 import { HOTEL_MODEL, hotelPhoto, HotelRecord, hotelSearchFilter, isHotelActive } from '../hotel-fields';
 import { HotelFailure } from '../hotel-failure';
-import { toObjectId } from '../ids';
-import { todayIn } from '../inventory/nights';
+import { paginateArray, Paginated } from '../../common/pagination/pagination';
+import { TimezoneService } from '../../common/timezone/timezone.service';
+import { parseObjectId } from '../../common/validation/object-id';
 import { RoomInventoryService } from '../inventory/room-inventory.service';
-import { normalizePage, Page, slicePage } from '../pagination';
 import { assertStayDates } from '../stay-dates';
 import { assertSearchCriteria, rankHotels, SearchCandidate, SearchCriteria } from './hotel-search';
 
@@ -58,6 +58,7 @@ export class HotelSearchService {
   constructor(
     @InjectModel(HOTEL_MODEL) private readonly hotels: Model<HotelRecord>,
     private readonly inventory: RoomInventoryService,
+    private readonly timezone: TimezoneService,
   ) {}
 
   /** HTL-15: every room of the hotel free for the whole stay, cheapest first. */
@@ -67,12 +68,12 @@ export class HotelSearchService {
     checkOut: string,
     page?: number,
     now: Date = new Date(),
-  ): Promise<Page<AvailableRoomView>> {
-    const hotel = await this.hotels.findById(toObjectId(hotelId, 'hotelId')).lean<HotelRecord>();
+  ): Promise<Paginated<AvailableRoomView>> {
+    const hotel = await this.hotels.findById(parseObjectId(hotelId, 'hotelId')).lean<HotelRecord>();
     // A deactivated hotel is hidden from search (PLAN 6), so its rooms are not listed either.
     if (!hotel || !isHotelActive(hotel)) throw HotelFailure.notFound('Hotel');
 
-    const nights = assertStayDates(checkIn, checkOut, todayIn(hotel.timeZone, now));
+    const nights = assertStayDates(checkIn, checkOut, this.timezone.dateInZone(now, hotel.timeZone));
     const rooms = await this.inventory.availableRooms(hotel._id, checkIn, checkOut, null);
     const views = rooms
       .map((room) => ({
@@ -85,7 +86,7 @@ export class HotelSearchService {
         totalStayPriceMinor: nights.length * room.pricePerNightMinor,
       }))
       .sort((a, b) => a.pricePerNightMinor - b.pricePerNightMinor || a.roomNumber.localeCompare(b.roomNumber));
-    return slicePage(views, normalizePage(page));
+    return paginateArray(views, page);
   }
 
   /**
@@ -93,18 +94,18 @@ export class HotelSearchService {
    * a date already past everywhere is a 400; a hotel where it is already past
    * (a zone ahead of the client's) is left out of the results.
    */
-  async searchHotels(query: HotelSearchQuery, now: Date = new Date()): Promise<Page<HotelSearchResult>> {
+  async searchHotels(query: HotelSearchQuery, now: Date = new Date()): Promise<Paginated<HotelSearchResult>> {
     if (query.cityId === undefined && query.countryCode === undefined) {
       throw HotelFailure.validation('cityId', 'or countryCode is required');
     }
     const criteria: SearchCriteria = { ...query, rooms: query.rooms ?? 1 };
     assertSearchCriteria(criteria);
-    assertStayDates(query.checkIn, query.checkOut, todayIn(LATEST_ZONE, now));
+    assertStayDates(query.checkIn, query.checkOut, this.timezone.dateInZone(now, LATEST_ZONE));
 
     const hotels = (
       await this.hotels.find(hotelSearchFilter({ cityId: query.cityId, countryCode: query.countryCode })).lean<HotelRecord[]>()
-    ).filter((hotel) => query.checkIn >= todayIn(hotel.timeZone, now));
-    if (hotels.length === 0) return slicePage([], normalizePage(query.page));
+    ).filter((hotel) => query.checkIn >= this.timezone.dateInZone(now, hotel.timeZone));
+    if (hotels.length === 0) return paginateArray([], query.page);
 
     const freeByHotel = await this.inventory.availableRoomsByHotel(
       hotels.map((hotel) => hotel._id),
@@ -135,6 +136,6 @@ export class HotelSearchService {
         ...(photo !== undefined && { photo }),
       };
     });
-    return slicePage(ranked, normalizePage(query.page));
+    return paginateArray(ranked, query.page);
   }
 }

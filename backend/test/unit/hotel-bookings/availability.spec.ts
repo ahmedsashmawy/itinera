@@ -1,5 +1,5 @@
-import { isOccupied, isRoomOpenForStay } from './availability';
-import { expandNights } from './nights';
+import { isOccupied, isRoomOpenForStay } from '../../../src/hotel-bookings/inventory/availability';
+import { expandNights } from '../../../src/hotel-bookings/inventory/nights';
 
 describe('isOccupied', () => {
   const now = new Date('2026-11-17T12:00:00Z');

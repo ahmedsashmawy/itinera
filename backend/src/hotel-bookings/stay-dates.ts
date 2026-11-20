@@ -3,7 +3,7 @@ import { expandNights, isCalendarDate } from './inventory/nights';
 
 /**
  * HTL-11, HTL-15, HTL-18: check-out after check-in, and check-in not in the past
- * in the hotel's zone. `today` is `todayIn(hotel.timeZone)`, so search across
+ * in the hotel's zone. `today` is `TimezoneService.dateInZone(now, hotel.timeZone)`, so search across
  * several hotels applies it per hotel. Returns the stay's nights so callers do
  * not expand them twice.
  */

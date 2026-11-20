@@ -1,4 +1,4 @@
-import type { RoomNightState } from '../hotel-booking.enums';
+import type { RoomNightState } from '../hotel-booking.constants';
 import { DateRange, rangeContainsNight } from './nights';
 
 /**

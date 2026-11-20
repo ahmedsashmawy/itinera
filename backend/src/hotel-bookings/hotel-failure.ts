@@ -2,12 +2,25 @@
  * Typed failures raised by the hotel booking modules.
  *
  * `modules.md` 9: modules raise a code and details, and `ErrorFilter` (P1) is
- * the only place that turns one into a status and an envelope. The codes are
- * listed once, in `hotel-error-codes.ts`.
+ * the only place that turns one into a status and an envelope; it recognises
+ * any error carrying a canonical `code` and a `details` array.
  */
-import type { HotelFailureCode } from './hotel-error-codes';
+import type { ErrorCode } from '../common/errors/error-codes';
 
-export type { HotelFailureCode };
+/** The canonical codes this lane raises (`api-conventions.md` 6); a new one needs P5's sign-off. */
+export type HotelFailureCode = Extract<
+  ErrorCode,
+  | 'VALIDATION_FAILED'
+  | 'NOT_FOUND'
+  | 'FORBIDDEN'
+  | 'DUPLICATE'
+  | 'ROOM_UNAVAILABLE'
+  | 'NO_HOLD'
+  | 'HOLD_EXPIRED'
+  | 'PROVIDER_DEACTIVATED'
+  | 'REVIEW_NOT_ELIGIBLE'
+  | 'VERSION_CONFLICT'
+>;
 
 /** `details` shape fixed by `api-conventions.md` 6. */
 export interface FailureDetail {
@@ -72,11 +85,11 @@ export class HotelFailure extends Error {
   /**
    * HTL-21 refusal: not Confirmed, or on/after the check-in date.
    * `api-conventions.md` 9 says a refused transition is a 409 with the current
-   * status in details, but no canonical code names it; VALIDATION_FAILED is the
-   * closest existing code until P5 decides (do not add one here).
+   * status in details, but no canonical code names it. VERSION_CONFLICT is the
+   * closest existing 409 until P5 decides; do not add a code here.
    */
   static notCancellable(bookingId: string, currentStatus: string, issue: string): HotelFailure {
-    return new HotelFailure('VALIDATION_FAILED', `That reservation cannot be cancelled: ${issue}.`, [
+    return new HotelFailure('VERSION_CONFLICT', `That reservation cannot be cancelled: ${issue}.`, [
       { bookingId, currentStatus, issue },
     ]);
   }

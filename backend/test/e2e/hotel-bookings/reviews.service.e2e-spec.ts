@@ -1,10 +1,10 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Connection, Types } from 'mongoose';
 
-import { HotelFailure } from '../hotel-failure';
-import { HotelRecord } from '../hotel-fields';
-import { addHotel, addRoom, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from '../testing/fixtures';
-import { HotelReviewsService } from './reviews.service';
+import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
+import { HotelRecord } from '../../../src/hotel-bookings/hotel-fields';
+import { addHotel, addRoom, addUser, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from './fixtures';
+import { HotelReviewsService } from '../../../src/hotel-bookings/reviews/reviews.service';
 
 jest.setTimeout(120_000);
 
@@ -33,7 +33,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await clearModels(models);
   kit = bookingKit(conn, models);
-  reviews = new HotelReviewsService(models.reviews, models.hotels, kit.bookingService, kit.transactions);
+  reviews = new HotelReviewsService(models.reviews, models.hotels, models.users, kit.bookingService, kit.transactions);
 });
 
 async function failureOf(promise: Promise<unknown>): Promise<HotelFailure> {
@@ -168,6 +168,20 @@ describe('updateReview and deleteReview', () => {
 
   it('a missing review is NOT_FOUND', async () => {
     expect((await failureOf(reviews.deleteReview(new Types.ObjectId(), alice))).code).toBe('NOT_FOUND');
+  });
+});
+
+describe('review authors (ACC-12)', () => {
+  it('shows the author by name, and a deactivated author as "Deleted user"', async () => {
+    const hotel = await addHotel(models);
+    await addUser(models, { _id: alice, name: 'Nour Hassan' });
+    await addUser(models, { _id: bob, name: 'Omar Adel', status: 'deactivated' });
+    const created = await reviews.createReview(await confirmedStay(alice, hotel), alice, { rating: 5 }, AFTER_STAYS);
+    await reviews.createReview(await confirmedStay(bob, hotel), bob, { rating: 4 }, AFTER_STAYS);
+
+    expect(created.author).toBe('Nour Hassan');
+    const authors = (await reviews.listHotelReviews(hotel._id)).data.map((r) => r.author);
+    expect(authors).toEqual(['Deleted user', 'Nour Hassan']);
   });
 });
 

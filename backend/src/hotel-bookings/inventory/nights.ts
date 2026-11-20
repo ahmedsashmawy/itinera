@@ -34,34 +34,6 @@ export function expandNights(checkIn: string, checkOut: string): string[] {
   return nights;
 }
 
-/** Today's calendar date in the hotel's IANA zone, e.g. 'Africa/Cairo'. */
-export function todayIn(timeZone: string, now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
-}
-
-/**
- * The hotel's wall clock as 'YYYY-MM-DDTHH:mm'. Compared as a string against a
- * local check-out date and time, so no local-to-UTC conversion is needed.
- */
-export function localDateTimeIn(timeZone: string, now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
-  return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`;
-}
-
 /** Whole calendar days from `from` to `to` (negative when `to` is earlier). */
 export function daysBetween(from: string, to: string): number {
   return Math.round((parseCalendarDate(to) - parseCalendarDate(from)) / DAY_MS);

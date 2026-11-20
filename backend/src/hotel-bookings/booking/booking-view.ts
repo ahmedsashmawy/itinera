@@ -1,6 +1,6 @@
 import type { Types } from 'mongoose';
 
-import type { HotelBookingStatus } from '../hotel-booking.enums';
+import type { BookingStatus } from '../../common/enums/booking-status';
 import type { BookedRoom } from '../schemas/hotel-booking.schema';
 
 /** A stored booking as `lean()` returns it. */
@@ -13,7 +13,7 @@ export interface StoredBooking {
   checkIn: string;
   checkOut: string;
   totalMinor: number;
-  status: HotelBookingStatus;
+  status: BookingStatus;
   holdExpiresAt: Date;
   policySnapshot?: {
     policyVersion: number;
@@ -36,7 +36,7 @@ export interface StoredBooking {
 export interface HotelBookingView {
   id: string;
   reference?: string;
-  status: HotelBookingStatus;
+  status: BookingStatus;
   hotel: { id: string; name?: string; timeZone?: string };
   checkIn: string;
   checkOut: string;

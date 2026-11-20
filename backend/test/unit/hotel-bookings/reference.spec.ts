@@ -1,4 +1,4 @@
-import { generateHotelReference, HOTEL_REFERENCE_PATTERN } from './reference';
+import { generateHotelReference, HOTEL_REFERENCE_PATTERN } from '../../../src/hotel-bookings/reference';
 
 describe('generateHotelReference', () => {
   it('is HB- followed by 8 uppercase Crockford base32 characters', () => {

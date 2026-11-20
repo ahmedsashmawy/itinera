@@ -1,6 +1,6 @@
-import { HotelFailure } from './hotel-failure';
-import { daysBetween, localDateTimeIn } from './inventory/nights';
-import { assertStayDates } from './stay-dates';
+import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
+import { daysBetween } from '../../../src/hotel-bookings/inventory/nights';
+import { assertStayDates } from '../../../src/hotel-bookings/stay-dates';
 
 function fieldOf(fn: () => unknown): string | undefined {
   try {
@@ -30,14 +30,6 @@ describe('assertStayDates', () => {
   it('rejects malformed and impossible dates', () => {
     expect(fieldOf(() => assertStayDates('2026-11-31', '2026-12-02', today))).toBe('checkIn');
     expect(fieldOf(() => assertStayDates('2026-11-20', '20/11/2026', today))).toBe('checkOut');
-  });
-});
-
-describe('localDateTimeIn', () => {
-  it("formats the hotel's wall clock with a 24-hour hour", () => {
-    const instant = new Date('2026-11-17T22:05:00Z');
-    expect(localDateTimeIn('Africa/Cairo', instant)).toBe('2026-11-18T00:05');
-    expect(localDateTimeIn('UTC', instant)).toBe('2026-11-17T22:05');
   });
 });
 

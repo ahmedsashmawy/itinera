@@ -1,9 +1,9 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Connection, Types } from 'mongoose';
 
-import { HotelFailure } from '../hotel-failure';
-import { addHotel, addRoom, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from '../testing/fixtures';
-import { HotelReservationsService } from './reservations.service';
+import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
+import { addHotel, addRoom, addUser, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from './fixtures';
+import { HotelReservationsService } from '../../../src/hotel-bookings/booking/reservations.service';
 
 jest.setTimeout(120_000);
 
@@ -31,7 +31,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await clearModels(models);
   kit = bookingKit(conn, models);
-  reservations = new HotelReservationsService(models.bookings, models.hotels, kit.bookingService);
+  reservations = new HotelReservationsService(models.bookings, models.hotels, models.users, kit.bookingService, kit.timezone);
 });
 
 async function failureOf(promise: Promise<unknown>): Promise<HotelFailure> {
@@ -138,6 +138,20 @@ describe('listForHotel (HTL-22)', () => {
     const other = await addHotel(models);
     expect((await failureOf(reservations.listForHotel(hotel._id, other._id))).code).toBe('FORBIDDEN');
     expect((await failureOf(reservations.listForHotel(hotel._id, undefined))).code).toBe('FORBIDDEN');
+  });
+
+  it('names the guest, and shows a deactivated guest as "Deleted user" without an email (ACC-12)', async () => {
+    const hotel = await addHotel(models);
+    await addUser(models, { _id: alice, name: 'Nour Hassan' });
+    await addUser(models, { _id: bob, name: 'Omar Adel', status: 'deactivated' });
+    await book(alice, hotel._id, '2030-05-01', '2030-05-03');
+    await book(bob, hotel._id, '2030-06-01', '2030-06-03');
+
+    const guests = (await reservations.listForHotel(hotel._id, hotel._id)).data.map((r) => r.guest);
+    expect(guests).toEqual([
+      { userId: String(alice), name: 'Nour Hassan', email: `${alice}@example.com` },
+      { userId: String(bob), name: 'Deleted user' },
+    ]);
   });
 
   it("shows guest, dates, rooms and status of this hotel's reservations only", async () => {

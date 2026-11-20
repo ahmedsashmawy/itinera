@@ -2,20 +2,24 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 
+import type { BookingStatus } from '../../common/enums/booking-status';
+import { buildPage, pageQuery, Paginated } from '../../common/pagination/pagination';
+import { TimezoneService } from '../../common/timezone/timezone.service';
+import { parseObjectId } from '../../common/validation/object-id';
+import { User } from '../../database/schemas/user.schema';
+import { displayUserName } from '../../modules/users/user-profile';
 import { CancellationQuote } from '../cancellation/refund';
-import { BookingGroup, HotelBookingStatus } from '../hotel-booking.enums';
+import { BookingGroup } from '../hotel-booking.constants';
 import { HOTEL_MODEL, hotelClock, HotelRecord } from '../hotel-fields';
 import { HotelFailure } from '../hotel-failure';
-import { toObjectId } from '../ids';
 import { isCalendarDate } from '../inventory/nights';
 import { groupBookings } from '../lifecycle';
-import { normalizePage, Page, PAGE_SIZE, pageOf, pageSkip } from '../pagination';
 import { HOTEL_BOOKING_MODEL, HotelBookingModel } from '../schemas/hotel-booking.schema';
 import { HotelBookingView, StoredBooking, toBookingView } from './booking-view';
 import { HotelBookingService } from './hotel-booking.service';
 
 export interface HotelReservationFilters {
-  status?: HotelBookingStatus;
+  status?: BookingStatus;
   /** Stays overlapping from..to, hotel-local calendar dates, inclusive. */
   from?: string;
   to?: string;
@@ -26,9 +30,9 @@ export interface HotelReservationFilters {
 export interface HotelReservationView {
   id: string;
   reference?: string;
-  status: HotelBookingStatus;
-  // TODO(P1): add the guest's name and email from users once P1's schema lands.
-  guest: { userId: string };
+  status: BookingStatus;
+  /** `name` is "Deleted user" for a deactivated account (ACC-12). */
+  guest: { userId: string; name: string; email?: string };
   checkIn: string;
   checkOut: string;
   rooms: Array<{ roomId: string; roomNumber: string; guests: { adults: number; children: number } }>;
@@ -41,7 +45,9 @@ export class HotelReservationsService {
   constructor(
     @InjectModel(HOTEL_BOOKING_MODEL) private readonly bookings: Model<HotelBookingModel>,
     @InjectModel(HOTEL_MODEL) private readonly hotels: Model<HotelRecord>,
+    @InjectModel(User.name) private readonly users: Model<User>,
     private readonly bookingService: HotelBookingService,
+    private readonly timezone: TimezoneService,
   ) {}
 
   /**
@@ -51,7 +57,7 @@ export class HotelReservationsService {
    */
   async listMine(userId: Types.ObjectId | string, now: Date = new Date()): Promise<Record<BookingGroup, HotelBookingView[]>> {
     const bookings = await this.bookings
-      .find({ userId: toObjectId(userId, 'userId') })
+      .find({ userId: parseObjectId(userId, 'userId') })
       .sort({ checkIn: 1, _id: 1 })
       .lean<StoredBooking[]>();
     const hotels = await this.hotelsById(bookings);
@@ -61,7 +67,7 @@ export class HotelReservationsService {
       const hotel = hotels.get(String(b.hotelId));
       return hotel ? hotelClock(hotel, b) : { timeZone: 'UTC' };
     };
-    const groups = groupBookings(bookings, clockOf, now);
+    const groups = groupBookings(bookings, clockOf, now, this.timezone);
     const view = (list: StoredBooking[]) => list.map((b) => toBookingView(b, hotels.get(String(b.hotelId))));
     return {
       upcoming: view(groups.upcoming),
@@ -89,14 +95,14 @@ export class HotelReservationsService {
   /**
    * HTL-22: only the moderator bound to this hotel. The caller passes the
    * moderator's assigned hotel id (ADR-0003: providerId on the user).
-   * TODO(P1): the controller fills `assignedHotelId` from the session.
+   * The controller (next batch) fills `assignedHotelId` from the session's providerId.
    */
   async listForHotel(
     hotelId: Types.ObjectId | string,
     assignedHotelId: Types.ObjectId | string | undefined,
     filters: HotelReservationFilters = {},
-  ): Promise<Page<HotelReservationView>> {
-    const id = toObjectId(hotelId, 'hotelId');
+  ): Promise<Paginated<HotelReservationView>> {
+    const id = parseObjectId(hotelId, 'hotelId');
     if (assignedHotelId === undefined || String(assignedHotelId) !== String(id)) {
       throw HotelFailure.forbidden('Only the moderator of this hotel can view its reservations.');
     }
@@ -117,28 +123,42 @@ export class HotelReservationsService {
       ...(filters.from !== undefined && { checkOut: { $gt: filters.from } }),
       ...(filters.to !== undefined && { checkIn: { $lte: filters.to } }),
     };
-    const page = normalizePage(filters.page);
+    const window = pageQuery({ page: filters.page });
     const total = await this.bookings.countDocuments(query);
     const rows = await this.bookings
       .find(query)
       .sort({ checkIn: 1, _id: 1 })
-      .skip(pageSkip(page))
-      .limit(PAGE_SIZE)
+      .skip(window.skip)
+      .limit(window.limit)
       .lean<StoredBooking[]>();
 
-    return pageOf(
+    const guests = await this.guestsById(rows.map((b) => b.userId));
+    return buildPage(
       rows.map((b) => ({
         id: String(b._id),
         ...(b.reference !== undefined && { reference: b.reference }),
         status: b.status,
-        guest: { userId: String(b.userId) },
+        guest: { userId: String(b.userId), ...(guests.get(String(b.userId)) ?? { name: 'Deleted user' }) },
         checkIn: b.checkIn,
         checkOut: b.checkOut,
         rooms: b.rooms.map((r) => ({ roomId: String(r.roomId), roomNumber: r.roomNumber, guests: r.guests })),
         totalMinor: b.totalMinor,
       })),
-      page,
       total,
+      window.page,
+    );
+  }
+
+  /** A deactivated guest shows as "Deleted user" and without an email, like everywhere else (ACC-12). */
+  private async guestsById(userIds: Types.ObjectId[]): Promise<Map<string, { name: string; email?: string }>> {
+    const users = await this.users
+      .find({ _id: { $in: userIds } }, { name: 1, email: 1, status: 1 })
+      .lean<Array<Pick<User, 'name' | 'email' | 'status'> & { _id: Types.ObjectId }>>();
+    return new Map(
+      users.map((user) => [
+        String(user._id),
+        { name: displayUserName(user), ...(user.status !== 'deactivated' && { email: user.email }) },
+      ]),
     );
   }
 

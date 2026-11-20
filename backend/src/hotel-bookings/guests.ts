@@ -1,4 +1,4 @@
-import { CHILD_MAX_AGE } from './hotel-booking.enums';
+import { CHILD_MAX_AGE } from './hotel-booking.constants';
 import { HotelFailure } from './hotel-failure';
 
 export interface RoomGuestAssignment {

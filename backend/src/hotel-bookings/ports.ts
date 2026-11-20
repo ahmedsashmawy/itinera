@@ -1,12 +1,10 @@
 import type { ClientSession, Types } from 'mongoose';
 
 /**
- * What the hotel booking lane needs from other lanes, as interfaces only.
- * The real implementations are bound to these tokens when the module is
- * registered; tests bind fakes.
+ * What the hotel booking lane needs from P7's payments module, as an interface
+ * only. TODO(P7): bind PAYMENTS_PORT to the payments module (PAY-01, PAY-03)
+ * when it lands; tests bind a fake.
  */
-
-/** TODO(P7): bind to the payments module (PAY-01, PAY-03). */
 export const PAYMENTS_PORT = Symbol('HotelPaymentsPort');
 
 export interface PaymentsPort {
@@ -27,24 +25,4 @@ export interface PaymentsPort {
    * booking with no intent yet is a no-op.
    */
   cancelPaymentIntent(bookingId: Types.ObjectId): Promise<void>;
-}
-
-/** TODO(P1): bind to NotificationWriter (`PLAN.md` 2.1 names P1 as its owner). */
-export const NOTIFICATIONS_PORT = Symbol('HotelNotificationsPort');
-
-/** `modules.md` 8: the notification types are a closed set; these are the two this lane sends. */
-export type HotelNotificationType = 'booking_confirmed' | 'booking_cancelled';
-
-/** `modules.md` 8: exactly these keys, no others. */
-export interface NotificationPayload {
-  reference?: string;
-  bookingType?: 'hotel';
-  bookingId?: string;
-  status?: string;
-  amountMinor?: number;
-  effectiveDate?: string;
-}
-
-export interface NotificationsPort {
-  notify(userId: Types.ObjectId, type: HotelNotificationType, payload: NotificationPayload): Promise<void>;
 }

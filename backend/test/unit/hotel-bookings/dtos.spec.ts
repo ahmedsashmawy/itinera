@@ -2,9 +2,9 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
-import { CreateHotelBookingDto } from './create-hotel-booking.dto';
-import { CreateReviewDto, ReplyToReviewDto } from './review.dto';
-import { SearchHotelsQueryDto } from './search-hotels.dto';
+import { CreateHotelBookingDto } from '../../../src/hotel-bookings/dto/create-hotel-booking.dto';
+import { CreateReviewDto, ReplyToReviewDto } from '../../../src/hotel-bookings/dto/review.dto';
+import { SearchHotelsQueryDto } from '../../../src/hotel-bookings/dto/search-hotels.dto';
 
 async function errorsOf<T extends object>(cls: new () => T, plain: object): Promise<string[]> {
   const errors = await validate(plainToInstance(cls, plain), { whitelist: true, forbidNonWhitelisted: true });

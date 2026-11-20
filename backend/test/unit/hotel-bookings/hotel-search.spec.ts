@@ -1,5 +1,5 @@
-import { HotelFailure } from '../hotel-failure';
-import { qualifyingRooms, rankHotels, SearchCandidate } from './hotel-search';
+import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
+import { qualifyingRooms, rankHotels, SearchCandidate } from '../../../src/hotel-bookings/search/hotel-search';
 
 const room = (maxOccupancy: number, pricePerNightMinor: number) => ({ maxOccupancy, pricePerNightMinor });
 const hotel = (hotelId: string, freeRooms: SearchCandidate['freeRooms'], ratingAvg = 0, ratingCount = 0): SearchCandidate => ({

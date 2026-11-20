@@ -6,10 +6,10 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { ClientSession, Connection, Model, Schema, Types } from 'mongoose';
 
-import { HotelFailure } from '../hotel-failure';
-import { HotelBookingModel, HotelBookingSchema } from '../schemas/hotel-booking.schema';
-import { RoomNightModel, RoomNightSchema } from '../schemas/room-night.schema';
-import { RoomInventoryService, RoomRecord } from './room-inventory.service';
+import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
+import { HotelBookingModel, HotelBookingSchema } from '../../../src/hotel-bookings/schemas/hotel-booking.schema';
+import { RoomNightModel, RoomNightSchema } from '../../../src/hotel-bookings/schemas/room-night.schema';
+import { RoomInventoryService, RoomRecord } from '../../../src/hotel-bookings/inventory/room-inventory.service';
 
 jest.setTimeout(120_000);
 
