@@ -52,7 +52,8 @@ import { HotelSearchService } from './search/hotel-search.service';
     // TODO(P7): bind PAYMENTS_PORT to the payments module.
     { provide: PAYMENTS_PORT, useClass: PaymentsUnavailableAdapter },
   ],
-  // RoomInventoryService and RoomOccupancyAdapter for P5's ROOM_OCCUPANCY; HotelBookingService for P7's confirm.
-  exports: [RoomInventoryService, RoomOccupancyAdapter, HotelBookingService],
+  // RoomInventoryService and RoomOccupancyAdapter for P5's ROOM_OCCUPANCY;
+  // HotelBookingService for P7's confirm; HotelSearchService for P8's ITN-25.
+  exports: [RoomInventoryService, RoomOccupancyAdapter, HotelBookingService, HotelSearchService],
 })
 export class HotelBookingsModule {}
