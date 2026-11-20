@@ -48,7 +48,7 @@ describe('isRoomOpenForStay', () => {
     expect(isRoomOpenForStay({ ...open, blocked: [{ from: '2026-11-24', to: '2026-11-26' }] }, stay)).toBe(true);
   });
   it('a room with no window is not open', () => {
-    expect(isRoomOpenForStay({ isActive: true }, stay)).toBe(false);
+    expect(isRoomOpenForStay({ isActive: true, availability: [], blocked: [] }, stay)).toBe(false);
   });
   it('a zero-night stay never matches a room', () => {
     expect(isRoomOpenForStay(open, [])).toBe(false);

@@ -2,7 +2,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Connection, Types } from 'mongoose';
 
 import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
-import { addHotel, addRoom, addUser, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from './fixtures';
+import { accessService, addHotel, addModerator, addRoom, addUser, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from './fixtures';
 import { HotelReservationsService } from '../../../src/hotel-bookings/booking/reservations.service';
 
 jest.setTimeout(120_000);
@@ -31,7 +31,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await clearModels(models);
   kit = bookingKit(conn, models);
-  reservations = new HotelReservationsService(models.bookings, models.hotels, models.users, kit.bookingService, kit.timezone);
+  reservations = new HotelReservationsService(models.bookings, models.hotels, models.users, kit.bookingService, kit.timezone, accessService(models));
 });
 
 async function failureOf(promise: Promise<unknown>): Promise<HotelFailure> {
@@ -136,8 +136,17 @@ describe('listForHotel (HTL-22)', () => {
   it('a moderator of another hotel is refused', async () => {
     const hotel = await addHotel(models);
     const other = await addHotel(models);
-    expect((await failureOf(reservations.listForHotel(hotel._id, other._id))).code).toBe('FORBIDDEN');
-    expect((await failureOf(reservations.listForHotel(hotel._id, undefined))).code).toBe('FORBIDDEN');
+    const otherModerator = await addModerator(models, other._id);
+    // P5's HotelAccessService raises AppError, not HotelFailure.
+    await expect(reservations.listForHotel(String(hotel._id), otherModerator)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const guest = { ...otherModerator, userId: String(alice), role: 'user' as const };
+    await expect(reservations.listForHotel(String(hotel._id), guest)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('an unknown hotel is NOT_FOUND before ownership is judged', async () => {
+    const hotel = await addHotel(models);
+    const mod = await addModerator(models, hotel._id);
+    await expect(reservations.listForHotel(String(new Types.ObjectId()), mod)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('names the guest, and shows a deactivated guest as "Deleted user" without an email (ACC-12)', async () => {
@@ -147,7 +156,7 @@ describe('listForHotel (HTL-22)', () => {
     await book(alice, hotel._id, '2030-05-01', '2030-05-03');
     await book(bob, hotel._id, '2030-06-01', '2030-06-03');
 
-    const guests = (await reservations.listForHotel(hotel._id, hotel._id)).data.map((r) => r.guest);
+    const guests = (await reservations.listForHotel(String(hotel._id), await addModerator(models, hotel._id))).data.map((r) => r.guest);
     expect(guests).toEqual([
       { userId: String(alice), name: 'Nour Hassan', email: `${alice}@example.com` },
       { userId: String(bob), name: 'Deleted user' },
@@ -160,7 +169,7 @@ describe('listForHotel (HTL-22)', () => {
     const id = await book(alice, hotel._id, '2030-05-01', '2030-05-03');
     await book(bob, other._id, '2030-05-01', '2030-05-03');
 
-    const page = await reservations.listForHotel(hotel._id, String(hotel._id));
+    const page = await reservations.listForHotel(String(hotel._id), await addModerator(models, hotel._id));
     expect(page.meta).toEqual({ page: 1, limit: 10, total: 1, totalPages: 1 });
     expect(page.data[0]).toMatchObject({
       id,
@@ -176,13 +185,13 @@ describe('listForHotel (HTL-22)', () => {
     const may = await book(alice, hotel._id, '2030-05-01', '2030-05-03');
     const june = await book(alice, hotel._id, '2030-06-01', '2030-06-03', { confirm: false });
 
-    const byStatus = await reservations.listForHotel(hotel._id, hotel._id, { status: 'pending_payment' });
+    const byStatus = await reservations.listForHotel(String(hotel._id), await addModerator(models, hotel._id), { status: 'pending_payment' });
     expect(byStatus.data.map((r) => r.id)).toEqual([june]);
 
     // The May stay's last night is 05-02; it checks out on 05-03, so a range starting on 05-03 does not include it.
-    const byDates = await reservations.listForHotel(hotel._id, hotel._id, { from: '2030-05-02', to: '2030-05-31' });
+    const byDates = await reservations.listForHotel(String(hotel._id), await addModerator(models, hotel._id), { from: '2030-05-02', to: '2030-05-31' });
     expect(byDates.data.map((r) => r.id)).toEqual([may]);
-    const afterCheckout = await reservations.listForHotel(hotel._id, hotel._id, { from: '2030-05-03', to: '2030-05-31' });
+    const afterCheckout = await reservations.listForHotel(String(hotel._id), await addModerator(models, hotel._id), { from: '2030-05-03', to: '2030-05-31' });
     expect(afterCheckout.data).toEqual([]);
   });
 
@@ -192,9 +201,9 @@ describe('listForHotel (HTL-22)', () => {
       const d = String(day).padStart(2, '0');
       await book(alice, hotel._id, `2030-05-${d}`, `2030-05-${String(day + 1).padStart(2, '0')}`, { confirm: false });
     }
-    const first = await reservations.listForHotel(hotel._id, hotel._id, { page: 1 });
-    const second = await reservations.listForHotel(hotel._id, hotel._id, { page: 2 });
-    const third = await reservations.listForHotel(hotel._id, hotel._id, { page: 3 });
+    const first = await reservations.listForHotel(String(hotel._id), await addModerator(models, hotel._id), { page: 1 });
+    const second = await reservations.listForHotel(String(hotel._id), await addModerator(models, hotel._id), { page: 2 });
+    const third = await reservations.listForHotel(String(hotel._id), await addModerator(models, hotel._id), { page: 3 });
     expect(first.data).toHaveLength(10);
     expect(second.data).toHaveLength(2);
     expect(second.meta).toEqual({ page: 2, limit: 10, total: 12, totalPages: 2 });
@@ -203,7 +212,7 @@ describe('listForHotel (HTL-22)', () => {
 
   it('rejects a reversed date range', async () => {
     const hotel = await addHotel(models);
-    const failure = await failureOf(reservations.listForHotel(hotel._id, hotel._id, { from: '2030-06-01', to: '2030-05-01' }));
+    const failure = await failureOf(reservations.listForHotel(String(hotel._id), await addModerator(models, hotel._id), { from: '2030-06-01', to: '2030-05-01' }));
     expect(failure.code).toBe('VALIDATION_FAILED');
   });
 });

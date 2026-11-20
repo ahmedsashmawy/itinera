@@ -3,7 +3,7 @@ import mongoose, { Connection, Types } from 'mongoose';
 
 import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
 import { HotelRecord } from '../../../src/hotel-bookings/hotel-fields';
-import { addHotel, addRoom, addUser, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from './fixtures';
+import { accessService, addHotel, addModerator, addRoom, addUser, BookingTestKit, bookingKit, clearModels, registerModels, TestModels } from './fixtures';
 import { HotelReviewsService } from '../../../src/hotel-bookings/reviews/reviews.service';
 
 jest.setTimeout(120_000);
@@ -16,7 +16,6 @@ let reviews: HotelReviewsService;
 
 const alice = new Types.ObjectId();
 const bob = new Types.ObjectId();
-const moderator = new Types.ObjectId();
 const AFTER_STAYS = new Date('2031-01-01T00:00:00Z');
 
 beforeAll(async () => {
@@ -33,7 +32,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await clearModels(models);
   kit = bookingKit(conn, models);
-  reviews = new HotelReviewsService(models.reviews, models.hotels, models.users, kit.bookingService, kit.transactions);
+  reviews = new HotelReviewsService(models.reviews, models.hotels, models.users, kit.bookingService, kit.transactions, accessService(models));
 });
 
 async function failureOf(promise: Promise<unknown>): Promise<HotelFailure> {
@@ -220,23 +219,26 @@ describe('replyToReview (HTL-26, bonus)', () => {
   it("the hotel's moderator replies once; a second reply is refused", async () => {
     const hotel = await addHotel(models);
     const review = await reviews.createReview(await confirmedStay(alice, hotel), alice, { rating: 5 }, AFTER_STAYS);
-    const replied = await reviews.replyToReview(review.id, moderator, hotel._id, '  Thank you!  ');
+    const replied = await reviews.replyToReview(review.id, await addModerator(models, hotel._id), '  Thank you!  ');
     expect(replied.reply?.body).toBe('Thank you!');
-    expect((await failureOf(reviews.replyToReview(review.id, moderator, hotel._id, 'Again'))).code).toBe('DUPLICATE');
+    expect((await failureOf(reviews.replyToReview(review.id, await addModerator(models, hotel._id), 'Again'))).code).toBe('DUPLICATE');
   });
 
   it("a moderator of another hotel cannot reply", async () => {
     const hotel = await addHotel(models);
     const other = await addHotel(models);
     const review = await reviews.createReview(await confirmedStay(alice, hotel), alice, { rating: 5 }, AFTER_STAYS);
-    expect((await failureOf(reviews.replyToReview(review.id, moderator, other._id, 'Hi'))).code).toBe('FORBIDDEN');
+    // P5's HotelAccessService raises AppError, not HotelFailure.
+    await expect(reviews.replyToReview(review.id, await addModerator(models, other._id), 'Hi')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
   });
 
   it('rejects an empty or over-long reply', async () => {
     const hotel = await addHotel(models);
     const review = await reviews.createReview(await confirmedStay(alice, hotel), alice, { rating: 5 }, AFTER_STAYS);
-    expect((await failureOf(reviews.replyToReview(review.id, moderator, hotel._id, '   '))).code).toBe('VALIDATION_FAILED');
-    expect((await failureOf(reviews.replyToReview(review.id, moderator, hotel._id, 'x'.repeat(501)))).code).toBe(
+    expect((await failureOf(reviews.replyToReview(review.id, await addModerator(models, hotel._id), '   '))).code).toBe('VALIDATION_FAILED');
+    expect((await failureOf(reviews.replyToReview(review.id, await addModerator(models, hotel._id), 'x'.repeat(501)))).code).toBe(
       'VALIDATION_FAILED',
     );
   });
@@ -244,10 +246,10 @@ describe('replyToReview (HTL-26, bonus)', () => {
   it('a hidden review cannot be replied to, and its reply is hidden with it in the list', async () => {
     const hotel = await addHotel(models);
     const review = await reviews.createReview(await confirmedStay(alice, hotel), alice, { rating: 5 }, AFTER_STAYS);
-    await reviews.replyToReview(review.id, moderator, hotel._id, 'Thanks');
+    await reviews.replyToReview(review.id, await addModerator(models, hotel._id), 'Thanks');
     await models.reviews.updateOne({ _id: review.id }, { $set: { isHidden: true } });
 
     expect((await reviews.listHotelReviews(hotel._id)).data).toEqual([]);
-    expect((await failureOf(reviews.replyToReview(review.id, moderator, hotel._id, 'Again'))).code).toBe('NOT_FOUND');
+    expect((await failureOf(reviews.replyToReview(review.id, await addModerator(models, hotel._id), 'Again'))).code).toBe('NOT_FOUND');
   });
 });

@@ -2,17 +2,19 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 
+import type { AuthContext } from '../../common/auth/auth.decorators';
 import type { BookingStatus } from '../../common/enums/booking-status';
 import { buildPage, pageQuery, Paginated } from '../../common/pagination/pagination';
 import { TimezoneService } from '../../common/timezone/timezone.service';
 import { parseObjectId } from '../../common/validation/object-id';
 import { User } from '../../database/schemas/user.schema';
+import { HotelAccessService } from '../../modules/hotels/hotel-access.service';
 import { displayUserName } from '../../modules/users/user-profile';
 import { CancellationQuote } from '../cancellation/refund';
 import { BookingGroup } from '../hotel-booking.constants';
 import { HOTEL_MODEL, hotelClock, HotelRecord } from '../hotel-fields';
 import { HotelFailure } from '../hotel-failure';
-import { isCalendarDate } from '../inventory/nights';
+import { isCalendarDate } from '../../modules/hotels/date-ranges';
 import { groupBookings } from '../lifecycle';
 import { HOTEL_BOOKING_MODEL, HotelBookingModel } from '../schemas/hotel-booking.schema';
 import { HotelBookingView, StoredBooking, toBookingView } from './booking-view';
@@ -48,6 +50,7 @@ export class HotelReservationsService {
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly bookingService: HotelBookingService,
     private readonly timezone: TimezoneService,
+    private readonly access: HotelAccessService,
   ) {}
 
   /**
@@ -93,19 +96,16 @@ export class HotelReservationsService {
   }
 
   /**
-   * HTL-22: only the moderator bound to this hotel. The caller passes the
-   * moderator's assigned hotel id (ADR-0003: providerId on the user).
-   * The controller (next batch) fills `assignedHotelId` from the session's providerId.
+   * HTL-22: only the moderator bound to this hotel (P5's HotelAccessService reads
+   * the binding from the user, ADR-0003): an unknown hotel is NOT_FOUND, another
+   * hotel's moderator FORBIDDEN.
    */
   async listForHotel(
-    hotelId: Types.ObjectId | string,
-    assignedHotelId: Types.ObjectId | string | undefined,
+    hotelId: string,
+    auth: AuthContext,
     filters: HotelReservationFilters = {},
   ): Promise<Paginated<HotelReservationView>> {
-    const id = parseObjectId(hotelId, 'hotelId');
-    if (assignedHotelId === undefined || String(assignedHotelId) !== String(id)) {
-      throw HotelFailure.forbidden('Only the moderator of this hotel can view its reservations.');
-    }
+    const { _id: id } = await this.access.requireOwnedHotel(hotelId, auth);
     if (filters.from !== undefined && !isCalendarDate(filters.from)) {
       throw HotelFailure.validation('from', 'must be a YYYY-MM-DD calendar date');
     }

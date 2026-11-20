@@ -1,31 +1,18 @@
 import type { Types } from 'mongoose';
 
+import { Hotel } from '../database/schemas/hotel-catalog.schema';
 import type { CancellationTier } from './cancellation/refund';
 import type { HotelClock } from './lifecycle';
 
 /**
- * Every hotel field this lane reads or writes, in one place, because P5 owns
- * the `hotels` schema and has not merged it. Field names follow
- * `data-model.md` 10; when P5's schema lands, only this file changes.
+ * Every hotel field this lane reads or writes, in one place. The schema is P5's
+ * (`hotel-catalog.schema.ts`, registered by HotelsModule), so a rename there
+ * changes only this file.
  */
+export const HOTEL_MODEL = Hotel.name;
 
-// ASSUMPTION(P5): P5 registers the hotels collection under this model name.
-export const HOTEL_MODEL = 'Hotel';
-
-// ASSUMPTION(P5): field names and types as in data-model.md 10.
-export interface HotelRecord {
-  _id: Types.ObjectId;
-  name: string;
-  cityId: string;
-  countryCode: string;
-  timeZone: string;
-  checkOutTime?: string;
-  isActive: boolean;
-  ratingAvg: number;
-  ratingCount: number;
-  cancellationTiers?: CancellationTier[];
-  photos?: string[];
-}
+/** A lean `hotels` document. */
+export type HotelRecord = Hotel & { _id: Types.ObjectId };
 
 /** HTL-11, PLAN 6: a deactivated hotel is hidden from search and cannot be booked. */
 export function isHotelActive(hotel: HotelRecord): boolean {
@@ -55,7 +42,7 @@ export function cancellationTiers(
   hotel: HotelRecord,
   booking: { policySnapshot?: { cancellationTiers?: CancellationTier[] } },
 ): CancellationTier[] {
-  return booking.policySnapshot?.cancellationTiers ?? hotel.cancellationTiers ?? [];
+  return booking.policySnapshot?.cancellationTiers ?? hotel.cancellationTiers;
 }
 
 /** HTL-23: the update that stores a recalculated rating on the hotel. */
@@ -65,5 +52,5 @@ export function hotelRatingUpdate(ratingAvg: number, ratingCount: number): Recor
 
 /** HTL-11 result card photo (GEN-08 stores the URLs). */
 export function hotelPhoto(hotel: HotelRecord): string | undefined {
-  return hotel.photos?.[0];
+  return hotel.photos[0];
 }

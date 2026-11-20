@@ -1,5 +1,6 @@
 import { HotelFailure } from './hotel-failure';
-import { expandNights, isCalendarDate } from './inventory/nights';
+import { isCalendarDate } from '../modules/hotels/date-ranges';
+import { expandNights } from './inventory/nights';
 
 /**
  * HTL-11, HTL-15, HTL-18: check-out after check-in, and check-in not in the past

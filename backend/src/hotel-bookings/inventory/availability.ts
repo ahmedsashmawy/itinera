@@ -1,5 +1,6 @@
+import type { Room } from '../../database/schemas/hotel-catalog.schema';
+import { isOpenOn } from '../../modules/hotels/date-ranges';
 import type { RoomNightState } from '../hotel-booking.constants';
-import { DateRange, rangeContainsNight } from './nights';
 
 /**
  * The one definition of "occupied" (`PLAN.md` 8.3, `modules.md` 4).
@@ -19,22 +20,14 @@ export function occupiedFilter(now: Date): Record<string, unknown> {
   return { $or: [{ state: 'booked' }, { state: 'held', expiresAt: { $gt: now } }] };
 }
 
-/** The room fields availability reads (`data-model.md` 11, schema owner P5). */
-export interface RoomAvailabilityFields {
-  isActive: boolean;
-  availability?: DateRange[];
-  blocked?: DateRange[];
-}
-
 /**
- * Active, inside an availability window and outside every blocked range on
+ * Active and open (P5's `isOpenOn`: inside a window, outside every block) on
  * **every** night. A room free on three of four nights is not free.
  */
-export function isRoomOpenForStay(room: RoomAvailabilityFields, nights: readonly string[]): boolean {
+export function isRoomOpenForStay(
+  room: Pick<Room, 'isActive' | 'availability' | 'blocked'>,
+  nights: readonly string[],
+): boolean {
   if (!room.isActive || nights.length === 0) return false;
-  return nights.every(
-    (night) =>
-      (room.availability ?? []).some((window) => rangeContainsNight(window, night)) &&
-      !(room.blocked ?? []).some((range) => rangeContainsNight(range, night)),
-  );
+  return nights.every((night) => isOpenOn(room, night));
 }

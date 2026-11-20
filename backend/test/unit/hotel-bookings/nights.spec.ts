@@ -1,4 +1,5 @@
-import { expandNights, isCalendarDate, rangeContainsNight } from '../../../src/hotel-bookings/inventory/nights';
+// isCalendarDate and rangeContainsNight are P5's (date-ranges.ts), pinned by test/unit/hotels/date-ranges.spec.ts.
+import { daysBetween, expandNights } from '../../../src/hotel-bookings/inventory/nights';
 
 describe('expandNights', () => {
   it('returns one entry per night, check-out excluded', () => {
@@ -18,27 +19,8 @@ describe('expandNights', () => {
   });
 });
 
-describe('isCalendarDate', () => {
-  it.each(['2026-11-20', '2028-02-29'])('accepts %s', (value) => {
-    expect(isCalendarDate(value)).toBe(true);
-  });
-  it.each(['2026-11-31', '2026-2-01', '20/11/2026', '', 20261120])('rejects %p', (value) => {
-    expect(isCalendarDate(value)).toBe(false);
-  });
-});
-
-describe('rangeContainsNight', () => {
-  const range = { from: '2026-11-20', to: '2026-11-23' };
-  it('contains its first night', () => {
-    expect(rangeContainsNight(range, '2026-11-20')).toBe(true);
-  });
-  it('contains its last night before `to`', () => {
-    expect(rangeContainsNight(range, '2026-11-22')).toBe(true);
-  });
-  it('excludes `to` itself, like a check-out (OQ-9 proposal)', () => {
-    expect(rangeContainsNight(range, '2026-11-23')).toBe(false);
-  });
-  it('excludes the night before `from`', () => {
-    expect(rangeContainsNight(range, '2026-11-19')).toBe(false);
+describe('daysBetween', () => {
+  it('rejects impossible dates instead of returning NaN', () => {
+    expect(() => daysBetween('2026-11-20', '2026-02-30')).toThrow('Invalid calendar date');
   });
 });

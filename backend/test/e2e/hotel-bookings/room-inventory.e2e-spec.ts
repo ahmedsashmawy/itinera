@@ -4,28 +4,15 @@
  * index are the behaviour under test. Needs `mongodb-memory-server`.
  */
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import mongoose, { ClientSession, Connection, Model, Schema, Types } from 'mongoose';
+import mongoose, { ClientSession, Connection, Model, Types } from 'mongoose';
 
+import { RoomSchema } from '../../../src/database/schemas/hotel-catalog.schema';
 import { HotelFailure } from '../../../src/hotel-bookings/hotel-failure';
 import { HotelBookingModel, HotelBookingSchema } from '../../../src/hotel-bookings/schemas/hotel-booking.schema';
 import { RoomNightModel, RoomNightSchema } from '../../../src/hotel-bookings/schemas/room-night.schema';
-import { RoomInventoryService, RoomRecord } from '../../../src/hotel-bookings/inventory/room-inventory.service';
+import { ROOM_MODEL, RoomInventoryService, RoomRecord } from '../../../src/hotel-bookings/inventory/room-inventory.service';
 
 jest.setTimeout(120_000);
-
-// Stand-in for P5's rooms schema, limited to the fields data-model.md 11 fixes.
-const RoomTestSchema = new Schema({
-  hotelId: { type: Schema.Types.ObjectId, required: true },
-  roomNumber: String,
-  type: String,
-  beds: Number,
-  maxOccupancy: Number,
-  pricePerNightMinor: Number,
-  isActive: { type: Boolean, default: true },
-  availability: [{ _id: false, from: String, to: String }],
-  blocked: [{ _id: false, from: String, to: String, reason: String }],
-  everReserved: { type: Boolean, default: false },
-});
 
 let replSet: MongoMemoryReplSet;
 let conn: Connection;
@@ -43,7 +30,7 @@ beforeAll(async () => {
   conn = await mongoose.createConnection(replSet.getUri('inventory_test')).asPromise();
   roomNights = conn.model<RoomNightModel>('RoomNight', RoomNightSchema);
   bookings = conn.model<HotelBookingModel>('HotelBooking', HotelBookingSchema);
-  rooms = conn.model<RoomRecord>('Room', RoomTestSchema);
+  rooms = conn.model(ROOM_MODEL, RoomSchema) as unknown as Model<RoomRecord>;
   // Collections and indexes must exist before a transaction writes to them.
   await Promise.all([roomNights.createCollection(), bookings.createCollection(), rooms.createCollection()]);
   await Promise.all([roomNights.syncIndexes(), bookings.syncIndexes()]);

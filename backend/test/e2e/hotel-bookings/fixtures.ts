@@ -1,13 +1,14 @@
 /**
  * Test support for the hotel booking services: model registration on a test
- * connection, the real shared primitives (TransactionRunner, TimezoneService,
- * NotificationWriter), stand-ins for P5's hotels and rooms schemas, and a
- * fake for P7's payments port. The specs start the in-memory replica set themselves.
+ * connection (P5's real hotels and rooms schemas), the real shared primitives
+ * (TransactionRunner, TimezoneService, NotificationWriter), and a fake for P7's
+ * payments port. The specs start the in-memory replica set themselves.
  */
-import { ClientSession, Connection, Model, Schema, Types } from 'mongoose';
+import { ClientSession, Connection, Model, Types } from 'mongoose';
 
 import { TimezoneService } from '../../../src/common/timezone/timezone.service';
 import { TransactionRunner } from '../../../src/common/transactions/transaction-runner.service';
+import { HotelSchema, RoomSchema } from '../../../src/database/schemas/hotel-catalog.schema';
 import { Notification, NotificationDocument, NotificationSchema } from '../../../src/database/schemas/notification.schema';
 import { User, UserSchema } from '../../../src/database/schemas/user.schema';
 import { HotelBookingService } from '../../../src/hotel-bookings/booking/hotel-booking.service';
@@ -18,33 +19,8 @@ import { HOTEL_BOOKING_MODEL, HotelBookingModel, HotelBookingSchema } from '../.
 import { REVIEW_MODEL, ReviewModel, ReviewSchema } from '../../../src/hotel-bookings/schemas/review.schema';
 import { ROOM_NIGHT_MODEL, RoomNightModel, RoomNightSchema } from '../../../src/hotel-bookings/schemas/room-night.schema';
 import { NotificationWriter } from '../../../src/modules/notifications/notification-writer.service';
-
-// TODO(P5): replace with P5's hotels and rooms schemas once merged. Limited to the fields data-model.md 10 and 11 fix.
-const HotelTestSchema = new Schema({
-  name: String,
-  cityId: String,
-  countryCode: String,
-  timeZone: { type: String, default: 'UTC' },
-  checkOutTime: String,
-  isActive: { type: Boolean, default: true },
-  ratingAvg: { type: Number, default: 0 },
-  ratingCount: { type: Number, default: 0 },
-  cancellationTiers: [{ _id: false, daysBefore: Number, refundPercent: Number }],
-  photos: [String],
-});
-
-const RoomTestSchema = new Schema({
-  hotelId: { type: Schema.Types.ObjectId, required: true },
-  roomNumber: String,
-  type: String,
-  beds: Number,
-  maxOccupancy: Number,
-  pricePerNightMinor: Number,
-  isActive: { type: Boolean, default: true },
-  availability: [{ _id: false, from: String, to: String }],
-  blocked: [{ _id: false, from: String, to: String, reason: String }],
-  everReserved: { type: Boolean, default: false },
-});
+import { HotelAccessService } from '../../../src/modules/hotels/hotel-access.service';
+import type { AuthContext } from '../../../src/common/auth/auth.decorators';
 
 export interface TestModels {
   bookings: Model<HotelBookingModel>;
@@ -62,8 +38,9 @@ export async function registerModels(conn: Connection): Promise<TestModels> {
     bookings: conn.model<HotelBookingModel>(HOTEL_BOOKING_MODEL, HotelBookingSchema),
     roomNights: conn.model<RoomNightModel>(ROOM_NIGHT_MODEL, RoomNightSchema),
     reviews: conn.model<ReviewModel>(REVIEW_MODEL, ReviewSchema),
-    hotels: conn.model<HotelRecord>(HOTEL_MODEL, HotelTestSchema),
-    rooms: conn.model<RoomRecord>(ROOM_MODEL, RoomTestSchema),
+    // Typed as lean records, the shape the services inject them as.
+    hotels: conn.model(HOTEL_MODEL, HotelSchema) as unknown as Model<HotelRecord>,
+    rooms: conn.model(ROOM_MODEL, RoomSchema) as unknown as Model<RoomRecord>,
     users: conn.model<User>(User.name, UserSchema),
     // NotificationWriter types its model as Model<NotificationDocument>, as P1's own writers.spec does.
     notifications: conn.model(Notification.name, NotificationSchema) as unknown as Model<NotificationDocument>,
@@ -149,9 +126,11 @@ export async function addUser(
 export async function addHotel(models: TestModels, overrides: Partial<HotelRecord> = {}): Promise<HotelRecord> {
   const doc = await models.hotels.create({
     name: 'Nile View',
+    address: '1 Corniche El Nil',
     cityId: 'cairo',
     countryCode: 'EG',
     timeZone: 'UTC',
+    starClass: 4,
     checkOutTime: '12:00',
     isActive: true,
     ratingAvg: 0,
@@ -187,4 +166,24 @@ export async function addRoom(
     ...overrides,
   });
   return doc.toObject() as RoomRecord;
+}
+
+/** P5's moderator check over the test models (HTL-22, HTL-26). */
+export function accessService(models: TestModels): HotelAccessService {
+  return new HotelAccessService(models.hotels as unknown as ConstructorParameters<typeof HotelAccessService>[0], models.users);
+}
+
+/** A moderator bound to `hotelId` (ADR-0003: providerType/providerId on the user), as the session sees them. */
+export async function addModerator(models: TestModels, hotelId: Types.ObjectId): Promise<AuthContext> {
+  const _id = new Types.ObjectId();
+  await models.users.collection.insertOne({
+    _id,
+    name: 'Hotel Moderator',
+    email: `${_id}@example.com`,
+    status: 'active',
+    role: 'moderator',
+    providerType: 'hotel',
+    providerId: hotelId,
+  });
+  return { userId: String(_id), sessionId: 'test-session', role: 'moderator', mustChangePassword: false };
 }

@@ -7,8 +7,11 @@ import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { parseObjectId } from '../../common/validation/object-id';
 import { HOTEL_BOOKING_MODEL, HotelBookingModel } from '../schemas/hotel-booking.schema';
 import { ROOM_NIGHT_MODEL, RoomNightModel } from '../schemas/room-night.schema';
+import { Room } from '../../database/schemas/hotel-catalog.schema';
+import { isCalendarDate } from '../../modules/hotels/date-ranges';
+import type { OccupiedNight } from '../../modules/hotels/ports/room-occupancy.port';
 import { isRoomOpenForStay, occupiedFilter } from './availability';
-import { DateRange, expandNights, isCalendarDate } from './nights';
+import { expandNights } from './nights';
 
 /**
  * Room inventory — `docs/design/modules.md` 4, owner P6. The only code that
@@ -26,23 +29,11 @@ import { DateRange, expandNights, isCalendarDate } from './nights';
  *   has no `{bookingId}` index on this collection.
  */
 
-// ASSUMPTION(P5): P5 registers the rooms collection under this model name.
-export const ROOM_MODEL = 'Room';
+/** P5's `rooms` model, registered and exported by HotelsModule. */
+export const ROOM_MODEL = Room.name;
 
-/** The part of `rooms` this module reads (`data-model.md` 11, schema owner P5). */
-export interface RoomRecord {
-  _id: Types.ObjectId;
-  hotelId: Types.ObjectId;
-  roomNumber: string;
-  type: string;
-  beds: number;
-  maxOccupancy: number;
-  pricePerNightMinor: number;
-  isActive: boolean;
-  availability: DateRange[];
-  blocked: Array<DateRange & { reason?: string }>;
-  everReserved?: boolean;
-}
+/** A lean `rooms` document. */
+export type RoomRecord = Room & { _id: Types.ObjectId };
 
 export interface Stay {
   roomId: Types.ObjectId | string;
@@ -231,6 +222,46 @@ export class RoomInventoryService {
       else result.set(key, [room]);
     }
     return result;
+  }
+
+  /**
+   * HTL-05/06/08: every occupied night of the hotel's rooms in `[from, to)`, with
+   * the booking reference once confirmed. A range query, not an expansion, because
+   * P5 asks with an open-ended `to` when checking that a room has nothing ahead.
+   */
+  async occupiedNights(
+    hotelId: Types.ObjectId | string,
+    from: string,
+    to: string,
+    session: ClientSession | null,
+  ): Promise<OccupiedNight[]> {
+    const rows = await this.roomNights
+      .find(
+        { hotelId: parseObjectId(hotelId, 'hotelId'), date: { $gte: from, $lt: to }, ...occupiedFilter(new Date()) },
+        { roomId: 1, date: 1, state: 1, bookingId: 1 },
+      )
+      .sort({ date: 1, roomId: 1 })
+      .session(session)
+      .lean<Array<Pick<RoomNightModel, 'roomId' | 'date' | 'state' | 'bookingId'>>>();
+    if (rows.length === 0) return [];
+
+    const bookingIds = [...new Set(rows.map((row) => String(row.bookingId)))];
+    const referenced = await this.bookings
+      .find({ _id: { $in: bookingIds }, reference: { $exists: true } }, { reference: 1 })
+      .session(session)
+      .lean<Array<{ _id: Types.ObjectId; reference: string }>>();
+    const referenceOf = new Map(referenced.map((booking) => [String(booking._id), booking.reference]));
+
+    return rows.map((row) => {
+      const reference = referenceOf.get(String(row.bookingId));
+      return {
+        roomId: String(row.roomId),
+        date: row.date,
+        state: row.state,
+        bookingId: String(row.bookingId),
+        ...(reference !== undefined && { reference }),
+      };
+    });
   }
 
   private async loadBooking(bookingId: Types.ObjectId, session: ClientSession): Promise<BookingKeys> {

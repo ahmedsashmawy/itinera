@@ -2,11 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 
+import type { AuthContext } from '../../common/auth/auth.decorators';
 import { extractDuplicateFields, isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { buildPage, pageQuery, Paginated } from '../../common/pagination/pagination';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import { parseObjectId } from '../../common/validation/object-id';
 import { User } from '../../database/schemas/user.schema';
+import { HotelAccessService } from '../../modules/hotels/hotel-access.service';
 import { displayUserName } from '../../modules/users/user-profile';
 import { HotelBookingService } from '../booking/hotel-booking.service';
 import { StoredBooking } from '../booking/booking-view';
@@ -93,6 +95,7 @@ export class HotelReviewsService {
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly bookingService: HotelBookingService,
     private readonly transactions: TransactionRunner,
+    private readonly access: HotelAccessService,
   ) {}
 
   /**
@@ -209,14 +212,13 @@ export class HotelReviewsService {
   }
 
   /**
-   * HTL-26 (bonus): one reply, by the moderator of the review's hotel.
-   * The controller (next batch) passes the moderator's id and providerId from the session.
+   * HTL-26 (bonus): one reply, by the moderator bound to the review's hotel
+   * (P5's HotelAccessService reads the binding from the user, ADR-0003).
    * A hidden review cannot be seen by the moderator, so it is NOT_FOUND; its reply hides with it.
    */
   async replyToReview(
     reviewId: Types.ObjectId | string,
-    moderatorId: Types.ObjectId | string,
-    assignedHotelId: Types.ObjectId | string | undefined,
+    auth: AuthContext,
     body: string,
     now: Date = new Date(),
   ): Promise<ReviewView> {
@@ -227,15 +229,13 @@ export class HotelReviewsService {
     const id = parseObjectId(reviewId, 'reviewId');
     const review = await this.reviews.findOne({ _id: id, isHidden: false }).lean<StoredReview>();
     if (!review) throw HotelFailure.notFound('Review');
-    if (assignedHotelId === undefined || String(assignedHotelId) !== String(review.hotelId)) {
-      throw HotelFailure.forbidden('Only the moderator of this hotel can reply to its reviews.');
-    }
+    await this.access.requireOwnedHotel(String(review.hotelId), auth);
 
     // Conditional on no reply yet, so two concurrent replies cannot both land.
     const updated = await this.reviews
       .findOneAndUpdate(
         { _id: id, reply: null },
-        { $set: { reply: { body: text, moderatorId: parseObjectId(moderatorId, 'moderatorId'), at: now } } },
+        { $set: { reply: { body: text, moderatorId: parseObjectId(auth.userId, 'moderatorId'), at: now } } },
         { new: true, runValidators: true },
       )
       .lean<StoredReview>();

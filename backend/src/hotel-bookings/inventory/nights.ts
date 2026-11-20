@@ -1,58 +1,25 @@
-const DAY_MS = 86_400_000;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Parses a 'YYYY-MM-DD' calendar date. Rejects dates like 2026-02-30, which JS would silently roll into March. */
-export function parseCalendarDate(value: string): number {
-  const ms = ISO_DATE.test(value) ? Date.parse(`${value}T00:00:00Z`) : NaN;
-  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== value) {
-    throw new Error(`Invalid calendar date: ${value}`);
-  }
-  return ms;
-}
-
-export function isCalendarDate(value: unknown): value is string {
-  if (typeof value !== 'string') return false;
-  try {
-    parseCalendarDate(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
+import { expandNights as expandRange, isCalendarDate, nightCount } from '../../modules/hotels/date-ranges';
 
 /**
- * The nights of a stay: check-in inclusive, check-out exclusive.
- * Arithmetic is in UTC on purpose: these are calendar dates, and UTC has no DST jumps.
+ * P5's `date-ranges.ts` owns the calendar arithmetic and assumes valid dates: given
+ * `2026-02-30` its `expandNights` returns `[]` and `nightCount` returns NaN. The
+ * lane reads stored booking dates here, so a bad one must fail loudly instead of
+ * releasing no nights or quoting a NaN refund.
  */
+function assertCalendarDate(value: string): void {
+  if (!isCalendarDate(value)) throw new Error(`Invalid calendar date: ${value}`);
+}
+
+/** The nights of a stay: check-in inclusive, check-out exclusive. */
 export function expandNights(checkIn: string, checkOut: string): string[] {
-  const start = parseCalendarDate(checkIn);
-  const end = parseCalendarDate(checkOut);
-  const nights: string[] = [];
-  for (let t = start; t < end; t += DAY_MS) {
-    nights.push(new Date(t).toISOString().slice(0, 10));
-  }
-  return nights;
+  assertCalendarDate(checkIn);
+  assertCalendarDate(checkOut);
+  return expandRange(checkIn, checkOut);
 }
 
 /** Whole calendar days from `from` to `to` (negative when `to` is earlier). */
 export function daysBetween(from: string, to: string): number {
-  return Math.round((parseCalendarDate(to) - parseCalendarDate(from)) / DAY_MS);
-}
-
-/** An availability window or blocked range on a room (`data-model.md` 11). */
-export interface DateRange {
-  from: string;
-  to: string;
-}
-
-/**
- * Whether a range contains the night starting on `night`.
- * ISO dates compare correctly as strings.
- *
- * OQ-9 (data-model.md) is still open: the proposal is `from` inclusive, `to`
- * exclusive, matching a stay's check-out. This is the only place that decides
- * it, and P5's non-overlap check (HTL-04) must use the same convention.
- */
-export function rangeContainsNight(range: DateRange, night: string): boolean {
-  return range.from <= night && night < range.to;
+  assertCalendarDate(from);
+  assertCalendarDate(to);
+  return nightCount(from, to);
 }
