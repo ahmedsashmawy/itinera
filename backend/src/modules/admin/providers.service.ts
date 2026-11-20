@@ -4,6 +4,7 @@ import { ClientSession, Connection, Types } from 'mongoose';
 
 import { AppError } from '../../common/errors/app-error';
 import { ProviderType } from '../../database/schemas/user.schema';
+import { FlightInventoryService } from '../flights/inventory/flight-inventory.service';
 
 export interface ProviderSummary {
   _id: Types.ObjectId;
@@ -17,16 +18,9 @@ export interface ProviderState {
   changed: boolean;
 }
 
-interface HeldSeat {
-  flightId: Types.ObjectId;
-  cabinId: Types.ObjectId;
-  count: number;
-}
-
 interface PendingFlightBooking {
   _id: Types.ObjectId;
   held?: boolean;
-  heldSeats?: HeldSeat[];
 }
 
 /**
@@ -36,7 +30,10 @@ interface PendingFlightBooking {
  */
 @Injectable()
 export class ProvidersService {
-  constructor(@InjectConnection() private readonly connection: Connection) {}
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    private readonly inventory: FlightInventoryService,
+  ) {}
 
   async find(
     providerType: ProviderType,
@@ -116,24 +113,15 @@ export class ProvidersService {
       .collection('flight_bookings')
       .find(
         { status: 'pending_payment', 'segments.flightId': { $in: flightIds } },
-        { projection: { held: 1, heldSeats: 1 }, session },
+        { projection: { held: 1 }, session },
       )
       .toArray()) as unknown as PendingFlightBooking[];
 
     for (const booking of bookings) {
+      // P4 owns the seat arithmetic: release moves the counters and clears
+      // heldSeats in one atomic claim, so a concurrent sweep cannot double-return.
       if (booking.held === true) {
-        for (const line of booking.heldSeats ?? []) {
-          await this.connection.collection('flights').updateOne(
-            { _id: line.flightId },
-            {
-              $inc: {
-                'cabins.$[cabin].held': -line.count,
-                'cabins.$[cabin].available': line.count,
-              },
-            },
-            { arrayFilters: [{ 'cabin._id': line.cabinId }], session },
-          );
-        }
+        await this.inventory.release(booking._id, session);
       }
       await this.connection
         .collection('flight_bookings')

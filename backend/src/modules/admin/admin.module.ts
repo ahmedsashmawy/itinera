@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { User, UserSchema } from '../../database/schemas/user.schema';
 import { AuditModule } from '../audit/audit.module';
 import { AuthModule } from '../auth/auth.module';
+import { FlightsModule } from '../flights/flights.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
@@ -18,6 +19,7 @@ import { ProvidersService } from './providers.service';
     AuthModule,
     AuditModule,
     NotificationsModule,
+    FlightsModule,
   ],
   controllers: [AdminController],
   providers: [AdminService, ProvidersService, AdminBookingsService, AdminAnalyticsService],

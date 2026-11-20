@@ -6,6 +6,7 @@ import { ClientSession, Connection, FilterQuery, Model, Types } from 'mongoose';
 
 import { AppError } from '../../common/errors/app-error';
 import { Paginated, paginate } from '../../common/pagination/pagination';
+import { TimezoneService } from '../../common/timezone/timezone.service';
 import { parseObjectId } from '../../common/validation/object-id';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import { Env } from '../../config/env';
@@ -57,6 +58,7 @@ export class AdminService {
     private readonly audit: AuditWriter,
     private readonly transactions: TransactionRunner,
     private readonly providers: ProvidersService,
+    private readonly timezone: TimezoneService,
     private readonly mail: MailService,
     private readonly config: ConfigService<Env>,
   ) {}
@@ -312,12 +314,15 @@ export class AdminService {
       .toArray()) as unknown as BookingNotice[];
   }
 
-  /** Confirmed stays whose check-out is today or later (YYYY-MM-DD string compare). */
+  /** Confirmed stays whose check-out is today or later in the hotel's own zone. */
   private async upcomingHotelBookings(
     providerId: Types.ObjectId,
     session: ClientSession,
   ): Promise<BookingNotice[]> {
-    const today = new Date().toISOString().slice(0, 10);
+    const hotel = await this.connection
+      .collection('hotels')
+      .findOne({ _id: providerId }, { projection: { timeZone: 1 }, session });
+    const today = this.timezone.dateInZone(new Date(), hotel?.timeZone ?? 'UTC');
     return (await this.connection
       .collection('hotel_bookings')
       .find(
