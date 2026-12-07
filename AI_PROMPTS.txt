@@ -460,3 +460,10 @@ How should I implement the admin ResetUserPasswordButton component for /admin/ac
 
 How the output was used:
 Implemented frontend/src/features/admin/reset-user-password-button.tsx calling POST /api/admin/users/:id/reset-password with ConfirmDialog confirmation and a one-time copyable Dialog cleared on close, added Vitest unit tests, and verified typecheck, lint, test, and build.
+Related Requirement: GEN-12
+
+Prompt:
+How should I structure a client-side fetchAllPages helper and shared CountrySelect, CitySelect, and CurrencySelect combobox components over our 10-row paginated reference endpoints while respecting strict query validation and React Query caching?
+
+How the output was used:
+Implemented frontend/src/components/shared/reference-selects.tsx with fetchAllPages and KiboCombobox-backed reference selectors (client-side countryCode filtering on CitySelect to match PageQueryDto) plus Vitest unit tests, and verified typecheck, lint, test, and build.
