@@ -13,8 +13,8 @@ ACC-19 requires authentication to use httpOnly cookies, so a token must never be
 
 Two cookies, both `httpOnly`, `Secure` in production and `SameSite=Lax`:
 
-- an access cookie, 15 minutes, carrying the session id (`sid`);
-- a refresh cookie, 7 days, carrying an opaque refresh token whose hash is stored on the session.
+- an access cookie, 15 minutes, `Path=/`, carrying the session id (`sid`) so Next.js SSR forwards it alongside browser `/api/*` requests;
+- a refresh cookie, 7 days, `Path=/api/auth`, carrying an opaque refresh token whose hash is stored on the session.
 
 `POST /api/auth/refresh` checks idle time, rotates the refresh `jti` and issues a new access cookie. Logout clears both cookies and sets `revokedAt` on the session. Errors use the standard JSON envelope; auth is never conveyed in a header or a query string.
 

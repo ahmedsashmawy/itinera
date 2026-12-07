@@ -11,7 +11,7 @@ the ID as a checklist. The 18 IDs with no route carry an end-to-end checklist in
 The script validates the plan before it writes anything:
 - 115 IDs, 104 mandatory + 11 bonus, no duplicates.
 - Per-lane mandatory/bonus counts and points, 190 points in total.
-- 141 CSV rows; every cited ID belongs to a lane the route owner covers.
+- 145 CSV rows; every cited ID belongs to a lane the route owner covers.
 - Exactly the 18 known no-route IDs are absent from the CSV.
 
 The label set is one label per lane, one per module and one per kind. The milestone is M1.
@@ -64,7 +64,7 @@ Set-Location -LiteralPath $Root
 # Expected shape. A difference is a plan bug or a broken parser, not a warning.
 # ---------------------------------------------------------------------------
 
-$ExpectedCsvRows       = 141
+$ExpectedCsvRows       = 145
 $ExpectedIdCount       = 115
 $ExpectedMandatory     = 104
 $ExpectedBonus         = 11
@@ -299,7 +299,7 @@ function Get-PlanLanes {
         if (-not (Test-Path -LiteralPath $file)) {
             throw "Missing lane file: $file"
         }
-        $text = Get-Content -LiteralPath $file -Raw
+        $text = (Get-Content -LiteralPath $file -Raw) -replace "`r`n", "`n"
 
         $header = [regex]::Match($text, '(?m)^> Lane \*\*(P\d)\*\* of 8\s+(\S+)\s+(.+?)\s*$')
         if (-not $header.Success) {

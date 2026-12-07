@@ -23,7 +23,7 @@ Sayed is P1, the leader: repo, Atlas, PR review (Mohannad from P5 reviews Sayed'
 - Workbook: 104 mandatory rows, 169 points; 11 bonus rows, 21 points. 190 total.
 - Ownership partition: every mandatory and bonus ID appears in exactly one lane, none unowned, none duplicated.
 - Per-lane points reproduce `PLAN.md` 2 exactly (30, 21, 21, 22, 25, 23, 21, 27).
-- `endpoints.csv`: 141 rows, 141 unique method+path; 139 have a single owner and 2 are joint (P2+P7, P2+P8).
+- `endpoints.csv`: 145 rows, 145 unique method+path; 142 have a single owner and 3 are joint (P2+P7, P2+P8, P3+P2).
 - Every route's primary requirement belongs to that route's owner; no route cites another lane's ID as its primary.
 - 17 mandatory IDs have no route at all and are carried as e2e checklists instead, exactly as `PLAN.md` 3 lists them.
 
@@ -38,7 +38,7 @@ Sayed is P1, the leader: repo, Atlas, PR review (Mohannad from P5 reviews Sayed'
 | Bonus cut-off / RC   | 19/11 18:00 / 19/11 22:00                                                                          |
 | Submission           | 20/11, fixes only                                                                                  |
 | Contract             | `PLAN.md` section 7 is the shared contract; `docs/api-conventions.md` is its companion            |
-| Routes               | `docs/api/endpoints.csv`, 141 rows, one owner each                                                 |
+| Routes               | `docs/api/endpoints.csv`, 145 rows, single or explicit joint owners                                |
 | Review               | Every PR by Sayed before merge; Mohannad (P5) reviews Sayed's own PRs; `main` and `develop` protected |
 | Release              | `develop -> main` as a merge commit, never a rebase                                                |
 | AI                   | One `AI_PROMPTS.txt` entry per AI-assisted change, 11.1 format, no secrets                         |

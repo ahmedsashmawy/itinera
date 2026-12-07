@@ -8,32 +8,64 @@ coverage/
 *.tsbuildinfo
 .cache/
 .eslintcache
+next-env.d.ts
 
-# environment
+# test and Playwright artifacts
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+.vitest/
+.nyc_output/
+*.lcov
+
+# environment and keys
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.cert
 
-# runtime output
+# runtime output and logs
 backend/tmp/
 backend/uploads/
 tmp/
 uploads/
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
-# 12 MB of page renders; the PDF and the workbook are committed instead
+# 12 MB of page renders; the PDF, markdown, and workbook are committed instead
 docs/requirements/Project Description PNGs/
 
-# editors and local tools
+# editors, cloud CLIs, and local AI tool state (keep .agents/ tracked)
 .opencode/
+.vercel/
+.stripe/
 .vscode/
 .idea/
+.claude/
+.cursor/
+.windsurf/
+.codex/
+.gemini/
+.antigravity/
+.aider*
 *.swp
 *.swo
 *~
+*.bak
+*.orig
+*.rej
 
 # OS and Office lock files
 .DS_Store
+.Spotlight-V100
+.Trashes
 Thumbs.db
+ehthumbs.db
 Desktop.ini
 ~$*
