@@ -566,9 +566,11 @@ try {
         throw "Could not list existing issues for $Repo."
     }
     $existingById = @{}
-    foreach ($issue in @($existingJson | ConvertFrom-Json)) {
-        if ($issue.title -match '^\[M2\]\[P\d\]\s+([A-Z]{3}-\d{2}[a-z]?(?:-B)?)\s+-') {
-            $existingById[$Matches[1]] = $issue.number
+    $parsedIssues = ($existingJson -join "`n") | ConvertFrom-Json
+    foreach ($issue in $parsedIssues) {
+        $match = [regex]::Match([string]$issue.title, '^\[M2\]\[P\d\]\s+([A-Z]{3}-\d{2}[a-z]?(?:-B)?)\s+-')
+        if ($match.Success) {
+            $existingById[$match.Groups[1].Value] = $issue.number
         }
     }
 
