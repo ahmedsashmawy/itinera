@@ -2,7 +2,8 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 
 /**
  * P1 Auth, Session, Lockout, Return-to-Action, Deactivation & Responsive Suite
- * (ACC-01, ACC-04, ACC-05, ACC-06, ACC-07a, ACC-08, ACC-09, ACC-10, ACC-12, ACC-18, ACC-19, GEN-02).
+ * (ACC-01, ACC-02, ACC-04, ACC-05, ACC-06, ACC-07, ACC-07a, ACC-08, ACC-09,
+ *  ACC-10, ACC-12, ACC-18, ACC-19, GEN-02, GEN-16, GEN-17).
  *
  * Requires the backend on BACKEND_INTERNAL_URL (default http://localhost:3000) and
  * the Next.js frontend on PLAYWRIGHT_BASE_URL (default http://localhost:3001).
@@ -64,7 +65,7 @@ test.describe('M2 P1 Auth & Security Flows', () => {
     await ensureBackendHealthy(request);
   });
 
-  test('ACC-01/06/09/19/GEN-02: register validation, SSR reload session, profile update, zero browser storage, logout', async ({
+  test('ACC-01/06/09/18/19/GEN-02: register validation, SSR reload session, profile update, user role standing, zero browser storage, logout', async ({
     page,
   }) => {
     const email = uniqueEmail('reg-e2e');
@@ -83,6 +84,12 @@ test.describe('M2 P1 Auth & Security Flows', () => {
 
     await expect(page).toHaveURL(/\/profile$/);
     await expect(page.getByRole('heading', { name: 'Account & Preferences' })).toBeVisible();
+    await expect(page.getByText(/^user$/i)).toBeVisible();
+
+    const registeredMe = (await page.evaluate(() =>
+      fetch('/api/auth/me').then((res) => res.json()),
+    )) as { role?: string };
+    expect(registeredMe.role).toBe('user');
 
     // ACC-19: zero tokens or auth keys in JS-accessible browser storage
     const storageSnapshot = await page.evaluate(() => ({
@@ -129,6 +136,11 @@ test.describe('M2 P1 Auth & Security Flows', () => {
     await expect(page).toHaveURL(/\/login\?next=%2Fprofile/);
 
     await page.goto('/login?next=%2Fprofile%3Ftab%3Dcurrency');
+    await page.getByRole('link', { name: 'Create an account', exact: true }).click();
+    await expect(page).toHaveURL(/\/register\?next=%2Fprofile%3Ftab%3Dcurrency$/);
+    await page.locator('#main-content a', { hasText: 'Sign in' }).locator('visible=true').click();
+    await expect(page).toHaveURL(/\/login\?next=%2Fprofile%3Ftab%3Dcurrency$/);
+
     await loginInBrowser(page, user.email, user.password);
     await expect(page).toHaveURL(/\/profile\?tab=currency$/);
 
@@ -297,7 +309,122 @@ test.describe('M2 P1 Auth & Security Flows', () => {
     await expect(page.getByRole('heading', { name: 'Account & Preferences' })).toBeVisible();
   });
 
-  test('GEN-16/17: P1 Gate A routes render at 390px, 768px, and 1280px with zero horizontal overflow', async ({
+  test('ACC-07: forgot-password is non-enumerating and reset-password validates input and rejects invalid tokens', async ({
+    page,
+    request,
+  }) => {
+    const existing = await registerViaApi(request, { prefix: 'acc07' });
+
+    await page.goto('/forgot-password');
+    await page.locator('#fp-email >> visible=true').fill('not-an-email');
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+    await expect(page.getByText('Enter a valid email address.')).toBeVisible();
+
+    // Nonexistent email returns 200 and generic inbox notice
+    await page.locator('#fp-email >> visible=true').fill(uniqueEmail('missing-acc07'));
+    const missingResPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/auth/forgot-password') && res.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+    const missingRes = await missingResPromise;
+    expect(missingRes.status()).toBe(200);
+    await expect(page.getByText('Check your inbox')).toBeVisible();
+
+    // Existing email returns identical 200 and generic inbox notice
+    await page.goto('/forgot-password');
+    await page.locator('#fp-email >> visible=true').fill(existing.email);
+    const existingResPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/auth/forgot-password') && res.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+    const existingRes = await existingResPromise;
+    expect(existingRes.status()).toBe(200);
+    await expect(page.getByText('Check your inbox')).toBeVisible();
+
+    // /reset-password without token prompts for manual token and validates fields
+    await page.goto('/reset-password');
+    await expect(page.getByText('Reset token required')).toBeVisible();
+    await expect(page.locator('#rp-token >> visible=true')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Update password' }).click();
+    await expect(page.getByText('Enter a valid reset token.')).toBeVisible();
+    await expect(page.getByText('Password must be at least 8 characters.')).toBeVisible();
+    await expect(page.getByText('Confirm your new password.')).toBeVisible();
+
+    await page.locator('#rp-token >> visible=true').fill('invalid-token-123456');
+    await page.locator('#rp-new >> visible=true').fill('ResetPass123');
+    await page.locator('#rp-confirm >> visible=true').fill('ResetPass123');
+    const manualResPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/auth/reset-password') && res.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Update password' }).click();
+    const manualRes = await manualResPromise;
+    expect(manualRes.status()).toBe(400);
+    await expect(page.getByText('Could not reset password')).toBeVisible();
+
+    // /reset-password?token=... hides token input and rejects invalid token
+    await page.goto('/reset-password?token=invalid-token-1234567890');
+    await expect(page.locator('#rp-token')).toHaveCount(0);
+    await page.locator('#rp-new >> visible=true').fill('ResetPass123');
+    await page.locator('#rp-confirm >> visible=true').fill('ResetPass123');
+    const queryResPromise = page.waitForResponse(
+      (res) => res.url().includes('/api/auth/reset-password') && res.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Update password' }).click();
+    const queryRes = await queryResPromise;
+    expect(queryRes.status()).toBe(400);
+    await expect(page.getByText('Could not reset password')).toBeVisible();
+  });
+
+  test('ACC-02: verify-email handles missing/invalid tokens and resend verification works on /verify-email and /profile', async ({
+    page,
+    request,
+  }) => {
+    const user = await registerViaApi(request, { prefix: 'acc02' });
+
+    await page.goto('/verify-email');
+    await expect(page.locator('h1 >> visible=true')).toHaveText(/Verification link needed/);
+
+    await page.getByRole('button', { name: 'Resend link' }).click();
+    await expect(
+      page.getByText('Enter the email address associated with your account.'),
+    ).toBeVisible();
+
+    await page.locator('#verify-resend-email >> visible=true').fill(user.email);
+    const resendResPromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/api/auth/resend-verification') && res.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Resend link' }).click();
+    const resendRes = await resendResPromise;
+    expect(resendRes.status()).toBe(200);
+    await expect(page.getByRole('button', { name: 'Link sent' })).toBeDisabled();
+
+    await page.goto('/verify-email?token=invalid-token-1234567890');
+    await expect(page.locator('h1 >> visible=true')).toHaveText(/Verification link needed/);
+
+    await page.goto('/login?next=%2Fprofile');
+    await loginInBrowser(page, user.email, user.password);
+    await expect(page).toHaveURL(/\/profile$/);
+
+    const me = (await page.evaluate(() =>
+      fetch('/api/auth/me').then((res) => res.json()),
+    )) as { emailVerifiedAt?: string | null };
+
+    if (!me.emailVerifiedAt) {
+      await expect(page.getByText('Verify your email before booking')).toBeVisible();
+      const profileResendPromise = page.waitForResponse(
+        (res) =>
+          res.url().includes('/api/auth/resend-verification') && res.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: 'Resend verification link' }).click();
+      const profileResend = await profileResendPromise;
+      expect(profileResend.status()).toBe(200);
+      await expect(page.getByRole('button', { name: 'Verification link sent' })).toBeDisabled();
+    }
+  });
+
+  test('GEN-16/17: P1 Gate A routes render at 390px, 768px, and 1280px with h1 landmarks and zero horizontal overflow', async ({
     page,
     request,
   }) => {
@@ -306,17 +433,52 @@ test.describe('M2 P1 Auth & Security Flows', () => {
       { width: 768, height: 1024 },
       { width: 1280, height: 800 },
     ];
-    const guestRoutes = ['/', '/login', '/register', '/forgot-password', '/verify-email'];
+    const guestRoutes = [
+      '/',
+      '/login',
+      '/register',
+      '/forgot-password',
+      '/reset-password',
+      '/verify-email',
+    ];
 
     for (const vp of viewports) {
       await page.setViewportSize(vp);
       for (const route of guestRoutes) {
         await page.goto(route);
         await page.getByRole('link', { name: 'Create account' }).first().waitFor();
+        await expect(page.locator('h1 >> visible=true')).toHaveCount(1);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
         );
         expect(overflow, `Horizontal overflow on ${route} at ${vp.width}px`).toBeLessThanOrEqual(0);
+
+        if (route === '/') {
+          for (const tabLabel of ['Flights', 'Hotels', 'Public Itineraries']) {
+            await page.getByRole('tab', { name: tabLabel }).click();
+            const tabOverflow = await page.evaluate(
+              () => document.documentElement.scrollWidth - window.innerWidth,
+            );
+            expect(
+              tabOverflow,
+              `Horizontal overflow on / (${tabLabel}) at ${vp.width}px`,
+            ).toBeLessThanOrEqual(0);
+
+            const clipped = await page.evaluate(() => {
+              const panels = Array.from(
+                document.querySelectorAll('[role="tabpanel"][data-state="active"]'),
+              );
+              const panel = panels.find((el) => el.getBoundingClientRect().width > 0);
+              if (!panel) return 'missing-panel';
+              const btn = panel.querySelector('button[type="submit"]');
+              if (!btn) return 'missing-submit';
+              return btn.scrollWidth > btn.clientWidth + 1
+                ? `submit clipped: scrollWidth=${btn.scrollWidth} clientWidth=${btn.clientWidth}`
+                : null;
+            });
+            expect(clipped, `Button clip on / (${tabLabel}) at ${vp.width}px`).toBeNull();
+          }
+        }
       }
     }
 
@@ -331,6 +493,7 @@ test.describe('M2 P1 Auth & Security Flows', () => {
       for (const route of ['/profile', '/change-password']) {
         await page.goto(route);
         await page.getByRole('button', { name: /Account menu for/i }).first().waitFor();
+        await expect(page.locator('h1 >> visible=true')).toHaveCount(1);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
         );

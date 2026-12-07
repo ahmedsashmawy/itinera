@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { CheckCircle2Icon, MailWarningIcon } from 'lucide-react';
 import { serverApiFetch } from '@/lib/api/server';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { VerifyEmailActions } from '@/features/auth/verify-email-actions';
 
 export const dynamic = 'force-dynamic';
@@ -31,14 +31,14 @@ export default async function VerifyEmailPage({
     <div className="mx-auto flex min-h-[calc(100vh-12rem)] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
       <Card className="w-full max-w-md animate-meridian-in">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-2xl">
+          <h1 className="font-display flex items-center gap-2 text-2xl font-semibold leading-tight tracking-tight">
             {verified ? (
               <CheckCircle2Icon className="size-6 text-status-confirmed" />
             ) : (
               <MailWarningIcon className="size-6 text-status-pending" />
             )}
             <span>{verified ? 'Email address verified' : 'Verification link needed'}</span>
-          </CardTitle>
+          </h1>
           <CardDescription>
             {verified
               ? 'Your account is confirmed and ready to reserve flights and hotel stays.'

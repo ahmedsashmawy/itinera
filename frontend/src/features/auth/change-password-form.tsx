@@ -12,7 +12,7 @@ import { roleHomePath } from '@/lib/auth/safe-next';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -70,7 +70,9 @@ export function ChangePasswordForm({ forcedByAdmin }: { forcedByAdmin: boolean }
   return (
     <Card className="w-full max-w-md animate-meridian-in">
       <CardHeader>
-        <CardTitle className="text-2xl">Update password</CardTitle>
+        <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight">
+          Update password
+        </h1>
         <CardDescription>
           Changing your password keeps your current session active and revokes all other sessions.
         </CardDescription>
