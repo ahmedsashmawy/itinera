@@ -143,9 +143,13 @@ describe('draft and hidden reads (BLG-03, GEN-10)', () => {
     await newAgent(harness).get(`/api/posts/${draft.id}`).expect(404);
   });
 
-  it('shows a hidden post and its hidden comments to the author and an admin', async () => {
+  it('shows a hidden post and its hidden comments only to each comment author and an admin', async () => {
     const post = await createPost(author, { title: 'Under review', status: 'published' });
-    const comment = await reader
+    const authorComment = await author
+      .post(`/api/posts/${post.id}/comments`)
+      .send({ body: 'Author follow-up' })
+      .expect(201);
+    const readerComment = await reader
       .post(`/api/posts/${post.id}/comments`)
       .send({ body: 'Flagged by a reader' })
       .expect(201);
@@ -155,16 +159,31 @@ describe('draft and hidden reads (BLG-03, GEN-10)', () => {
       .updateOne({ _id: new Types.ObjectId(String(post.id)) }, { $set: { isHidden: true } });
     await harness.connection
       .collection('comments')
-      .updateOne({ _id: new Types.ObjectId(String(comment.body.id)) }, { $set: { isHidden: true } });
+      .updateMany(
+        {
+          _id: {
+            $in: [
+              new Types.ObjectId(String(authorComment.body.id)),
+              new Types.ObjectId(String(readerComment.body.id)),
+            ],
+          },
+        },
+        { $set: { isHidden: true } },
+      );
 
     await reader.get(`/api/posts/${post.id}`).expect(404);
     await newAgent(harness).get(`/api/posts/${post.id}`).expect(404);
 
+    const authorDetail = await author.get(`/api/posts/${post.id}`).expect(200);
+    const authorCommentIds = authorDetail.body.comments.map((row: { id: string }) => row.id);
+    expect(authorCommentIds).toContain(String(authorComment.body.id));
+    expect(authorCommentIds).not.toContain(String(readerComment.body.id));
+
     const admin = await createAdmin(harness, `blog-admin-${new Types.ObjectId()}@travel.local`);
-    for (const viewer of [author, admin]) {
-      const detail = await viewer.get(`/api/posts/${post.id}`).expect(200);
-      expect(detail.body.comments.map((row: { id: string }) => row.id)).toContain(String(comment.body.id));
-    }
+    const adminDetail = await admin.get(`/api/posts/${post.id}`).expect(200);
+    const adminCommentIds = adminDetail.body.comments.map((row: { id: string }) => row.id);
+    expect(adminCommentIds).toContain(String(authorComment.body.id));
+    expect(adminCommentIds).toContain(String(readerComment.body.id));
   });
 });
 
@@ -481,7 +500,7 @@ describe('post images (BLG-10, GEN-08)', () => {
     expect(sixth.body.error).toBe('UPLOAD_REJECTED');
   });
 
-  it('removes an image by its URL', async () => {
+  it('removes an image by its URL and by its returned imageId basename', async () => {
     const detail = await newAgent(harness).get(`/api/posts/${postId}`).expect(200);
     const [first] = detail.body.images as string[];
 
@@ -490,6 +509,45 @@ describe('post images (BLG-10, GEN-08)', () => {
       .expect(200);
     expect(removed.body.images).toHaveLength(4);
     expect(removed.body.images).not.toContain(first);
+
+    const added = await author
+      .post(`/api/posts/${postId}/images`)
+      .attach('file', PNG, { filename: 'by-id.png', contentType: 'image/png' })
+      .expect(201);
+    expect(added.body.imageId).toEqual(expect.any(String));
+
+    const removedByBasename = await author
+      .delete(`/api/posts/${postId}/images/${encodeURIComponent(added.body.imageId as string)}`)
+      .expect(200);
+    expect(removedByBasename.body.images).toHaveLength(4);
+    expect(removedByBasename.body.images).not.toContain(added.body.url);
+  });
+
+  it('hides moderated comments from the post author and guests while keeping visibility for comment author and admins (GEN-10)', async () => {
+    const admin = await createAdmin(harness);
+    const post = await createPost(author, { title: 'Hidden comment post', status: 'published' });
+    const comment = await reader
+      .post(`/api/posts/${post.id as string}/comments`)
+      .send({ body: 'Moderated comment' })
+      .expect(201);
+
+    await admin
+      .patch(`/api/admin/content/comment/${comment.body.id as string}/hide`)
+      .send({ hidden: true })
+      .expect(200);
+
+    const guestView = await newAgent(harness).get(`/api/posts/${post.id as string}`).expect(200);
+    expect(guestView.body.comments).toEqual([]);
+
+    const authorView = await author.get(`/api/posts/${post.id as string}`).expect(200);
+    expect(authorView.body.comments).toEqual([]);
+
+    const readerView = await reader.get(`/api/posts/${post.id as string}`).expect(200);
+    expect(readerView.body.comments).toHaveLength(1);
+    expect(readerView.body.comments[0].id).toBe(comment.body.id);
+
+    const adminView = await admin.get(`/api/posts/${post.id as string}`).expect(200);
+    expect(adminView.body.comments).toHaveLength(1);
   });
 
   it('refuses an image on someone else’s post', async () => {

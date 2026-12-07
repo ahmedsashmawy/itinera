@@ -69,6 +69,7 @@ const PassengerSchema = new MongooseSchema<FlightBookingPassenger>(
     extraBags: { type: [ExtraBagSchema], default: [] },
     feeMinor: { type: Number, required: true, min: 0, default: 0 },
     seatNo: { type: String },
+    seatAssignments: { type: MongooseSchema.Types.Mixed, default: undefined },
   },
   { _id: false },
 );
@@ -145,6 +146,7 @@ const ChangeHistorySchema = new MongooseSchema<ChangeHistoryEntry>(
 
 const ChangePendingSchema = new MongooseSchema<ChangePending>(
   {
+    changeId: { type: String },
     targets: {
       type: [
         new MongooseSchema(
@@ -159,6 +161,9 @@ const ChangePendingSchema = new MongooseSchema<ChangePending>(
       ],
       required: true,
     },
+    newSegments: { type: [SegmentSchema] },
+    newTotalMinor: { type: Number, min: 0 },
+    deltaMinor: { type: Number },
     paymentId: { type: MongooseSchema.Types.ObjectId, ref: 'Payment' },
     refundId: { type: MongooseSchema.Types.ObjectId, ref: 'Refund' },
     expiresAt: { type: Date, required: true },
@@ -252,6 +257,7 @@ FlightBookingSchema.index({ userId: 1, status: 1, createdAt: -1 });
 
 /** The hold sweep and the changePending sweep (`PLAN.md` 8.7). */
 FlightBookingSchema.index({ status: 1, holdExpiresAt: 1 });
+FlightBookingSchema.index({ 'changePending.expiresAt': 1 }, { sparse: true });
 
 /** Flight manifests, upcoming checks, and admin date-ordered lists. */
 FlightBookingSchema.index({ 'segments.flightId': 1, status: 1 });

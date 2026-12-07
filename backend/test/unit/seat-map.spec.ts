@@ -32,7 +32,8 @@ describe('Seat map generation (FLT-28)', () => {
 
   it('accepts only row/letter pairs the map can contain', () => {
     expect(isSeatWithinCapacity('1A', 12)).toBe(true);
-    expect(isSeatWithinCapacity('2C', 12)).toBe(true);
+    expect(isSeatWithinCapacity('2B', 12)).toBe(true);
+    expect(isSeatWithinCapacity('2C', 12)).toBe(false);
     expect(isSeatWithinCapacity('3A', 12)).toBe(false);
     expect(isSeatWithinCapacity('0A', 12)).toBe(false);
     expect(isSeatWithinCapacity('1I', 120)).toBe(false);

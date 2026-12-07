@@ -18,4 +18,7 @@ export interface FlightInventoryPort {
 
   /** Return whatever the booking still holds to the cabin counters. */
   release(bookingId: Types.ObjectId, session: ClientSession): Promise<void>;
+
+  /** Release any pending flight-change target holds on a confirmed booking. */
+  releasePendingChange?(bookingId: Types.ObjectId, session: ClientSession): Promise<boolean>;
 }

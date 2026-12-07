@@ -146,6 +146,10 @@ export class Room {
    */
   @Prop({ required: true, default: false })
   everReserved: boolean;
+
+  /** Incremented inside RoomInventoryService.reserve to serialize holds vs blocks/deactivation. */
+  @Prop({ required: true, default: 0 })
+  lockVersion: number;
 }
 export type RoomDocument = HydratedDocument<Room>;
 export const RoomSchema = SchemaFactory.createForClass(Room);

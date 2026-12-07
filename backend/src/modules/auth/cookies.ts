@@ -11,10 +11,11 @@ export { readCookie } from '../../common/auth/http-cookies';
 /**
  * ADR-0006: two httpOnly cookies, SameSite=Lax, Secure outside local
  * development (NODE_ENV=production; tests run over http on localhost).
- * The refresh cookie is scoped to /api/auth so it is not sent with every API
- * call, only with refresh and logout.
+ * The access cookie uses Path=/ so Next.js SSR page navigations carry it to
+ * server components via BFF forwarding; the refresh cookie stays scoped to
+ * /api/auth so it is only sent on refresh and logout.
  */
-const ACCESS_PATH = '/api';
+const ACCESS_PATH = '/';
 const REFRESH_PATH = '/api/auth';
 
 function baseOptions(path: string, maxAgeSeconds: number): CookieOptions {

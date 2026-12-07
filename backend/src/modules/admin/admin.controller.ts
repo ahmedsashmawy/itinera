@@ -1,7 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCookieAuth,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -15,10 +19,12 @@ import { ProviderType } from '../../database/schemas/user.schema';
 import { AdminService } from './admin.service';
 import { AdminAnalyticsService } from './analytics.service';
 import { AdminBookingsService } from './bookings.service';
+import { ProvidersService } from './providers.service';
 import {
   AccountView,
   AccountsQueryDto,
   AdminBookingsQueryDto,
+  AdminProvidersQueryDto,
   AnalyticsQueryDto,
   AnalyticsView,
   CreateModeratorDto,
@@ -36,6 +42,7 @@ export class AdminController {
     private readonly admin: AdminService,
     private readonly bookings: AdminBookingsService,
     private readonly analyticsService: AdminAnalyticsService,
+    private readonly providers: ProvidersService,
   ) {}
 
   @Get('accounts')
@@ -64,6 +71,8 @@ export class AdminController {
       },
     },
   })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED (invalid filter or page parameter).' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN (admin role required).' })
   listAccounts(@Query() query: AccountsQueryDto) {
     return this.admin.listAccounts(query);
   }
@@ -90,6 +99,9 @@ export class AdminController {
       },
     },
   })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED (password or provider rules).' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (missing airline or hotel provider).' })
+  @ApiConflictResponse({ description: 'DUPLICATE (email already registered).' })
   createModerator(
     @CurrentAuth() admin: AuthContext,
     @Body() dto: CreateModeratorDto,
@@ -116,6 +128,8 @@ export class AdminController {
       },
     },
   })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (account not found).' })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN (admin account cannot be suspended).' })
   suspend(
     @CurrentAuth() admin: AuthContext,
     @Param('id', ParseObjectIdPipe) id: string,
@@ -142,6 +156,8 @@ export class AdminController {
       },
     },
   })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (account not found).' })
+  @ApiConflictResponse({ description: 'VERSION_CONFLICT (deactivated account cannot be reactivated).' })
   reactivate(
     @CurrentAuth() admin: AuthContext,
     @Param('id', ParseObjectIdPipe) id: string,
@@ -180,6 +196,32 @@ export class AdminController {
     return this.bookings.list(query);
   }
 
+  @Get('providers')
+  @ApiOperation({
+    summary: 'ACC-13, ACC-15 - List airlines and hotels for moderator assignment and status management',
+    description: 'Page size 10. Filter by `?type=airline|hotel`, `?isActive=true|false`, or `?q=`.',
+  })
+  @ApiOkResponse({
+    description: 'One page of airlines and hotels sorted by name.',
+    schema: {
+      example: {
+        data: [
+          {
+            id: '674a1f0e8b3c2a0012ab34cd',
+            type: 'airline',
+            name: 'EgyptAir',
+            code: 'MS',
+            isActive: true,
+          },
+        ],
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      },
+    },
+  })
+  listProviders(@Query() query: AdminProvidersQueryDto) {
+    return this.providers.list(query);
+  }
+
   @Patch('providers/:type/:id/deactivate')
   @ApiOperation({
     summary: 'ACC-15 - Deactivate an airline or hotel',
@@ -192,6 +234,7 @@ export class AdminController {
       example: { _id: '674a1f0e8b3c2a0012ab34cd', type: 'airline', name: 'Nile Air', isActive: false },
     },
   })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (provider not found).' })
   deactivateProvider(
     @CurrentAuth() admin: AuthContext,
     @Param('type', new ParseEnumParamPipe(PROVIDER_TYPES, 'type')) type: ProviderType,
@@ -212,6 +255,7 @@ export class AdminController {
       example: { _id: '674a1f0e8b3c2a0012ab34cd', type: 'airline', name: 'Nile Air', isActive: true },
     },
   })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (provider not found).' })
   reactivateProvider(
     @Param('type', new ParseEnumParamPipe(PROVIDER_TYPES, 'type')) type: ProviderType,
     @Param('id', ParseObjectIdPipe) id: string,
@@ -232,6 +276,7 @@ export class AdminController {
       example: {
         from: null,
         to: null,
+        currency: 'USD',
         totals: { bookings: 42, revenueMinor: 512000, flightBookings: 27, hotelBookings: 15 },
         providers: [
           { providerType: 'airline', providerId: '674a1f0e8b3c2a0012ab34cf', providerName: 'Nile Air', bookings: 12, revenueMinor: 184000 },
@@ -239,6 +284,7 @@ export class AdminController {
       },
     },
   })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED (invalid from/to range).' })
   analytics(@Query() query: AnalyticsQueryDto): Promise<AnalyticsView> {
     return this.analyticsService.summary(query);
   }

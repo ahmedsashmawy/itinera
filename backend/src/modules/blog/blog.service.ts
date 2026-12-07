@@ -56,7 +56,7 @@ export interface CommentView {
 export interface PostDetailView extends PostSummaryView {
   body: string;
   comments: CommentView[];
-  itineraryId?: string;
+  itineraryId?: string | null;
 }
 
 export interface TagView {
@@ -124,7 +124,7 @@ export class BlogService {
       isHidden: false,
     });
 
-    return this.detailFor(post);
+    return this.detailFor(post, { viewerId: authorId });
   }
 
   /** BLG-02/BLG-09: published, visible posts of active authors. */
@@ -154,8 +154,8 @@ export class BlogService {
 
   /**
    * BLG-02/BLG-03/GEN-10: a published post is public. A draft or hidden post is
-   * still readable by its author and by an admin, with its hidden comments, so
-   * moderation and the author's own preview do not need a second route.
+   * still readable by its author and by an admin; hidden comments stay visible
+   * only to their own author and admins (GEN-10).
    */
   async getPublic(id: string, viewer?: AuthContext): Promise<PostDetailView> {
     const post = await this.posts.findById(asObjectId(id));
@@ -173,7 +173,11 @@ export class BlogService {
       if (!author || author.status === 'deactivated') throw notFound();
     }
 
-    return this.detailFor(post, { includeHidden: privileged, viewerId: viewer?.userId });
+    return this.detailFor(post, {
+      includeHidden: viewer?.role === 'admin',
+      viewerId: viewer?.userId,
+      viewerRole: viewer?.role,
+    });
   }
 
   /** BLG-04/BLG-08: the author edits their own post. */
@@ -192,7 +196,25 @@ export class BlogService {
     }
     await post.save();
 
-    return this.detailFor(post);
+    return this.detailFor(post, { viewerId: authorId });
+  }
+
+  /** BLG-13: attach or detach a linkable itinerary on your own post. */
+  async attachItinerary(
+    authorId: string,
+    id: string,
+    itineraryId: string | null,
+  ): Promise<PostDetailView> {
+    const post = await this.requireOwnedPost(authorId, id);
+    if (itineraryId === null) {
+      post.itineraryId = undefined;
+    } else {
+      await this.assertLinkableItinerary(itineraryId, authorId);
+      post.itineraryId = asObjectId(itineraryId);
+    }
+    await post.save();
+
+    return this.detailFor(post, { viewerId: authorId });
   }
 
   private async assertLinkableItinerary(itineraryId: string, authorId: string): Promise<void> {
@@ -202,10 +224,18 @@ export class BlogService {
         isHidden: { $ne: true },
         $or: [{ userId: asObjectId(authorId) }, { visibility: 'public' }],
       },
-      { projection: { _id: 1 } },
+      { projection: { _id: 1, userId: 1 } },
     );
     if (!found) {
       throw new AppError('NOT_FOUND', 'Itinerary not found.');
+    }
+    if (String(found.userId) !== authorId) {
+      const owner = await this.connection
+        .collection<{ status?: UserStatus }>('users')
+        .findOne({ _id: found.userId }, { projection: { status: 1 } });
+      if (!owner || owner.status === 'deactivated') {
+        throw new AppError('NOT_FOUND', 'Itinerary not found.');
+      }
     }
   }
 
@@ -389,7 +419,7 @@ export class BlogService {
     authorId: string,
     postId: string,
     file: UploadedFileLike | undefined,
-  ): Promise<{ url: string; mime: string; sizeBytes: number; images: string[] }> {
+  ): Promise<{ url: string; imageId: string; id?: string; mime: string; sizeBytes: number; images: string[] }> {
     if (!file) {
       throw new AppError('VALIDATION_FAILED', 'Attach the image in a multipart field named “file”.', [
         { field: 'file', issue: 'is required' },
@@ -418,22 +448,24 @@ export class BlogService {
       );
     }
 
-    return { ...stored, images: updated.images };
+    return { ...stored, imageId: urlBasename(stored.url), images: updated.images };
   }
 
-  /** `imageId` is the stored URL (URL-encoded by the client). */
+  /** `imageId` may be the stored URL, its filename basename, or its Media `_id`. */
   async removeImage(authorId: string, postId: string, imageId: string): Promise<{ images: string[] }> {
     const post = await this.requireOwnedPost(authorId, postId);
+    const targetUrl = await this.resolvePostImageUrl(post, imageId);
+    if (!targetUrl) throw notFound();
 
     const updated = await this.posts.findOneAndUpdate(
-      { _id: post._id, images: imageId },
-      { $pull: { images: imageId } },
+      { _id: post._id, images: targetUrl },
+      { $pull: { images: targetUrl } },
       { new: true },
     );
     if (!updated) throw notFound();
 
     // Row and file are best-effort: a URL seeded before P2's media lane has no row.
-    await this.media.remove(String(post._id), imageId).catch(() => undefined);
+    await this.media.remove(String(post._id), targetUrl).catch(() => undefined);
     return { images: updated.images };
   }
 
@@ -522,10 +554,11 @@ export class BlogService {
 
   private async detailFor(
     post: PostDocument,
-    options: boolean | { includeHidden?: boolean; viewerId?: string } = false,
+    options: boolean | { includeHidden?: boolean; viewerId?: string; viewerRole?: string } = false,
   ): Promise<PostDetailView> {
     const includeHidden = typeof options === 'boolean' ? options : (options.includeHidden ?? false);
     const viewerId = typeof options === 'boolean' ? undefined : options.viewerId;
+    const viewerRole = typeof options === 'boolean' ? undefined : options.viewerRole;
     const commentFilter: Record<string, unknown> = { postId: post._id };
     if (!includeHidden) {
       commentFilter.$or = viewerId
@@ -538,7 +571,10 @@ export class BlogService {
       .sort({ createdAt: 1, _id: 1 })
       .lean<RawCommentRow[]>();
 
-    const authors = await this.authorsByIds(comments.map((comment) => String(comment.authorId)));
+    const [authors, itineraryId] = await Promise.all([
+      this.authorsByIds(comments.map((comment) => String(comment.authorId))),
+      this.visibleItineraryId(post.itineraryId, viewerId, viewerRole),
+    ]);
 
     return {
       ...this.summaryOf(post, author),
@@ -550,8 +586,43 @@ export class BlogService {
         createdAt: comment.createdAt,
         updatedAt: comment.updatedAt,
       })),
-      ...(post.itineraryId ? { itineraryId: String(post.itineraryId) } : {}),
+      itineraryId,
     };
+  }
+
+  private async resolvePostImageUrl(post: PostDocument, imageId: string): Promise<string | null> {
+    const images = post.images ?? [];
+    if (images.includes(imageId)) return imageId;
+    const byBasename = images.find((url) => urlBasename(url) === imageId);
+    if (byBasename) return byBasename;
+    if (Types.ObjectId.isValid(imageId) && this.media.resolveUrl) {
+      const resolved = await this.media.resolveUrl(String(post._id), imageId);
+      if (resolved && images.includes(resolved)) return resolved;
+    }
+    return null;
+  }
+
+  private async visibleItineraryId(
+    itineraryId: Types.ObjectId | undefined,
+    viewerId?: string,
+    viewerRole?: string,
+  ): Promise<string | null> {
+    if (!itineraryId) return null;
+    const found = await this.connection
+      .collection<{ _id: Types.ObjectId; userId: Types.ObjectId; visibility: string; isHidden?: boolean }>(
+        'itineraries',
+      )
+      .findOne({ _id: itineraryId }, { projection: { _id: 1, userId: 1, visibility: 1, isHidden: 1 } });
+    if (!found) return null;
+    if (viewerRole === 'admin' || (viewerId && String(found.userId) === viewerId)) {
+      return String(found._id);
+    }
+    if (found.isHidden || found.visibility !== 'public') return null;
+    const owner = await this.connection
+      .collection<{ status?: UserStatus }>('users')
+      .findOne({ _id: found.userId }, { projection: { status: 1 } });
+    if (!owner || owner.status === 'deactivated') return null;
+    return String(found._id);
   }
 
   private summaryOf(post: PostDocument, author: AuthorView | undefined): PostSummaryView {
@@ -702,4 +773,14 @@ function asObjectId(id: string | Types.ObjectId): Types.ObjectId {
 
 function notFound(): AppError {
   return new AppError('NOT_FOUND', 'Nothing here matches that id.');
+}
+
+function urlBasename(url: string): string {
+  try {
+    const pathname = new URL(url, 'http://localhost').pathname;
+    const segments = pathname.split('/').filter(Boolean);
+    return segments[segments.length - 1] ?? url;
+  } catch {
+    return url;
+  }
 }

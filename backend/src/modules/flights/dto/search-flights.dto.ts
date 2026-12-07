@@ -119,4 +119,11 @@ export class SearchFlightsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(FLIGHT_SORTS)
   sort?: FlightSort;
+
+  @ApiPropertyOptional({ example: 1, minimum: 1, description: 'Page number for round-trip returnData.' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  returnPage?: number;
 }

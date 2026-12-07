@@ -389,3 +389,64 @@ Review all backend modules against the M1 contract and security/concurrency inva
 
 How the output was used:
 Tightened DTO/validation guards across airlines, users, auth (timing-safe refresh token checks, HS256 pinning, atomic lockout), flights (scheduled sweep crons, transactional holds/cancels, CSV formula escaping), payments (currency/purpose checks, failed refund tracking), hotel bookings (snapshot isolation fix, seeded payment row), moderation/reports (post cascade delete, hidden comment counters, rounded ratings), itineraries (country/city search resolution, version checks, Swagger auth), and added query indexes before full test verification and release to main.
+
+
+Date: 2026-12-07
+Student: Sayed
+Related Requirement: FLT-27
+
+Prompt:
+What is the cleanest transactional design in NestJS and Mongoose for flight changes (FLT-27) that handles zero-delta swaps, negative-delta refunds via Stripe, and positive-delta fare-difference PaymentIntents without breaking existing holds?
+
+How the output was used:
+Implemented transactional change-flight holds, immediate swap and refund slicing across prior payments, fare-difference PaymentIntent webhook settlement/cancellation, and E2E concurrency tests in FlightBookingsService, FlightInventoryService, and PaymentsService.
+
+Date: 2026-12-07
+Student: Sayed
+Related Requirement: ACC-02, ACC-07, BLG-13, BON-02, ITN-28
+
+Prompt:
+How should I structure the remaining bonus endpoints across NestJS modules (email verification and password reset tokens, blog itinerary linking, favourites, and itinerary PDF export) while reusing existing guards and PDF writers?
+
+How the output was used:
+Wired verification/reset token repositories, BLG-13 itinerary attachment validation, FavouritesModule, and custom PdfWriter / PdfDocumentService.itinerary export with E2E coverage across the bonus routes.
+
+Date: 2026-12-07
+Student: Sayed
+Related Requirement: GEN-08, GEN-12
+
+Prompt:
+How can we make Express cookies, Swagger metadata, and user media uploads reliable on stateless cloud hosting (Render + Vercel) while exporting an up-to-date OpenAPI spec?
+
+How the output was used:
+Added HealthModule (/api/health), MongoDB media_blobs upload persistence with disk fallback in MediaService and app.setup.ts, trust proxy configuration, render.yaml, and backend/scripts/export-openapi.ts.
+
+Date: 2026-12-07
+Student: Sayed
+Related Requirement: M2 planning
+
+Prompt:
+Help me organize the Milestone 2 frontend architecture, rendering strategy ADRs, route matrix, and PowerShell issue generator from Requirements.xlsx and the exported OpenAPI spec so all 8 team members work in parallel branches off develop without merge conflicts.
+
+How the output was used:
+Wrote docs/PLAN_M2.md, docs/frontend-conventions.md, ADR-0008, ADR-0009, docs/frontend/routes.csv, per-member docs/plan-m2/ specs, .github/workflows/ci.yml, and scripts/open-m2-issues.ps1; verified counts and issue generation via -DryRun.
+
+Date: 2026-12-07
+Student: Sayed
+Related Requirement: ACC-01, ACC-04, ACC-05, ACC-06, ACC-07a, ACC-08, ACC-09, ACC-10, ACC-11, ACC-12, ACC-18, ACC-19, GEN-02, GEN-05, GEN-11, GEN-12, GEN-13, GEN-14, GEN-15, GEN-16, GEN-17
+
+Prompt:
+How should I set up the Next.js 16 App Router foundation with Tailwind v4 design tokens, openapi-typescript types, cookie-forwarding SSR and browser fetch helpers, AuthProvider with return-to-action redirects, shared UI primitives, and the core landing and auth pages?
+
+How the output was used:
+Scaffolded frontend/ with Meridian CSS tokens (DESIGN.md, globals.css), apiFetch/serverApiFetch/publicIsrFetch helpers, AuthProvider, currency/timezone formatters, shadcn/ui + Kibo UI components, shared AppShell/ConfirmDialog/EmptyState/PaginationBar, ISR landing page, and auth/profile routes.
+
+Date: 2026-12-07
+Student: Sayed
+Related Requirement: ACC-02, ACC-04, ACC-06, ACC-10, FLT-05, FLT-06, FLT-22, FLT-28, GEN-08, GEN-10, HTL-18, ITN-21, ITN-27, PAY-01, PAY-03
+
+Prompt:
+Help me audit backend concurrency guards, multi-payment refunds, OpenAPI CSV parity, Gate A frontend edge cases (open-redirect hardening, 401 refresh allowlist, ISR reference pagination, accessibility), and M2 plan contracts against Requirements.xlsx.
+
+How the output was used:
+Hardened hold confirmation pre-checks, seat map index bounds and round-trip per-cabin assignments, flight cancellation/deactivation pending-change cleanups, OpenAPI CSV/Swagger parity, sanitizeNextPath, Kibo components, /verify-email resend flow, and M2 plan/script branch workflow consistency.

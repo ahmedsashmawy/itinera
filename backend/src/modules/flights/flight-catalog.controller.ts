@@ -30,6 +30,7 @@ import {
   CancelFlightDto,
   CreateCabinDto,
   CreateFlightDto,
+  ListOperatorFlightsQueryDto,
   UpdateCabinDto,
   UpdateFlightDto,
 } from './dto/flight.dto';
@@ -54,6 +55,39 @@ export class FlightCatalogController {
   @ApiForbiddenResponse({ description: 'FORBIDDEN (not the owning moderator)' })
   create(@Body() dto: CreateFlightDto, @CurrentAuth() auth: AuthContext) {
     return this.flights.create(dto, auth);
+  }
+
+  @Get()
+  @Roles('moderator', 'admin')
+  @ApiCookieAuth('access')
+  @ApiOperation({ summary: 'FLT-03, FLT-05, FLT-29: list flights for the owning airline moderator (or admin)' })
+  @ApiOkResponse({
+    description: 'Paginated flights (page size 10) with airport IANA zones and cabin inventories.',
+    schema: {
+      example: {
+        data: [
+          {
+            id: '674a1f0e8b3c2a0012ab34d0',
+            airlineId: '674a1f0e8b3c2a0012ab34cf',
+            flightNumber: 'MS801',
+            departureAirportId: 'CAI',
+            arrivalAirportId: 'JFK',
+            departureUtc: '2027-12-01T08:00:00.000Z',
+            arrivalUtc: '2027-12-01T19:00:00.000Z',
+            departureTimeZone: 'Africa/Cairo',
+            arrivalTimeZone: 'America/New_York',
+            durationMin: 660,
+            status: 'scheduled',
+            cabins: [],
+          },
+        ],
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      },
+    },
+  })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN' })
+  listForOperator(@Query() query: ListOperatorFlightsQueryDto, @CurrentAuth() auth: AuthContext) {
+    return this.flights.listForOperator(query, auth);
   }
 
   @Get(':id')

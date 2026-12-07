@@ -58,8 +58,8 @@ describe('Flight creation, cabins and detail (FLT-03, FLT-04, FLT-17, FLT-30, GE
       flightNumber: 'MS801',
       departureAirportId: 'CAI',
       arrivalAirportId: 'JFK',
-      departureUtc: '2026-12-01T08:00:00.000Z',
-      arrivalUtc: '2026-12-01T19:00:00.000Z',
+      departureUtc: '2027-12-01T08:00:00.000Z',
+      arrivalUtc: '2027-12-01T19:00:00.000Z',
       durationMin: 660,
       status: 'scheduled',
       cabins: [],
@@ -104,7 +104,7 @@ describe('Flight creation, cabins and detail (FLT-03, FLT-04, FLT-17, FLT-30, GE
 
     const response = await moderator
       .post('/api/flights')
-      .send(flightBody({ departureLocal: cairoWallClock, arrivalLocal: '2026-12-01T14:00' }))
+      .send(flightBody({ departureLocal: cairoWallClock, arrivalLocal: '2027-12-01T14:00' }))
       .expect(400);
     expect(response.body.error).toBe('VALIDATION_FAILED');
   });
@@ -117,8 +117,8 @@ describe('Flight creation, cabins and detail (FLT-03, FLT-04, FLT-17, FLT-30, GE
         flightBody({
           departureAirportId: 'JFK',
           arrivalAirportId: 'CAI',
-          departureLocal: '2026-12-01T10:00',
-          arrivalLocal: '2026-12-01T16:00',
+          departureLocal: '2027-12-01T10:00',
+          arrivalLocal: '2027-12-01T16:00',
         }),
       )
       .expect(400);
@@ -133,8 +133,8 @@ describe('Flight creation, cabins and detail (FLT-03, FLT-04, FLT-17, FLT-30, GE
 
     // Another local date on the same route is a different flight.
     await createFlight(moderator, {
-      departureLocal: '2026-12-02T10:00',
-      arrivalLocal: '2026-12-02T14:00',
+      departureLocal: '2027-12-02T10:00',
+      arrivalLocal: '2027-12-02T14:00',
     });
   });
 
@@ -203,8 +203,8 @@ describe('Flight creation, cabins and detail (FLT-03, FLT-04, FLT-17, FLT-30, GE
       .expect(200);
 
     const detail = await newAgent(harness).get(`/api/flights/${flight.id}`).expect(200);
-    expect(detail.body.departure).toEqual({ local: '2026-12-01T10:00', timeZone: 'Africa/Cairo' });
-    expect(detail.body.arrival).toEqual({ local: '2026-12-01T14:00', timeZone: 'America/New_York' });
+    expect(detail.body.departure).toEqual({ local: '2027-12-01T10:00', timeZone: 'Africa/Cairo' });
+    expect(detail.body.arrival).toEqual({ local: '2027-12-01T14:00', timeZone: 'America/New_York' });
     expect(detail.body.airline).toMatchObject({ code: 'MS', name: 'EgyptAir' });
     expect(detail.body.cancellationTiers).toEqual([{ daysBefore: 7, refundPercent: 75 }]);
     expect(detail.body.baggagePolicy).toMatchObject({ extraBagPriceMinor: 2500 });

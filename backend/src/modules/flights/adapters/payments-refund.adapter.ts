@@ -1,6 +1,6 @@
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 import { Env } from '../../../config/env';
 import { PaymentsService } from '../../payments/payments.service';
@@ -44,5 +44,14 @@ export class PaymentsRefundAdapter implements RefundPort {
 
   async cancelPaymentIntent(bookingId: Types.ObjectId): Promise<void> {
     await this.payments.cancelIntentForBooking('flight', String(bookingId));
+  }
+
+  async cancelPaymentById(paymentId: Types.ObjectId): Promise<void> {
+    await this.payments.cancelPaymentById(String(paymentId));
+  }
+
+  async latestFailedRefundId(bookingId: Types.ObjectId, reason: string): Promise<Types.ObjectId | null> {
+    const id = await this.refunds.latestFailedRefundId('flight', String(bookingId), reason);
+    return id ? new Types.ObjectId(id) : null;
   }
 }

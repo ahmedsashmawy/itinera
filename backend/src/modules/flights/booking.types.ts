@@ -41,6 +41,7 @@ export interface FlightBookingPassenger {
   /** `extraBags.length * baggage.extraBagPriceMinor`, for the segment the passenger flies. */
   feeMinor: number;
   seatNo?: string;
+  seatAssignments?: Record<string, string>;
 }
 
 export interface PassengerCounts {
@@ -92,12 +93,16 @@ export interface ChangeHistoryEntry {
  * negative one (OQ-6).
  */
 export interface ChangePending {
+  changeId?: string;
   targets: Array<{
     segmentIndex: number;
     targetFlightId: Types.ObjectId;
     targetCabinId: Types.ObjectId;
     count: number;
   }>;
+  newSegments?: FlightBookingSegment[];
+  newTotalMinor?: number;
+  deltaMinor?: number;
   paymentId?: Types.ObjectId;
   refundId?: Types.ObjectId;
   expiresAt: Date;

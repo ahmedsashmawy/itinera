@@ -60,10 +60,10 @@ describe('Flight edit, cancellation and moderator views (FLT-05, FLT-06, FLT-29)
 
     const updated = await moderator
       .patch(`/api/flights/${flight.id}`)
-      .send({ departureLocal: '2026-12-01T11:00', arrivalLocal: '2026-12-01T15:00' })
+      .send({ departureLocal: '2027-12-01T11:00', arrivalLocal: '2027-12-01T15:00' })
       .expect(200);
-    expect(updated.body.departureUtc).toBe('2026-12-01T09:00:00.000Z');
-    expect(updated.body.arrivalUtc).toBe('2026-12-01T20:00:00.000Z');
+    expect(updated.body.departureUtc).toBe('2027-12-01T09:00:00.000Z');
+    expect(updated.body.arrivalUtc).toBe('2027-12-01T20:00:00.000Z');
     expect(updated.body.durationMin).toBe(660);
 
     const notices = await harness.connection
@@ -74,7 +74,7 @@ describe('Flight edit, cancellation and moderator views (FLT-05, FLT-06, FLT-29)
     expect(notices[0].payload).toMatchObject({
       bookingType: 'flight',
       bookingId: expect.any(String),
-      effectiveDate: '2026-12-01T09:00:00.000Z',
+      effectiveDate: '2027-12-01T09:00:00.000Z',
     });
   });
 

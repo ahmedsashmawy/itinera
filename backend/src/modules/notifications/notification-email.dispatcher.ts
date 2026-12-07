@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
@@ -9,6 +9,7 @@ import { Env } from '../../config/env';
 import { Notification } from '../../database/schemas/notification.schema';
 import { MailService } from '../mail/mail.service';
 import { renderNotificationEmail } from './notification-email';
+import { NotificationWriter } from './notification-writer.service';
 
 export interface MailDrainResult {
   sent: number;
@@ -32,8 +33,9 @@ interface Recipient {
  * for an hour. A missing or deactivated recipient is skipped and never retried.
  */
 @Injectable()
-export class NotificationEmailDispatcher {
+export class NotificationEmailDispatcher implements OnModuleInit {
   private readonly logger = new Logger(NotificationEmailDispatcher.name);
+  private immediateRun: Promise<void> | null = null;
 
   constructor(
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
@@ -41,7 +43,24 @@ export class NotificationEmailDispatcher {
     private readonly mail: MailService,
     private readonly leases: JobLeaseService,
     private readonly config: ConfigService<Env>,
+    private readonly writer: NotificationWriter,
   ) {}
+
+  onModuleInit(): void {
+    this.writer.registerHook(() => {
+      if (this.immediateRun) return;
+      this.immediateRun = this.drain()
+        .then(() => undefined)
+        .catch((error: unknown) => {
+          this.logger.warn(
+            `Notification immediate mail failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        })
+        .finally(() => {
+          this.immediateRun = null;
+        });
+    });
+  }
 
   @Cron(CronExpression.EVERY_5_MINUTES, { name: 'notification-mail' })
   async scheduled(): Promise<void> {
@@ -58,10 +77,10 @@ export class NotificationEmailDispatcher {
   /** Public so e2e can run one pass with the scheduler off and assert the outbox state. */
   async drain(limit = 50): Promise<MailDrainResult> {
     const since = new Date(Date.now() - RETRY_WINDOW_MS);
+    const platformCurrency = (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
     const rows = await this.notifications
       .find({
-        createdAt: { $gte: since },
-        $or: [{ emailStatus: 'pending' }, { emailStatus: 'failed' }],
+        $or: [{ emailStatus: 'pending' }, { emailStatus: 'failed', createdAt: { $gte: since } }],
       })
       .sort({ createdAt: 1 })
       .limit(limit)
@@ -77,7 +96,12 @@ export class NotificationEmailDispatcher {
         result.skipped += 1;
         continue;
       }
-      const body = renderNotificationEmail(row.type, row.payload ?? {}, recipient.name ?? 'there');
+      const body = renderNotificationEmail(
+        row.type,
+        row.payload ?? {},
+        recipient.name ?? 'there',
+        platformCurrency,
+      );
       try {
         await this.mail.send({ to: recipient.email, ...body });
         await this.mark(row._id, 'sent');

@@ -47,15 +47,22 @@ export class PaymentTransitionsService {
   ) {}
 
   async applyEvent(event: StripeEvent): Promise<ApplyOutcome> {
-    try {
-      const outcome = await this.runner.run((session) => this.apply(event, session));
-      return outcome;
-    } catch (error) {
-      if (isDuplicateKeyError(error) && extractDuplicateFields(error).includes('stripeEventId')) {
-        return 'duplicate';
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try {
+        return await this.runner.run((session) => this.apply(event, session));
+      } catch (error) {
+        if (!isDuplicateKeyError(error)) throw error;
+        const fields = extractDuplicateFields(error);
+        if (fields.includes('stripeEventId')) {
+          return 'duplicate';
+        }
+        if (fields.includes('reference') && attempt < 4) {
+          continue;
+        }
+        throw error;
       }
-      throw error;
     }
+    return this.runner.run((session) => this.apply(event, session));
   }
 
   /**
@@ -114,6 +121,35 @@ export class PaymentTransitionsService {
             session,
           );
           outcome = moved === 'applied' ? 'applied' : 'moved';
+        } else if (status === 'succeeded' && payment.purpose === 'fare_difference') {
+          const settled = await this.bookings.settleFlightChange(
+            String(payment.bookingId),
+            payment._id,
+            session,
+          );
+          if (settled.applied) {
+            if (settled.userId) {
+              await this.notifications.notify(
+                settled.userId,
+                'schedule_changed',
+                {
+                  ...(settled.reference ? { reference: settled.reference } : {}),
+                  bookingType: 'flight',
+                  bookingId: String(payment.bookingId),
+                  status: 'confirmed',
+                },
+                { session },
+              );
+            }
+            outcome = 'applied';
+          } else {
+            outcome = 'moved';
+          }
+        } else if (event.type === 'payment_intent.canceled' && payment.purpose === 'fare_difference') {
+          await this.bookings.releaseFlightChange(String(payment.bookingId), payment._id, session);
+          outcome = 'applied';
+        } else if (status === 'failed' && payment.purpose === 'fare_difference') {
+          outcome = 'applied';
         } else if (status === 'succeeded') {
           outcome = 'applied';
         }

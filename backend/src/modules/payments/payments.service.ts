@@ -20,7 +20,7 @@ import { BOOKINGS } from './ports/bookings.port';
 import type { BookingsPort, BookingView } from './ports/bookings.port';
 import { STRIPE, intentStatusToPaymentStatus } from './ports/stripe.port';
 import type { PaymentIntentView, StripeEvent, StripePort } from './ports/stripe.port';
-import { RefundsService } from './refunds.service';
+import { FLIGHT_CHANGE_EXPIRED_REASON, RefundsService } from './refunds.service';
 
 /** The intent response PAY-01 names: `{ paymentId, clientSecret, status }` for Stripe Elements. */
 export interface PaymentIntentResponse {
@@ -120,15 +120,70 @@ export class PaymentsService {
       if (!winner) throw error;
 
       await this.stripe.cancelIntent(intent.id).catch(() => undefined);
-      await this.runner.run((session) =>
-        this.bookings.attachPayment(booking.type, booking.id, winner._id, session),
+      const attached = await this.runner.run((session) =>
+        this.bookings.attachPayment(booking.type, booking.id, winner._id, session, booking.totalMinor),
       );
+      if (!attached) {
+        throw new AppError(
+          'VERSION_CONFLICT',
+          'The booking total or status changed while creating the payment intent.',
+        );
+      }
       return this.reuse(winner, booking);
     }
 
-    await this.runner.run((session) =>
-      this.bookings.attachPayment(booking.type, booking.id, payment._id, session),
+    const attached = await this.runner.run((session) =>
+      this.bookings.attachPayment(booking.type, booking.id, payment._id, session, booking.totalMinor),
     );
+    if (!attached) {
+      await this.stripe.cancelIntent(intent.id).catch(() => undefined);
+      await this.payments.deleteOne({ _id: payment._id }).catch(() => undefined);
+      throw new AppError(
+        'VERSION_CONFLICT',
+        'The booking total or status changed while creating the payment intent.',
+      );
+    }
+
+    return { paymentId: String(payment._id), clientSecret: intent.clientSecret, status: payment.status };
+  }
+
+  /**
+   * FLT-27 positive-delta fare difference intent. Leaves `booking.paymentId`
+   * untouched so the original booking payment remains distinct.
+   */
+  async createFareDifferenceIntent(input: {
+    userId: string;
+    bookingId: string;
+    amountMinor: number;
+    changeId: string;
+  }): Promise<PaymentIntentResponse> {
+    if (input.amountMinor <= 0) {
+      throw new AppError('VALIDATION_FAILED', 'Fare difference must be positive.', [
+        { field: 'deltaMinor', issue: 'must be greater than zero' },
+      ]);
+    }
+
+    const intent = await this.stripe.createIntent({
+      amountMinor: input.amountMinor,
+      currency: this.platformCurrency(),
+      bookingType: 'flight',
+      bookingId: input.bookingId,
+      userId: input.userId,
+      purpose: 'fare_difference',
+      idempotencyKey: `fare_difference:flight:${input.bookingId}:${input.changeId}`,
+    });
+
+    const payment = await this.payments.create({
+      bookingType: 'flight',
+      bookingId: new Types.ObjectId(input.bookingId),
+      userId: new Types.ObjectId(input.userId),
+      amountMinor: input.amountMinor,
+      currency: intent.currency || this.platformCurrency(),
+      stripePaymentIntentId: intent.id,
+      status: intentStatusToPaymentStatus(intent.status),
+      purpose: 'fare_difference',
+      createdAt: new Date(),
+    });
 
     return { paymentId: String(payment._id), clientSecret: intent.clientSecret, status: payment.status };
   }
@@ -141,9 +196,15 @@ export class PaymentsService {
       ]);
     }
     if (!booking.paymentId) {
-      await this.runner.run((session) =>
-        this.bookings.attachPayment(booking.type, booking.id, existing._id, session),
+      const attached = await this.runner.run((session) =>
+        this.bookings.attachPayment(booking.type, booking.id, existing._id, session, booking.totalMinor),
       );
+      if (!attached) {
+        throw new AppError(
+          'VERSION_CONFLICT',
+          'The booking total or status changed before payment.',
+        );
+      }
     }
 
     if (existing.status === 'succeeded') {
@@ -173,7 +234,13 @@ export class PaymentsService {
   async retry(userId: string, paymentId: string): Promise<PaymentIntentResponse> {
     const payment = await this.findForUser(userId, paymentId);
     const booking = await this.loadOwnBooking(userId, payment.bookingType, String(payment.bookingId));
-    this.assertPayable(booking);
+    if (payment.purpose === 'fare_difference') {
+      if (this.bookings.assertFareDifferencePayable) {
+        await this.bookings.assertFareDifferencePayable(String(payment.bookingId), payment._id);
+      }
+    } else {
+      this.assertPayable(booking);
+    }
 
     const intent = await this.stripe.retrieveIntent(payment.stripePaymentIntentId);
     if (!intent) {
@@ -257,9 +324,31 @@ export class PaymentsService {
     return true;
   }
 
+  async cancelPaymentById(paymentId: string): Promise<boolean> {
+    if (!Types.ObjectId.isValid(paymentId)) return false;
+    const payment = await this.payments.findOne({
+      _id: new Types.ObjectId(paymentId),
+      status: { $in: ['pending', 'failed'] },
+    });
+    if (!payment) return false;
+
+    await this.stripe.cancelIntent(payment.stripePaymentIntentId);
+    await this.payments.updateOne(
+      { _id: payment._id, status: { $in: ['pending', 'failed'] } },
+      { $set: { status: 'failed' } },
+    );
+    return true;
+  }
+
   private async refundExpiredPayment(intentId: string): Promise<void> {
     const payment = await this.payments.findOne({ stripePaymentIntentId: intentId });
     if (!payment || payment.status !== 'succeeded') return;
+
+    if (payment.purpose === 'fare_difference') {
+      if (await this.bookings.isFareDifferenceSettled(String(payment.bookingId), payment._id)) return;
+      await this.refunds.refundLatePayment(payment, FLIGHT_CHANGE_EXPIRED_REASON);
+      return;
+    }
 
     const booking = await this.bookings.find(payment.bookingType, String(payment.bookingId));
     if (booking?.status !== 'expired') return;

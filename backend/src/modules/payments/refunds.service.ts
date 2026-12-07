@@ -21,6 +21,7 @@ import type { StripePort, StripeRefundView } from './ports/stripe.port';
 
 /** The reason string a late payment carries into `refunds.reason` and Stripe metadata. */
 export const BOOKING_EXPIRED_REASON = 'booking_expired_before_payment';
+export const FLIGHT_CHANGE_EXPIRED_REASON = 'flight_change_expired_before_payment';
 
 export interface CancellationRefundInput {
   bookingType: BookingType;
@@ -69,19 +70,22 @@ export class RefundsService {
     private readonly config: ConfigService,
   ) {}
 
-  async refundLatePayment(payment: PaymentDocument): Promise<void> {
+  async refundLatePayment(
+    payment: PaymentDocument,
+    reason: string = BOOKING_EXPIRED_REASON,
+  ): Promise<void> {
     if (payment.status !== 'succeeded') return;
 
     const existing = await this.refunds.findOne({
       paymentId: payment._id,
-      reason: BOOKING_EXPIRED_REASON,
+      reason,
     });
     if (existing) return;
 
     await this.issue({
       payment,
       amountMinor: payment.amountMinor,
-      reason: BOOKING_EXPIRED_REASON,
+      reason,
       notify: true,
     });
   }
@@ -105,24 +109,58 @@ export class RefundsService {
     if (input.amountMinor <= 0 || !Types.ObjectId.isValid(input.bookingId)) return null;
     const bookingId = new Types.ObjectId(input.bookingId);
 
-    const existing = await this.refunds.findOne({
-      bookingType: input.bookingType,
+    const existing = await this.refunds
+      .find({
+        bookingType: input.bookingType,
+        bookingId,
+        reason: input.reason,
+      })
+      .sort({ createdAt: 1 });
+    if (existing.length > 0) return toIssued(existing[0]);
+
+    const slices = await this.allocateRefundSlices(
+      input.bookingType,
       bookingId,
-      reason: input.reason,
-    });
-    if (existing) return toIssued(existing);
+      input.amountMinor,
+      undefined,
+      undefined,
+      true,
+    );
+    if (slices.length === 0) return null;
 
-    const payment = await this.payments
-      .findOne({ bookingType: input.bookingType, bookingId, status: 'succeeded' })
-      .sort({ createdAt: -1 });
-    if (!payment) return null;
+    const issued: IssuedRefund[] = [];
+    for (const slice of slices) {
+      issued.push(
+        await this.issue({
+          payment: slice.payment,
+          amountMinor: slice.amountMinor,
+          reason: input.reason,
+          notify: options.notify ?? true,
+        }),
+      );
+    }
+    return {
+      ...issued[0],
+      amountMinor: issued.reduce((sum, row) => sum + row.amountMinor, 0),
+    };
+  }
 
-    return this.issue({
-      payment,
-      amountMinor: input.amountMinor,
-      reason: input.reason,
-      notify: options.notify ?? true,
-    });
+  async latestFailedRefundId(
+    bookingType: BookingType,
+    bookingId: string,
+    reason: string,
+  ): Promise<string | null> {
+    if (!Types.ObjectId.isValid(bookingId)) return null;
+    const failed = await this.refunds
+      .findOne({
+        bookingType,
+        bookingId: new Types.ObjectId(bookingId),
+        reason,
+        status: 'failed',
+      })
+      .sort({ createdAt: -1 })
+      .select({ _id: 1 });
+    return failed ? String(failed._id) : null;
   }
 
   /** User- or provider-initiated cancellation (PAY-03). */
@@ -195,50 +233,146 @@ export class RefundsService {
       reason: string;
     },
     session: ClientSession,
-  ): Promise<{ refundId: Types.ObjectId }> {
+  ): Promise<{ refundId: Types.ObjectId; refundIds: Types.ObjectId[] }> {
     const expectedType = input.bookingType ?? 'hotel';
-    const payment = input.paymentId
-      ? await this.payments.findById(input.paymentId).session(session)
-      : await this.payments
-          .findOne({ bookingType: expectedType, bookingId: input.bookingId, status: 'succeeded' })
-          .sort({ createdAt: -1 })
-          .session(session);
+    const existing = await this.refunds
+      .find({ bookingType: expectedType, bookingId: input.bookingId, reason: input.reason })
+      .sort({ createdAt: 1 })
+      .session(session);
+    if (existing.length > 0) {
+      return { refundId: existing[0]._id, refundIds: existing.map((row) => row._id) };
+    }
 
-    if (
-      !payment ||
-      payment.status !== 'succeeded' ||
-      payment.bookingType !== expectedType ||
-      String(payment.bookingId) !== String(input.bookingId)
-    ) {
+    const slices = await this.allocateRefundSlices(
+      expectedType,
+      input.bookingId,
+      input.amountMinor,
+      session,
+      input.paymentId,
+    );
+    const docs = slices.map((slice) => {
+      const _id = new Types.ObjectId();
+      return {
+        _id,
+        paymentId: slice.payment._id,
+        bookingId: input.bookingId,
+        bookingType: slice.payment.bookingType,
+        amountMinor: slice.amountMinor,
+        currency: slice.payment.currency,
+        // Unique placeholder until issueRecorded replaces it after commit.
+        stripeRefundId: `pending_${_id.toString()}`,
+        status: 'pending' as const,
+        reason: input.reason,
+        createdAt: new Date(),
+      };
+    });
+    await this.refunds.create(docs, { session, ordered: true });
+    const ids = docs.map((doc) => doc._id);
+    return { refundId: ids[0], refundIds: ids };
+  }
+
+  /**
+   * FLT-27 negative-delta settlement: allocate `amountMinor` across one or more
+   * succeeded payments for this flight booking and record pending refund rows
+   * inside the caller's transaction.
+   */
+  async createForFlightChange(
+    input: {
+      bookingId: Types.ObjectId;
+      amountMinor: number;
+      reason: string;
+    },
+    session: ClientSession,
+  ): Promise<{ refundId: Types.ObjectId; refundIds: Types.ObjectId[] }> {
+    const existing = await this.refunds
+      .find({ bookingType: 'flight', bookingId: input.bookingId, reason: input.reason })
+      .sort({ createdAt: 1 })
+      .session(session);
+    if (existing.length > 0) {
+      return { refundId: existing[0]._id, refundIds: existing.map((row) => row._id) };
+    }
+
+    const slices = await this.allocateRefundSlices('flight', input.bookingId, input.amountMinor, session);
+    const docs = slices.map((slice) => {
+      const _id = new Types.ObjectId();
+      return {
+        _id,
+        paymentId: slice.payment._id,
+        bookingId: input.bookingId,
+        bookingType: 'flight' as const,
+        amountMinor: slice.amountMinor,
+        currency: slice.payment.currency,
+        stripeRefundId: `pending_${_id.toString()}`,
+        status: 'pending' as const,
+        reason: input.reason,
+        createdAt: new Date(),
+      };
+    });
+    await this.refunds.create(docs, { session, ordered: true });
+    const ids = docs.map((doc) => doc._id);
+    return { refundId: ids[0], refundIds: ids };
+  }
+
+  async issueRecordedAll(refundIds: readonly Types.ObjectId[]): Promise<RefundStatus> {
+    let lastStatus: RefundStatus = 'refunded';
+    for (const refundId of refundIds) {
+      lastStatus = await this.issueRecorded(refundId);
+    }
+    return lastStatus;
+  }
+
+  private async allocateRefundSlices(
+    bookingType: BookingType,
+    bookingId: Types.ObjectId,
+    amountMinor: number,
+    session?: ClientSession,
+    preferredPaymentId?: Types.ObjectId,
+    allowNoPayments = false,
+  ): Promise<Array<{ payment: PaymentDocument; amountMinor: number }>> {
+    const rawCandidates = await this.payments
+      .find({ bookingType, bookingId, status: 'succeeded' })
+      .sort({ createdAt: -1 })
+      .session(session ?? null);
+
+    if (rawCandidates.length === 0) {
+      if (allowNoPayments) return [];
       throw new AppError('NOT_FOUND', 'No successful payment to refund.');
     }
-    assertPlatformCurrency(payment.currency, this.platformCurrency());
 
-    const existing = await this.refunds
-      .findOne({ bookingId: input.bookingId, reason: input.reason })
-      .session(session);
-    if (existing) return { refundId: existing._id };
+    const candidates = preferredPaymentId
+      ? [
+          ...rawCandidates.filter((c) => c._id.equals(preferredPaymentId)),
+          ...rawCandidates.filter((c) => !c._id.equals(preferredPaymentId)),
+        ]
+      : rawCandidates;
 
-    const _id = new Types.ObjectId();
-    await this.refunds.create(
-      [
-        {
-          _id,
-          paymentId: payment._id,
-          bookingId: input.bookingId,
-          bookingType: payment.bookingType,
-          amountMinor: input.amountMinor,
-          currency: payment.currency,
-          // Unique placeholder until issueRecorded replaces it after commit.
-          stripeRefundId: `pending_${_id.toString()}`,
-          status: 'pending',
-          reason: input.reason,
-          createdAt: new Date(),
-        },
-      ],
-      { session },
-    );
-    return { refundId: _id };
+    const priorRefunds = await this.refunds
+      .find({ bookingType, bookingId, status: { $ne: 'failed' } })
+      .select({ paymentId: 1, amountMinor: 1 })
+      .session(session ?? null);
+
+    const refundedByPayment = new Map<string, number>();
+    for (const row of priorRefunds) {
+      const key = String(row.paymentId);
+      refundedByPayment.set(key, (refundedByPayment.get(key) ?? 0) + row.amountMinor);
+    }
+
+    const slices: Array<{ payment: PaymentDocument; amountMinor: number }> = [];
+    let remainingToRefund = amountMinor;
+    for (const candidate of candidates) {
+      if (remainingToRefund <= 0) break;
+      const available = candidate.amountMinor - (refundedByPayment.get(String(candidate._id)) ?? 0);
+      if (available <= 0) continue;
+      assertPlatformCurrency(candidate.currency, this.platformCurrency());
+      const slice = Math.min(available, remainingToRefund);
+      slices.push({ payment: candidate, amountMinor: slice });
+      remainingToRefund -= slice;
+    }
+
+    if (remainingToRefund > 0) {
+      throw new AppError('NOT_FOUND', 'No successful payment with enough remaining balance to refund.');
+    }
+    return slices;
   }
 
   /** The post-commit half of booking cancel: send the recorded refund to Stripe. */
