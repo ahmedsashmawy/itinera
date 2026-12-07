@@ -14,10 +14,14 @@ export class SharedMediaAdapter implements MediaPort {
 
   async store(postId: string, file: UploadedFileLike): Promise<StoredMedia> {
     const stored = await this.media.store(file, 'post', postId);
-    return { url: stored.url, mime: stored.mime, sizeBytes: stored.sizeBytes };
+    return { id: stored._id, url: stored.url, mime: stored.mime, sizeBytes: stored.sizeBytes };
   }
 
   async remove(postId: string, url: string): Promise<void> {
     await this.media.removeByUrl('post', postId, url);
+  }
+
+  async resolveUrl(postId: string, imageId: string): Promise<string | null> {
+    return this.media.urlById('post', postId, imageId);
   }
 }

@@ -30,7 +30,13 @@ import { PageQueryDto } from '../../common/pagination/pagination';
 import { MediaUpload } from '../media/media.module';
 import { BlogService } from './blog.service';
 import type { PostSummaryView } from './blog.service';
-import { CreateCommentDto, CreatePostDto, PostListQueryDto, UpdatePostDto } from './dto/post.dto';
+import {
+  AttachItineraryDto,
+  CreateCommentDto,
+  CreatePostDto,
+  PostListQueryDto,
+  UpdatePostDto,
+} from './dto/post.dto';
 import type { UploadedFileLike } from './ports/media.port';
 
 const POST_EXAMPLE: PostSummaryView = {
@@ -109,6 +115,29 @@ export class BlogController {
   @ApiNotFoundResponse({ description: 'NOT_FOUND (absent or not yours)' })
   update(@Param('id') id: string, @Body() dto: UpdatePostDto, @CurrentAuth() auth: AuthContext) {
     return this.blog.update(auth.userId, id, dto);
+  }
+
+  @Patch(':id/itinerary')
+  @ApiCookieAuth('access')
+  @ApiOperation({ summary: 'BLG-13: attach or detach an itinerary on your own post' })
+  @ApiOkResponse({
+    description: 'The updated post with itineraryId attached or null.',
+    schema: {
+      example: {
+        id: '66f1c0a1b2c3d4e5f6071820',
+        title: 'Three days in Kyoto',
+        itineraryId: '66f1c0a1b2c3d4e5f6071830',
+      },
+    },
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (post or linkable itinerary not found)' })
+  attachItinerary(
+    @Param('id') id: string,
+    @Body() dto: AttachItineraryDto,
+    @CurrentAuth() auth: AuthContext,
+  ) {
+    return this.blog.attachItinerary(auth.userId, id, dto.itineraryId);
   }
 
   @Delete(':id')

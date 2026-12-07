@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { randomBytes } from 'node:crypto';
@@ -18,6 +18,7 @@ import {
   detectImageKind,
   isMediaOwnerType,
 } from './media.types';
+import { MediaBlob } from './schemas/media-blob.schema';
 import { Media } from './schemas/media.schema';
 
 export interface StoredMedia {
@@ -43,6 +44,7 @@ export class MediaService {
     @InjectModel(Media.name) private readonly media: Model<Media>,
     private readonly transactions: TransactionRunner,
     private readonly config: ConfigService<Env>,
+    @Optional() @InjectModel(MediaBlob.name) private readonly blobs?: Model<MediaBlob>,
   ) {}
 
   async store(
@@ -99,6 +101,21 @@ export class MediaService {
           [{ ownerType, ownerId: owner, url, mime: kind.mime, sizeBytes: file.buffer.length }],
           { session },
         );
+        if (this.blobs) {
+          await this.blobs.create(
+            [
+              {
+                mediaId: row._id,
+                ownerType,
+                ownerId: owner,
+                filename: name,
+                mime: kind.mime,
+                data: file.buffer,
+              },
+            ],
+            { session },
+          );
+        }
         return row;
       });
       return toStoredMedia(created);
@@ -124,6 +141,7 @@ export class MediaService {
       .exec();
     if (!row) throw new AppError('NOT_FOUND', 'Image not found.');
 
+    await this.blobs?.deleteOne({ mediaId: row._id }).exec();
     await this.removeFile(ownerType, owner, row.url);
   }
 
@@ -145,7 +163,47 @@ export class MediaService {
       .exec();
     if (!row) return;
 
+    await this.blobs?.deleteOne({ mediaId: row._id }).exec();
     await this.removeFile(ownerType, owner, row.url);
+  }
+
+  /** Serves uploaded media bytes from MongoDB when local disk lacks the file (stateless cloud fallback). */
+  async findBlob(
+    ownerType: string,
+    ownerId: string,
+    filename: string,
+  ): Promise<{ mime: string; data: Buffer } | null> {
+    if (!this.blobs || !isMediaOwnerType(ownerType) || !Types.ObjectId.isValid(ownerId)) {
+      return null;
+    }
+    if (!filename || filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      return null;
+    }
+    const row = await this.blobs
+      .findOne({ ownerType, ownerId: new Types.ObjectId(ownerId), filename })
+      .select('mime data')
+      .lean()
+      .exec();
+    if (!row) return null;
+    return { mime: row.mime, data: toNodeBuffer(row.data) };
+  }
+
+  async urlById(
+    ownerType: MediaOwnerType,
+    ownerId: Types.ObjectId | string,
+    id: string,
+  ): Promise<string | null> {
+    if (!isMediaOwnerType(ownerType) || !Types.ObjectId.isValid(id)) return null;
+    const row = await this.media
+      .findOne({
+        _id: new Types.ObjectId(id),
+        ownerType,
+        ownerId: parseObjectId(ownerId, 'ownerId'),
+      })
+      .select('url')
+      .lean()
+      .exec();
+    return row?.url ?? null;
   }
 
   /** The owner's images in upload order; empty is an empty array, never a 404. */
@@ -197,4 +255,17 @@ function toStoredMedia(row: Media): StoredMedia {
     sizeBytes: row.sizeBytes,
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+function toNodeBuffer(value: unknown): Buffer {
+  if (Buffer.isBuffer(value)) return value;
+  if (value instanceof Uint8Array) {
+    return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+  }
+  if (value && typeof value === 'object' && 'buffer' in value) {
+    const bin = value as { buffer: Uint8Array; position?: number };
+    const slice = typeof bin.position === 'number' ? bin.buffer.subarray(0, bin.position) : bin.buffer;
+    return Buffer.from(slice.buffer, slice.byteOffset, slice.byteLength);
+  }
+  return Buffer.alloc(0);
 }

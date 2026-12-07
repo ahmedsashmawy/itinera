@@ -4,6 +4,7 @@ PATCH,/api/admin/accounts/:id/reactivate,"ACC-15, ACC-16",ACC-15,P2,Accounts & A
 PATCH,/api/admin/accounts/:id/suspend,"ACC-15, ACC-16",ACC-15,P2,Accounts & Admin,section8-mandatory
 GET,/api/admin/bookings,ACC-17,ACC-17,P2,Accounts & Admin,section8-mandatory
 POST,/api/admin/moderators,ACC-13,ACC-13,P2,Accounts & Admin,section8-mandatory
+GET,/api/admin/providers,"ACC-13, ACC-15",ACC-15,P2,Accounts & Admin,added-mandatory
 PATCH,/api/admin/providers/:type/:id/deactivate,ACC-15,ACC-15,P2,Accounts & Admin,section8-mandatory
 PATCH,/api/admin/providers/:type/:id/reactivate,ACC-15,ACC-15,P2,Accounts & Admin,section8-mandatory
 POST,/api/admin/users/:id/reset-password,ACC-07a,ACC-07a,P1,Accounts & Admin,section8-mandatory
@@ -44,6 +45,7 @@ PATCH,/api/admin/content/:type/:id/hide,GEN-10,GEN-10,P2,Cross-cutting,added-man
 GET,/api/admin/reports,"GEN-09, GEN-10",GEN-09,P2,Cross-cutting,section8-mandatory
 PATCH,/api/admin/reports/:id,GEN-10,GEN-10,P2,Cross-cutting,section8-mandatory
 POST,/api/airlines/:id/logo,GEN-08,GEN-08,P2,Cross-cutting,added-mandatory
+DELETE,/api/airlines/:id/logo,"FLT-01, GEN-08",FLT-01,P3+P2,Flights,added-mandatory
 GET,/api/favourites,BON-02,BON-02,P5,Cross-cutting,added-bonus
 POST,/api/favourites,BON-02,BON-02,P5,Cross-cutting,added-bonus
 DELETE,/api/favourites/:id,BON-02,BON-02,P5,Cross-cutting,added-bonus
@@ -55,6 +57,7 @@ PATCH,/api/notifications/read-all,GEN-01,GEN-01,P2,Cross-cutting,added-mandatory
 GET,/api/reference/cities,GEN-12,GEN-12,P1,Cross-cutting,added-mandatory
 GET,/api/reference/countries,GEN-12,GEN-12,P1,Cross-cutting,added-mandatory
 GET,/api/reference/currencies,GEN-12,GEN-12,P1,Cross-cutting,added-mandatory
+GET,/api/health,GEN-12,GEN-12,P1,Cross-cutting,added-operational
 POST,/api/reports,GEN-09,GEN-09,P2,Cross-cutting,added-mandatory
 POST,/api/airlines,FLT-01,FLT-01,P3,Flights,section8-mandatory
 GET,/api/airlines/:id,FLT-01,FLT-01,P3,Flights,section8-mandatory
@@ -70,6 +73,7 @@ PATCH,/api/flight-bookings/:id/change-flight,FLT-27,FLT-27,P4,Flights,section8-o
 GET,/api/flight-bookings/:id/e-ticket,FLT-23,FLT-23,P4,Flights,section8-mandatory
 PATCH,/api/flight-bookings/:id/seat,FLT-28,FLT-28,P3,Flights,section8-optional
 POST,/api/flight-bookings/hold,FLT-22,FLT-22,P4,Flights,section8-mandatory
+GET,/api/flights,"FLT-03, FLT-05, FLT-29",FLT-03,P3,Flights,added-mandatory
 POST,/api/flights,FLT-03,FLT-03,P3,Flights,section8-mandatory
 GET,/api/flights/:id,FLT-17,FLT-17,P3,Flights,section8-mandatory
 PATCH,/api/flights/:id,FLT-05,FLT-05,P3,Flights,section8-mandatory

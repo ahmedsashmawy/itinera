@@ -22,6 +22,7 @@ import { NotificationWriter } from '../notifications/notification-writer.service
 import {
   CreateCabinDto,
   CreateFlightDto,
+  ListOperatorFlightsQueryDto,
   UpdateCabinDto,
   UpdateFlightDto,
 } from './dto/flight.dto';
@@ -124,6 +125,63 @@ export class FlightsService {
     });
 
     return toFlightView(flight);
+  }
+
+  async listForOperator(query: ListOperatorFlightsQueryDto, auth: AuthContext) {
+    const filter: Record<string, unknown> = {};
+    if (auth.role === 'moderator') {
+      const ownedId = await this.airlines.ownedAirlineId(auth);
+      if (query.airlineId && query.airlineId !== ownedId) {
+        throw new AppError('FORBIDDEN', 'You may only view your own airline flights.');
+      }
+      filter.airlineId = parseObjectId(ownedId, 'airlineId');
+    } else if (auth.role === 'admin') {
+      if (query.airlineId) {
+        filter.airlineId = parseObjectId(query.airlineId, 'airlineId');
+      }
+    } else {
+      throw new AppError('FORBIDDEN', 'Only airline moderators or admins may list operator flights.');
+    }
+
+    if (query.status) {
+      filter.status = query.status;
+    }
+
+    const window = pageQuery(query);
+    const [total, rows] = await Promise.all([
+      this.flights.countDocuments(filter),
+      this.flights
+        .find(filter)
+        .sort({ departureUtc: -1, _id: -1 })
+        .skip(window.skip)
+        .limit(window.limit)
+        .exec(),
+    ]);
+
+    const airportCodes = [
+      ...new Set(rows.flatMap((flight) => [flight.departureAirportId, flight.arrivalAirportId])),
+    ];
+    const airportRows = airportCodes.length
+      ? await this.airports.find({ _id: { $in: airportCodes } }).lean<Airport[]>().exec()
+      : [];
+    const zoneByAirport = new Map(airportRows.map((airport) => [airport._id, airport.timeZone]));
+
+    const data = rows.map((flight) => {
+      const departureTimeZone = zoneByAirport.get(flight.departureAirportId) ?? 'UTC';
+      const arrivalTimeZone = zoneByAirport.get(flight.arrivalAirportId) ?? 'UTC';
+      return {
+        ...toFlightView(flight),
+        departureTimeZone,
+        arrivalTimeZone,
+        departure: this.timezone.localPartsAt(flight.departureUtc, departureTimeZone),
+        arrival: this.timezone.localPartsAt(flight.arrivalUtc, arrivalTimeZone),
+      };
+    });
+
+    return {
+      data,
+      meta: buildMeta(total, window.page),
+    };
   }
 
   /** FLT-17 / GEN-06: public detail with each airport's local time and zone. */
@@ -384,38 +442,54 @@ export class FlightsService {
 
     // Status and inventory commit first; the Stripe calls run after commit
     // because external calls must not sit inside the session.
-    const { cancelled, releasedHolds } = await this.transactions.run(async (session) => {
-      const flipped = await this.flights.updateOne(
-        { _id: flightObjectId, status: 'scheduled' },
-        { $set: { status: 'cancelled' } },
-        { session },
-      );
-      if (flipped.modifiedCount !== 1) {
-        throw new AppError('FLIGHT_NOT_BOOKABLE', 'Only Scheduled flights can be cancelled.');
-      }
-
-      const txConfirmed = await this.bookings.listForFlight(flightObjectId, ['confirmed'], session);
-      const txHolds = (
-        await this.bookings.listForFlight(flightObjectId, ['pending_payment'], session)
-      ).filter((booking) => booking.held);
-
-      const marked: FlightBookingView[] = [];
-      for (const booking of txConfirmed) {
-        const bookingObjectId = new Types.ObjectId(booking.id);
-        if (await this.bookings.markCancelled(bookingObjectId, session)) {
-          await this.inventory.release(bookingObjectId, session);
-          marked.push(booking);
+    const { cancelled, releasedHolds, cancelledChangePaymentIds } = await this.transactions.run(
+      async (session) => {
+        const flipped = await this.flights.updateOne(
+          { _id: flightObjectId, status: 'scheduled' },
+          { $set: { status: 'cancelled' } },
+          { session },
+        );
+        if (flipped.modifiedCount !== 1) {
+          throw new AppError('FLIGHT_NOT_BOOKABLE', 'Only Scheduled flights can be cancelled.');
         }
-      }
 
-      for (const booking of txHolds) {
-        const bookingObjectId = new Types.ObjectId(booking.id);
-        await this.inventory.release(bookingObjectId, session);
-        await this.bookings.expireHold(bookingObjectId, session);
-      }
+        const txConfirmed = await this.bookings.listForFlight(flightObjectId, ['confirmed'], session);
+        const txHolds = (
+          await this.bookings.listForFlight(flightObjectId, ['pending_payment'], session)
+        ).filter((booking) => booking.held);
+        const txChangeTargets =
+          (await this.bookings.listChangeTargetsForFlight?.(flightObjectId, session)) ?? [];
 
-      return { cancelled: marked, releasedHolds: txHolds };
-    });
+        const changePaymentIds = new Set<string>();
+        const marked: FlightBookingView[] = [];
+        for (const booking of txConfirmed) {
+          const bookingObjectId = new Types.ObjectId(booking.id);
+          await this.inventory.releasePendingChange?.(bookingObjectId, session);
+          if (booking.changePaymentId) changePaymentIds.add(booking.changePaymentId);
+          if (await this.bookings.markCancelled(bookingObjectId, session)) {
+            await this.inventory.release(bookingObjectId, session);
+            marked.push(booking);
+          }
+        }
+
+        for (const target of txChangeTargets) {
+          await this.inventory.releasePendingChange?.(new Types.ObjectId(target.id), session);
+          if (target.changePaymentId) changePaymentIds.add(target.changePaymentId);
+        }
+
+        for (const booking of txHolds) {
+          const bookingObjectId = new Types.ObjectId(booking.id);
+          await this.inventory.release(bookingObjectId, session);
+          await this.bookings.expireHold(bookingObjectId, session);
+        }
+
+        return {
+          cancelled: marked,
+          releasedHolds: txHolds,
+          cancelledChangePaymentIds: [...changePaymentIds],
+        };
+      },
+    );
 
     for (const holdBooking of releasedHolds) {
       await this.refunds.cancelPaymentIntent?.(new Types.ObjectId(holdBooking.id)).catch((error) =>
@@ -427,7 +501,18 @@ export class FlightsService {
       );
     }
 
+    for (const paymentId of cancelledChangePaymentIds) {
+      await this.refunds.cancelPaymentById?.(new Types.ObjectId(paymentId)).catch((error) =>
+        this.logger.warn(
+          `Flight ${flightId} cancelled: fare_difference PaymentIntent cancel failed for payment ${paymentId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        ),
+      );
+    }
+
     const refunds: Array<{ bookingId: string; id: string; stripeRefundId: string }> = [];
+    const failedRefundBookings = new Set<string>();
     for (const booking of cancelled) {
       const bookingObjectId = new Types.ObjectId(booking.id);
       try {
@@ -444,8 +529,15 @@ export class FlightsService {
         );
         refunds.push({ bookingId: booking.id, ...refund });
       } catch (error) {
-        // The cancellation stands; P7's reconcile can pick the refund up. Never
-        // fail the whole route after its transaction has already committed.
+        // The cancellation stands; attach any recorded failed refund row and notify
+        // the passenger so support/reconcile has visibility.
+        failedRefundBookings.add(booking.id);
+        const failedId = await this.refunds
+          .latestFailedRefundId?.(bookingObjectId, 'flight_cancelled')
+          .catch(() => null);
+        if (failedId) {
+          await this.bookings.attachCancellationRefund(bookingObjectId, failedId).catch(() => undefined);
+        }
         this.logger.error(
           `Flight ${flightId} cancelled but the refund for booking ${booking.id} failed: ${
             error instanceof Error ? error.message : String(error)
@@ -470,6 +562,16 @@ export class FlightsService {
             bookingType: 'flight',
             bookingId: booking.id,
             amountMinor: booking.totalMinor,
+          })
+          .catch(() => undefined);
+      } else if (failedRefundBookings.has(booking.id)) {
+        await this.notifications
+          .notify(booking.userId, 'refund_issued', {
+            reference: booking.reference,
+            bookingType: 'flight',
+            bookingId: booking.id,
+            amountMinor: booking.totalMinor,
+            status: 'failed',
           })
           .catch(() => undefined);
       }

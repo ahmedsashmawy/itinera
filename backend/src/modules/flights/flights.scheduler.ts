@@ -61,7 +61,11 @@ export class FlightStatusScheduler {
     try {
       await this.leases.runIfAcquired(FlightStatusScheduler.HOLD_EXPIRY_JOB, 45_000, async () => {
         const expired = await this.flightBookings.expireLapsedHolds();
+        const expiredChanges = await this.flightBookings.expireLapsedChanges();
         if (expired > 0) this.logger.log(`Expired ${expired} lapsed flight hold(s).`);
+        if (expiredChanges > 0) {
+          this.logger.log(`Expired ${expiredChanges} pending flight change(s).`);
+        }
       });
     } catch (error) {
       this.logger.warn(`Flight hold expiry failed: ${error instanceof Error ? error.message : String(error)}`);

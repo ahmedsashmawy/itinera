@@ -298,7 +298,7 @@ export class ReportsService {
         status: 'open',
         ...(excludeReportId ? { _id: { $ne: excludeReportId } } : {}),
       },
-      { $set: { status: 'removed', resolvedBy: actorId, resolvedAt: new Date() } },
+      { $set: { status: 'deleted', resolvedBy: actorId, resolvedAt: new Date() } },
       { session },
     );
   }

@@ -18,12 +18,16 @@ export function generateSeatNumbers(capacity: number): string[] {
   });
 }
 
-/** Caller normalises case; this only accepts a generated row/letter pair. */
+/** Caller normalises case; this only accepts a generated row/letter pair inside `capacity`. */
 export function isSeatWithinCapacity(seatNo: string, capacity: number): boolean {
+  if (!Number.isInteger(capacity) || capacity < 1) return false;
   const match = SEAT_PATTERN.exec(seatNo);
   if (!match) return false;
 
   const row = Number(match[1]);
-  const lastRow = Math.ceil(capacity / SEATS_PER_ROW);
-  return row >= 1 && row <= lastRow && SEAT_LETTERS.includes(match[2]);
+  const letterIndex = SEAT_LETTERS.indexOf(match[2]);
+  if (letterIndex < 0) return false;
+
+  const index = (row - 1) * SEATS_PER_ROW + letterIndex;
+  return index >= 0 && index < capacity;
 }

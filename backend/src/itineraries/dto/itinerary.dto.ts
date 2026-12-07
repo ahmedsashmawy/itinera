@@ -17,10 +17,13 @@ import {
 } from 'class-validator';
 
 import { PageQueryDto } from '../../common/pagination/pagination';
+import { CABIN_CLASSES, type CabinClass } from '../../modules/flights/flight-vocabulary';
 import { BOOKING_TYPES, BUDGET_CATEGORIES, VISIBILITIES } from '../itinerary.enums';
 import type { BudgetCategory, LinkedBookingType, Visibility } from '../itinerary.enums';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const upper = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toUpperCase() : value;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -395,7 +398,7 @@ export type TripDirection = (typeof TRIP_DIRECTIONS)[number];
  */
 export class ItineraryFlightsQueryDto extends PageQueryDto {
   @ApiProperty({ example: 'CAI', description: 'IATA code of the airport the traveller leaves from.' })
-  @Transform(trim)
+  @Transform(upper)
   @Matches(/^[A-Z]{3}$/, { message: 'originAirportId must be a three-letter IATA code' })
   originAirportId!: string;
 
@@ -433,6 +436,39 @@ export class ItineraryFlightsQueryDto extends PageQueryDto {
   @Min(1)
   @Max(9)
   passengers: number = 1;
+
+  @ApiPropertyOptional({ example: 1, minimum: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  adults?: number;
+
+  @ApiPropertyOptional({ example: 0, minimum: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  children?: number;
+
+  @ApiPropertyOptional({ example: 0, minimum: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  infants?: number;
+
+  @ApiPropertyOptional({ enum: CABIN_CLASSES, example: 'economy' })
+  @IsOptional()
+  @IsEnum(CABIN_CLASSES as unknown as object)
+  cabinClass?: CabinClass;
+
+  @ApiPropertyOptional({ example: 1, minimum: 1, description: 'Page number for returnData.' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  returnPage?: number;
 }
 
 /**

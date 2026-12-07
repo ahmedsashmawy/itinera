@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { AuthContext } from '../../common/auth/auth.decorators';
 import { AppError } from '../../common/errors/app-error';
+import { TimezoneService } from '../../common/timezone/timezone.service';
 import {
   Hotel,
   HotelDocument,
@@ -60,6 +61,7 @@ export class HotelsService {
     private readonly access: HotelAccessService,
     @Inject(ROOM_OCCUPANCY) private readonly occupancy: RoomOccupancyPort,
     private readonly media: MediaService,
+    private readonly timezone: TimezoneService,
   ) {}
 
   /**
@@ -109,6 +111,11 @@ export class HotelsService {
       ]);
     }
     assertStay(checkIn, checkOut);
+    if (checkIn < this.timezone.dateInZone(new Date(), hotel.timeZone)) {
+      throw new AppError('VALIDATION_FAILED', 'Check-in cannot be in the past.', [
+        { field: 'checkIn', issue: 'must not be in the past' },
+      ]);
+    }
 
     const roomIds = hotel.isActive
       ? await this.occupancy.availableRoomIds(hotel._id, checkIn, checkOut)

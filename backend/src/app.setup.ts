@@ -1,10 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { existsSync, mkdirSync } from 'fs';
 import { resolve } from 'path';
+import { MediaService } from './modules/media/media.service';
 
 const SEED_IMAGES_DIR = resolve(process.cwd(), 'seed', 'images');
 
@@ -13,8 +14,13 @@ const SEED_IMAGES_DIR = resolve(process.cwd(), 'seed', 'images');
  * tests run with the exact same prefix, cookies, CORS, static mounts and Swagger
  * document as the live server.
  */
-export function configureApp(app: INestApplication): void {
+export function configureApp(app: INestApplication): OpenAPIObject {
   const config = app.get(ConfigService);
+
+  const adapter = app.getHttpAdapter();
+  if (adapter.getType() === 'express') {
+    (adapter.getInstance() as express.Application).set('trust proxy', 1);
+  }
 
   app.setGlobalPrefix('api');
   app.use(cookieParser());
@@ -45,6 +51,55 @@ export function configureApp(app: INestApplication): void {
     }),
   );
 
+  let mediaService: MediaService | undefined;
+  try {
+    mediaService = app.get(MediaService, { strict: false });
+  } catch {
+    mediaService = undefined;
+  }
+  if (mediaService && adapter.getType() === 'express') {
+    const expressApp = adapter.getInstance() as express.Express;
+    const serveMediaBlob = async (
+      req: express.Request<{ ownerType: string; ownerId: string; filename: string }>,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      try {
+        const { ownerType, ownerId, filename } = req.params;
+        if (
+          !ownerType ||
+          !ownerId ||
+          !filename ||
+          [ownerType, ownerId, filename].some(
+            (part) => part.includes('..') || part.includes('/') || part.includes('\\'),
+          )
+        ) {
+          next();
+          return;
+        }
+        const blob = await mediaService.findBlob(ownerType, ownerId, filename);
+        if (!blob) {
+          next();
+          return;
+        }
+        res.setHeader('Content-Type', blob.mime);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.status(200);
+        if (req.method === 'HEAD') {
+          res.setHeader('Content-Length', String(blob.data.length));
+          res.end();
+          return;
+        }
+        res.send(blob.data);
+      } catch (error) {
+        next(error);
+      }
+    };
+    expressApp.head('/uploads/:ownerType/:ownerId/:filename', serveMediaBlob);
+    expressApp.get('/uploads/:ownerType/:ownerId/:filename', serveMediaBlob);
+  }
+
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Travel Planning & Booking Platform API')
     .setDescription(
@@ -65,8 +120,12 @@ export function configureApp(app: INestApplication): void {
     .addTag('Hotels')
     .addTag('Payments')
     .addTag('Blog')
+    .addTag('Favourites')
+    .addTag('Health')
     .build();
-  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swaggerConfig));
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup('api/docs', app, document);
 
   app.enableShutdownHooks();
+  return document;
 }

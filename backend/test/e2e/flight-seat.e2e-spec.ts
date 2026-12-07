@@ -160,8 +160,8 @@ describe('Seat selection (bonus FLT-28)', () => {
     const outbound = await createFlight(moderator);
     const inbound = await createFlight(moderator, {
       flightNumber: 'MS802',
-      departureLocal: '2026-12-05T10:00',
-      arrivalLocal: '2026-12-05T14:00',
+      departureLocal: '2027-12-05T10:00',
+      arrivalLocal: '2027-12-05T14:00',
     });
     const outboundCabin = await addCabin(moderator, outbound.id, { capacity: 12 });
     const inboundCabin = await addCabin(moderator, inbound.id, { capacity: 12 });
@@ -278,5 +278,48 @@ describe('Seat selection (bonus FLT-28)', () => {
       .send({ passengerIndex: 0, cabinId: cabin.id, seatNo: '1A' })
       .expect(400);
     expect(refused.body.error).toBe('VALIDATION_FAILED');
+  });
+
+  it('stores independent per-cabin seat assignments on round-trip segments', async () => {
+    const outbound = await createFlight(moderator, { flightNumber: 'MS810' });
+    const outCabin = await addCabin(moderator, outbound.id, { capacity: 12 });
+    const returning = await createFlight(moderator, {
+      flightNumber: 'MS811',
+      departureAirportId: 'JFK',
+      arrivalAirportId: 'CAI',
+      departureLocal: '2027-12-08T08:00',
+      arrivalLocal: '2027-12-08T22:00',
+    });
+    const retCabin = await addCabin(moderator, returning.id, { capacity: 12 });
+    const passenger = await registerUser(harness);
+    const bookingId = await insertBooking(harness, {
+      flightId: outbound.id,
+      cabinId: outCabin.id,
+      userId: passenger.id,
+      segments: [
+        { flightId: outbound.id, cabinId: outCabin.id, cabinClass: 'economy' },
+        { flightId: returning.id, cabinId: retCabin.id, cabinClass: 'economy' },
+      ],
+    });
+
+    await passenger.agent
+      .patch(`/api/flight-bookings/${bookingId}/seat`)
+      .send({ passengerIndex: 0, cabinId: outCabin.id, seatNo: '1A' })
+      .expect(200);
+    const afterReturn = await passenger.agent
+      .patch(`/api/flight-bookings/${bookingId}/seat`)
+      .send({ passengerIndex: 0, cabinId: retCabin.id, seatNo: '2B' })
+      .expect(200);
+
+    expect(afterReturn.body.passengers[0].seatNo).toBe('1A');
+    expect(afterReturn.body.passengers[0].seatAssignments).toEqual({
+      [outCabin.id]: '1A',
+      [retCabin.id]: '2B',
+    });
+
+    const outSeats = await newAgent(harness).get(`/api/flights/${outbound.id}/seats`).expect(200);
+    const retSeats = await newAgent(harness).get(`/api/flights/${returning.id}/seats`).expect(200);
+    expect(outSeats.body.cabins[0].seats[0]).toEqual({ seatNo: '1A', assigned: true });
+    expect(retSeats.body.cabins[0].seats.find((s: { seatNo: string }) => s.seatNo === '2B')?.assigned).toBe(true);
   });
 });

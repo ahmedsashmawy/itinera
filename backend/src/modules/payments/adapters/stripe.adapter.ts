@@ -45,9 +45,10 @@ export class StripeAdapter implements StripePort {
               bookingType: input.bookingType,
               bookingId: input.bookingId,
               userId: input.userId,
+              purpose: input.purpose ?? 'booking',
             },
           },
-          { idempotencyKey: `booking:${input.bookingType}:${input.bookingId}` },
+          { idempotencyKey: input.idempotencyKey ?? `booking:${input.bookingType}:${input.bookingId}` },
         ),
       'intent creation',
     );

@@ -173,4 +173,5 @@ export class Seat {
 export type SeatDocument = HydratedDocument<Seat>;
 export const SeatSchema = SchemaFactory.createForClass(Seat);
 SeatSchema.index({ flightId: 1, cabinId: 1, seatNo: 1 }, { unique: true });
+SeatSchema.index({ flightId: 1, cabinId: 1, bookingId: 1, passengerIndex: 1 }, { unique: true });
 SeatSchema.index({ bookingId: 1 });

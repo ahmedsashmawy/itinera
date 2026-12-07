@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -15,9 +16,12 @@ import {
   ApiBody,
   ApiConsumes,
   ApiCookieAuth,
+  ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 
 import { AuthContext, CurrentAuth, OptionalAuth, Public } from '../common/auth/auth.decorators';
 import { ParseObjectIdPipe } from '../common/validation/parse-object-id.pipe';
@@ -148,6 +152,26 @@ export class ItinerariesController {
     @Query() query: ItineraryHotelsQueryDto,
   ) {
     return this.itineraries.hotels(user, id, query);
+  }
+
+  @Get(':id/pdf')
+  @ApiCookieAuth('access')
+  @ApiProduces('application/pdf')
+  @ApiOperation({ summary: 'ITN-28 - Export an itinerary as PDF' })
+  @ApiOkResponse({ description: 'Binary PDF download with Content-Disposition: attachment.' })
+  async exportPdf(
+    @CurrentAuth() user: AuthContext,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Query() query: DisplayQueryDto,
+    @Res() response: Response,
+  ): Promise<void> {
+    const { buffer, filename } = await this.itineraries.exportPdf(user, id, query);
+    response.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': String(buffer.length),
+    });
+    response.end(buffer);
   }
 
   @Get(':id')

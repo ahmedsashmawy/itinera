@@ -85,8 +85,8 @@ export function flightBody(overrides: Record<string, unknown> = {}): Record<stri
     flightNumber: 'MS801',
     departureAirportId: 'CAI',
     arrivalAirportId: 'JFK',
-    departureLocal: '2026-12-01T10:00',
-    arrivalLocal: '2026-12-01T14:00',
+    departureLocal: '2027-12-01T10:00',
+    arrivalLocal: '2027-12-01T14:00',
     ...overrides,
   };
 }

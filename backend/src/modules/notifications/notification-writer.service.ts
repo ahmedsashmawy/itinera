@@ -26,9 +26,15 @@ export interface WriterOptions {
  */
 @Injectable()
 export class NotificationWriter {
+  private onWritten?: () => void;
+
   constructor(
     @InjectModel(Notification.name) private readonly notifications: Model<NotificationDocument>,
   ) {}
+
+  registerHook(hook: () => void): void {
+    this.onWritten = hook;
+  }
 
   async notify(
     userId: Types.ObjectId | string,
@@ -62,6 +68,15 @@ export class NotificationWriter {
       await this.notifications.create([doc], { session: options.session });
     } else {
       await this.notifications.create(doc);
+      if (process.env.NODE_ENV !== 'test' && this.onWritten) {
+        setImmediate(() => {
+          try {
+            this.onWritten?.();
+          } catch {
+            // Best-effort non-blocking dispatch; cron remains the retry backstop.
+          }
+        });
+      }
     }
   }
 }

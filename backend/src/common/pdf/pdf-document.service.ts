@@ -67,6 +67,7 @@ export interface ItineraryPdfInput {
   startDate: string;
   days: ItineraryPdfDay[];
   totals?: Array<{ label: string; amount: string }>;
+  rateNote?: string;
 }
 
 /**
@@ -169,6 +170,9 @@ export class PdfDocumentService {
       writer.heading('Budget');
       for (const total of itinerary.totals) {
         writer.text(`${total.label}: ${total.amount}`);
+      }
+      if (itinerary.rateNote) {
+        writer.text(itinerary.rateNote, { size: 9 });
       }
     }
 

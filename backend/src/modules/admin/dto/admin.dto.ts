@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEmail,
   IsIn,
   IsISO8601,
@@ -168,6 +169,32 @@ export class AdminBookingView {
   @ApiProperty({ example: '2026-11-18T09:30:00.000Z' }) createdAt: string;
 }
 
+const toOptionalBool = ({ value }: { value: unknown }) => {
+  if (value === 'true' || value === true) return true;
+  if (value === 'false' || value === false) return false;
+  return value;
+};
+
+export class AdminProvidersQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ enum: PROVIDER_TYPES, example: 'airline' })
+  @IsOptional()
+  @IsIn(PROVIDER_TYPES as unknown as string[])
+  type?: ProviderType;
+
+  @ApiPropertyOptional({ example: true, description: 'Filter by active status (true or false).' })
+  @IsOptional()
+  @Transform(toOptionalBool)
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional({ example: 'Egypt', description: 'Matches provider name or airline code.' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+}
+
 export class AnalyticsQueryDto {
   @ApiPropertyOptional({ example: '2026-11-01T00:00:00.000Z' })
   @IsOptional()
@@ -199,6 +226,7 @@ export class ProviderAnalyticsView {
 export class AnalyticsView {
   @ApiProperty({ example: '2026-11-01T00:00:00.000Z', nullable: true }) from: string | null;
   @ApiProperty({ example: '2026-11-30T23:59:59.999Z', nullable: true }) to: string | null;
+  @ApiProperty({ example: 'USD' }) currency: string;
   @ApiProperty({ type: AnalyticsTotalsView }) totals: AnalyticsTotalsView;
   @ApiProperty({ type: [ProviderAnalyticsView] }) providers: ProviderAnalyticsView[];
 }

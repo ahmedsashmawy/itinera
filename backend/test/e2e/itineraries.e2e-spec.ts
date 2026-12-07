@@ -103,7 +103,7 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
       .send({
         title: 'Cairo and Tokyo',
         countries: ['EG', 'JP'],
-        startDate: '2026-12-01',
+        startDate: '2027-12-01',
         ...over,
       })
       .expect(201);
@@ -135,7 +135,7 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
 
     const badCountry = await agent
       .post('/api/itineraries')
-      .send({ title: 'Nowhere', countries: ['ZZ'], startDate: '2026-12-01' })
+      .send({ title: 'Nowhere', countries: ['ZZ'], startDate: '2027-12-01' })
       .expect(400);
     expect(badCountry.body).toMatchObject({
       error: 'VALIDATION_FAILED',
@@ -186,17 +186,17 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
     const withDays = await addDays(agent, id, ['cairo', 'cairo', 'new_york']);
 
     expect(withDays.body.days.map((d: DayView) => d.dayDate)).toEqual([
-      '2026-12-01',
-      '2026-12-02',
-      '2026-12-03',
+      '2027-12-01',
+      '2027-12-02',
+      '2027-12-03',
     ]);
     expect(withDays.body.cityGroups).toMatchObject([
       {
         groupIndex: 0,
         cityId: 'cairo',
         dayCount: 2,
-        fromDate: '2026-12-01',
-        toDate: '2026-12-02',
+        fromDate: '2027-12-01',
+        toDate: '2027-12-02',
         dayIds: withDays.body.days.slice(0, 2).map((d: DayView) => d._id),
         subtotalByCurrency: {},
       },
@@ -204,8 +204,8 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
         groupIndex: 1,
         cityId: 'new_york',
         dayCount: 1,
-        fromDate: '2026-12-03',
-        toDate: '2026-12-03',
+        fromDate: '2027-12-03',
+        toDate: '2027-12-03',
         dayIds: [withDays.body.days[2]._id],
       },
     ]);
@@ -216,8 +216,8 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
       .delete(`/api/itineraries/${id}/days/${dayToDelete}`)
       .expect(200);
     expect(afterDelete.body.days.map((d: DayView) => [d.order, d.cityId, d.dayDate])).toEqual([
-      [1, 'cairo', '2026-12-01'],
-      [2, 'new_york', '2026-12-02'],
+      [1, 'cairo', '2027-12-01'],
+      [2, 'new_york', '2027-12-02'],
     ]);
   });
 
@@ -235,9 +235,9 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
       .expect(200);
 
     expect(reordered.body.days.map((d: DayView) => [d.order, d.cityId, d.dayDate])).toEqual([
-      [1, 'new_york', '2026-12-01'],
-      [2, 'cairo', '2026-12-02'],
-      [3, 'cairo', '2026-12-03'],
+      [1, 'new_york', '2027-12-01'],
+      [2, 'cairo', '2027-12-02'],
+      [3, 'cairo', '2027-12-03'],
     ]);
     expect(reordered.body.cityGroups.map((g: CityGroupView) => [g.groupIndex, g.cityId, g.dayCount])).toEqual([
       [0, 'new_york', 1],
@@ -583,14 +583,14 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
 
     await h.connection.db!.collection('flights').insertMany([
       // Outbound on the itinerary's first day, in Cairo's zone (UTC+2).
-      flight('MS-964', 'CAI', 'NRT', '2026-12-01T06:00:00.000Z', '2026-12-01T17:00:00.000Z', 42000),
-      flight('MS-970', 'CAI', 'HND', '2026-12-01T09:00:00.000Z', '2026-12-01T20:00:00.000Z', 51000),
+      flight('MS-964', 'CAI', 'NRT', '2027-12-01T06:00:00.000Z', '2027-12-01T17:00:00.000Z', 42000),
+      flight('MS-970', 'CAI', 'HND', '2027-12-01T09:00:00.000Z', '2027-12-01T20:00:00.000Z', 51000),
       // Return on the last day, in Tokyo's zone (UTC+9).
-      flight('MS-965', 'NRT', 'CAI', '2026-12-03T01:00:00.000Z', '2026-12-03T12:00:00.000Z', 43000),
-      flight('MS-971', 'HND', 'CAI', '2026-12-03T03:00:00.000Z', '2026-12-03T14:00:00.000Z', 52000),
+      flight('MS-965', 'NRT', 'CAI', '2027-12-03T01:00:00.000Z', '2027-12-03T12:00:00.000Z', 43000),
+      flight('MS-971', 'HND', 'CAI', '2027-12-03T03:00:00.000Z', '2027-12-03T14:00:00.000Z', 52000),
       // Another city, and a tokyo-to-tokyo hop: neither is part of the answer.
-      flight('MS-200', 'CAI', 'LXR', '2026-12-01T06:00:00.000Z', '2026-12-01T07:00:00.000Z', 5000),
-      flight('MS-201', 'NRT', 'HND', '2026-12-01T06:00:00.000Z', '2026-12-01T07:00:00.000Z', 5000),
+      flight('MS-200', 'CAI', 'LXR', '2027-12-01T06:00:00.000Z', '2027-12-01T07:00:00.000Z', 5000),
+      flight('MS-201', 'NRT', 'HND', '2027-12-01T06:00:00.000Z', '2027-12-01T07:00:00.000Z', 5000),
     ]);
   };
 
@@ -612,7 +612,7 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
       ['MS-964', 'NRT'],
       ['MS-970', 'HND'],
     ]);
-    expect(view.data[0].departureUtc).toBe('2026-12-01T06:00:00.000Z');
+    expect(view.data[0].departureUtc).toBe('2027-12-01T06:00:00.000Z');
 
     // The return leg defaults to the last day (startDate + 2) and comes back from
     // each destination airport to the chosen origin.
@@ -634,7 +634,7 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
     // Explicit dates override the defaults; a return before the outbound is 400.
     const overridden = await agent
       .get(
-        `/api/itineraries/${id}/flights?originAirportId=CAI&outboundDate=2026-12-01&returnDate=2026-12-03`,
+        `/api/itineraries/${id}/flights?originAirportId=CAI&outboundDate=2027-12-01&returnDate=2027-12-03`,
       )
       .expect(200);
     expect((overridden.body as FlightPageView).returnData).toHaveLength(2);
@@ -642,7 +642,7 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
       .get(`/api/itineraries/${id}/flights?originAirportId=CAI&returnDate=2026-11-30`)
       .expect(400);
     await agent
-      .get(`/api/itineraries/${id}/flights?originAirportId=CAI&direction=one_way&returnDate=2026-12-03`)
+      .get(`/api/itineraries/${id}/flights?originAirportId=CAI&direction=one_way&returnDate=2027-12-03`)
       .expect(400);
 
     // Page 2 of a two-row union is empty, and the meta still reports the union.
@@ -914,8 +914,8 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
     expect(page).toMatchObject({
       groupIndex: 0,
       cityId: 'cairo',
-      checkIn: '2026-12-01',
-      checkOut: '2026-12-03',
+      checkIn: '2027-12-01',
+      checkOut: '2027-12-03',
     });
     expect(page.data.map((hotel) => hotel.name)).toEqual(['Ramses Budget', 'Nile View']);
     expect(page.data[0]).toMatchObject({ priceMinor: 30000, freeRoomCount: 1 });
@@ -931,8 +931,8 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
     expect(tokyoPage).toMatchObject({
       groupIndex: 1,
       cityId: 'tokyo',
-      checkIn: '2026-12-03',
-      checkOut: '2026-12-04',
+      checkIn: '2027-12-03',
+      checkOut: '2027-12-04',
     });
     expect(tokyoPage.data.map((hotel) => hotel.name)).toEqual(['Tokyo Inn']);
     expect(tokyoPage.data[0]).toMatchObject({ priceMinor: 80000, freeRoomCount: 2 });
@@ -949,7 +949,7 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
     await h.connection.collection('room_nights').insertOne({
       roomId: seeded.ramsesRoom,
       hotelId: seeded.ramses,
-      date: '2026-12-01',
+      date: '2027-12-01',
       bookingId: new Types.ObjectId(),
       state: 'booked',
     });
@@ -1008,8 +1008,8 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
           flightNumber: `MS-${arrivalAirportId}-${i}`,
           departureAirportId: 'CAI',
           arrivalAirportId,
-          departureUtc: new Date(Date.UTC(2026, 11, 1, 6, i)),
-          arrivalUtc: new Date(Date.UTC(2026, 11, 1, 17, i)),
+          departureUtc: new Date(Date.UTC(2027, 11, 1, 6, i)),
+          arrivalUtc: new Date(Date.UTC(2027, 11, 1, 17, i)),
           durationMin: 660,
           status: 'scheduled',
           cabins: [
@@ -1144,8 +1144,8 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
       userId: new Types.ObjectId(userId),
       totalMinor: 60000,
       status: 'confirmed',
-      checkIn: '2026-12-01',
-      checkOut: '2026-12-02',
+      checkIn: '2027-12-01',
+      checkOut: '2027-12-02',
       holdExpiresAt: new Date(),
     });
 
@@ -1253,5 +1253,36 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
       .post(`/api/itineraries/${id}/bookings`)
       .send({ dayId, bookingType: 'hotel', bookingId: String(hotelId) })
       .expect(404);
+  });
+
+  it('strips linkedBookings on public detail while exposing author and accepting completed bookings', async () => {
+    const owner = await registerUser(h, { name: 'Route Planner' });
+    const other = await registerUser(h);
+    const created = await createItinerary(owner.agent, { title: 'Public Egypt Trip' });
+    const id = created.body._id as string;
+    const withDay = await addDays(owner.agent, id, ['cairo']);
+    const dayId = withDay.body.days[0]._id as string;
+    const completedFlightId = new Types.ObjectId();
+
+    await h.connection.collection('flight_bookings').insertOne({
+      _id: completedFlightId,
+      userId: new Types.ObjectId(owner.id),
+      totalMinor: 52000,
+      status: 'completed',
+      type: 'one_way',
+      holdExpiresAt: new Date(),
+      segments: [],
+      passengerCounts: { adults: 1, children: 0, infants: 0 },
+    });
+
+    await owner.agent
+      .post(`/api/itineraries/${id}/bookings`)
+      .send({ dayId, bookingType: 'flight', bookingId: String(completedFlightId) })
+      .expect(201);
+    await owner.agent.patch(`/api/itineraries/${id}`).send({ visibility: 'public' }).expect(200);
+
+    const publicView = await other.agent.get(`/api/itineraries/public/${id}`).expect(200);
+    expect(publicView.body.author).toEqual({ id: owner.id, name: 'Route Planner' });
+    expect(publicView.body.days[0].linkedBookings).toEqual([]);
   });
 });

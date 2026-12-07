@@ -15,6 +15,7 @@ interface PassengerRow {
   name: string;
   passengerType?: PassengerType;
   seatNo?: string;
+  seatAssignments?: Record<string, string>;
 }
 
 interface HeldLineRow {
@@ -33,6 +34,7 @@ interface BookingRow {
   passengers?: PassengerRow[];
   heldSeats?: HeldLineRow[];
   segments?: SegmentRow[];
+  changePending?: { paymentId?: Types.ObjectId } | null;
   createdAt?: Date;
 }
 
@@ -68,6 +70,25 @@ export class LocalFlightBookingsAdapter implements FlightBookingsPort {
     const row = await this.bookings().findOne({ _id: bookingId });
     if (!row) return null;
     return toView(row, row.segments?.[0]?.flightId);
+  }
+
+  async listChangeTargetsForFlight(
+    flightId: Types.ObjectId,
+    session?: ClientSession,
+  ): Promise<Array<{ id: string; changePaymentId?: string }>> {
+    const rows = await this.bookings()
+      .find(
+        { status: 'confirmed', 'changePending.targets.targetFlightId': flightId } as Record<string, unknown>,
+        {
+          projection: { _id: 1, 'changePending.paymentId': 1 },
+          ...(session ? { session } : {}),
+        },
+      )
+      .toArray();
+    return rows.map((row) => ({
+      id: String(row._id),
+      ...(row.changePending?.paymentId ? { changePaymentId: String(row.changePending.paymentId) } : {}),
+    }));
   }
 
   async countForFlight(flightId: Types.ObjectId, session?: ClientSession): Promise<number> {
@@ -123,10 +144,36 @@ export class LocalFlightBookingsAdapter implements FlightBookingsPort {
     passengerIndex: number,
     seatNo: string,
     session?: ClientSession,
+    cabinId?: string,
   ): Promise<void> {
+    if (!cabinId || !Types.ObjectId.isValid(cabinId)) {
+      await this.bookings().updateOne(
+        { _id: bookingId },
+        { $set: { [`passengers.${passengerIndex}.seatNo`]: seatNo } },
+        session ? { session } : {},
+      );
+      return;
+    }
+
+    const row = await this.bookings().findOne(
+      { _id: bookingId },
+      { projection: { segments: 1, passengers: 1 }, ...(session ? { session } : {}) },
+    );
+    const primaryCabinId = row?.segments?.[0]?.cabinId ? String(row.segments[0].cabinId) : undefined;
+    const primaryAlreadyAssigned =
+      primaryCabinId !== undefined &&
+      Boolean(row?.passengers?.[passengerIndex]?.seatAssignments?.[primaryCabinId]);
+
+    const setFields: Record<string, unknown> = {
+      [`passengers.${passengerIndex}.seatAssignments.${cabinId}`]: seatNo,
+    };
+    if (!primaryCabinId || primaryCabinId === cabinId || !primaryAlreadyAssigned) {
+      setFields[`passengers.${passengerIndex}.seatNo`] = seatNo;
+    }
+
     await this.bookings().updateOne(
       { _id: bookingId },
-      { $set: { [`passengers.${passengerIndex}.seatNo`]: seatNo } },
+      { $set: setFields },
       session ? { session } : {},
     );
   }
@@ -178,12 +225,14 @@ function toView(row: BookingRow, flightId?: Types.ObjectId): FlightBookingView |
       name: passenger.name,
       ...(passenger.passengerType ? { passengerType: passenger.passengerType } : {}),
       ...(passenger.seatNo ? { seatNo: passenger.seatNo } : {}),
+      ...(passenger.seatAssignments ? { seatAssignments: passenger.seatAssignments } : {}),
     })),
     heldSeats: (row.heldSeats ?? []).map((line) => ({
       flightId: String(line.flightId),
       cabinId: String(line.cabinId),
       count: line.count,
     })),
+    ...(row.changePending?.paymentId ? { changePaymentId: String(row.changePending.paymentId) } : {}),
     createdAt: row.createdAt,
   };
 }

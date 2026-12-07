@@ -4,6 +4,9 @@
   "private": true,
   "description": "Milestone 1 backend: auth, reference data, flights, hotels, payments, itineraries and blog",
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "build": "nest build",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
@@ -11,6 +14,7 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "seed": "ts-node src/seed/seed.ts",
+    "export:openapi": "ts-node scripts/export-openapi.ts",
     "test": "jest --config test/jest-unit.json",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand",
     "e2e:vertical": "jest --config test/jest-vertical.json --runInBand"

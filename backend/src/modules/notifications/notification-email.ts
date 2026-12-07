@@ -1,4 +1,5 @@
 import { NotificationType } from '../../database/schemas/notification.schema';
+import { formatMinor } from '../reference/currency.math';
 
 export interface RenderedNotificationEmail {
   subject: string;
@@ -30,15 +31,21 @@ export function renderNotificationEmail(
   type: NotificationType,
   payload: Record<string, unknown>,
   recipientName: string,
+  platformCurrency = 'USD',
 ): RenderedNotificationEmail {
   const lines = [`Hello ${recipientName},`, '', INTRO[type]];
+
+  const formattedAmount =
+    typeof payload.amountMinor === 'number' && Number.isSafeInteger(payload.amountMinor)
+      ? formatMinor(payload.amountMinor, platformCurrency)
+      : payload.amountMinor;
 
   const labelled: Array<[string, unknown]> = [
     ['Reference', payload.reference],
     ['Booking type', payload.bookingType],
     ['Booking id', payload.bookingId],
     ['Status', payload.status],
-    ['Amount (minor units)', payload.amountMinor],
+    ['Amount', formattedAmount],
     ['Effective date', payload.effectiveDate],
   ];
   const facts = labelled.filter(([, value]) => value !== undefined && value !== null);

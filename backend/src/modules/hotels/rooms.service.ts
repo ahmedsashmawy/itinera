@@ -58,7 +58,13 @@ export interface RoomStatusView {
   roomId: string;
   roomNumber: string;
   type: string;
+  beds: number;
+  maxOccupancy: number;
+  pricePerNightMinor: number;
   isActive: boolean;
+  everReserved: boolean;
+  availability: DateRange[];
+  blocked: Array<{ from: string; to: string; reason?: string }>;
   /** Over the whole range: booked if any night is, else blocked if any night is, else available. */
   status: RoomNightStatus;
   reason?: string;
@@ -339,7 +345,20 @@ export class RoomsService {
         roomId: String(room._id),
         roomNumber: room.roomNumber,
         type: room.type,
+        beds: room.beds,
+        maxOccupancy: room.maxOccupancy,
+        pricePerNightMinor: room.pricePerNightMinor,
         isActive: room.isActive,
+        everReserved: room.everReserved,
+        availability: sortRanges(room.availability).map((range) => ({
+          from: range.from,
+          to: range.to,
+        })),
+        blocked: sortRanges(room.blocked).map((range) => ({
+          from: range.from,
+          to: range.to,
+          ...(range.reason ? { reason: range.reason } : {}),
+        })),
         status: overall,
         ...(overall === 'blocked' && firstBlocked?.reason ? { reason: firstBlocked.reason } : {}),
         references,

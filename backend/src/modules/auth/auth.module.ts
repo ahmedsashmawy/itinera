@@ -1,6 +1,14 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { APP_GUARD } from '@nestjs/core';
+import {
+  EmailVerification,
+  EmailVerificationSchema,
+} from '../../database/schemas/email-verification.schema';
+import {
+  PasswordResetToken,
+  PasswordResetTokenSchema,
+} from '../../database/schemas/password-reset-token.schema';
 import { Session, SessionSchema } from '../../database/schemas/session.schema';
 import { User, UserSchema } from '../../database/schemas/user.schema';
 import { SessionGuard, RolesGuard } from '../../common/auth';
@@ -13,6 +21,8 @@ import { SessionsService } from './sessions.service';
     MongooseModule.forFeature([
       { name: User.name, schema: UserSchema },
       { name: Session.name, schema: SessionSchema },
+      { name: EmailVerification.name, schema: EmailVerificationSchema },
+      { name: PasswordResetToken.name, schema: PasswordResetTokenSchema },
     ]),
   ],
   controllers: [AuthController],
