@@ -30,7 +30,7 @@ Full-stack travel platform for Software Project I (Winter 2026): **NestJS 11 + M
 
 ## Local Setup (Backend + Frontend)
 
-Requires Node **20.19+** (or Node 22 LTS), a free **Atlas M0** replica-set cluster, and Stripe in **test mode**. Mail falls back to `backend/tmp/outbox/` when `MAIL_HOST` is blank.
+Requires Node **24 LTS**, a free **Atlas M0** replica-set cluster, and Stripe in **test mode**. Mail falls back to `backend/tmp/outbox/` when `MAIL_HOST` is blank.
 
 ### 1. Start the Backend (`http://localhost:3000`)
 

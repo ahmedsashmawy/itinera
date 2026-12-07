@@ -5,7 +5,7 @@
   "description": "Milestone 1 backend: auth, reference data, flights, hotels, payments, itineraries and blog",
   "license": "UNLICENSED",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=24.0.0"
   },
   "scripts": {
     "build": "nest build",
