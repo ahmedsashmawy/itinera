@@ -140,7 +140,7 @@ export function QuickSearchBar({
 
         <TabsContent value="flights">
           <form onSubmit={submitFlight} className="grid gap-4 pt-2 md:grid-cols-12 md:items-end">
-            <div className="flex flex-col gap-1.5 md:col-span-3">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-3">
               <Label>Departure airport</Label>
               <KiboCombobox
                 options={airportOptions}
@@ -150,7 +150,7 @@ export function QuickSearchBar({
                 ariaLabel="Departure airport"
               />
             </div>
-            <div className="flex flex-col gap-1.5 md:col-span-3">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-3">
               <Label>Arrival airport</Label>
               <KiboCombobox
                 options={airportOptions}
@@ -160,7 +160,7 @@ export function QuickSearchBar({
                 ariaLabel="Arrival airport"
               />
             </div>
-            <div className="flex flex-col gap-1.5 md:col-span-3">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-3">
               <Label htmlFor="home-flight-date">Departure date</Label>
               <Input
                 id="home-flight-date"
@@ -169,7 +169,7 @@ export function QuickSearchBar({
                 onChange={(e) => setDepartureDate(e.target.value)}
               />
             </div>
-            <div className="flex flex-col gap-1.5 md:col-span-1">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-1">
               <Label htmlFor="home-flight-adults">Adults</Label>
               <Input
                 id="home-flight-adults"
@@ -180,7 +180,7 @@ export function QuickSearchBar({
                 onChange={(e) => setAdults(e.target.value)}
               />
             </div>
-            <div className="md:col-span-2">
+            <div className="min-w-0 md:col-span-2">
               <Button type="submit" variant="accent" className="w-full">
                 Search flights
                 <ArrowRightIcon data-icon="inline-end" />
@@ -191,7 +191,7 @@ export function QuickSearchBar({
 
         <TabsContent value="hotels">
           <form onSubmit={submitHotel} className="grid gap-4 pt-2 md:grid-cols-12 md:items-end">
-            <div className="flex flex-col gap-1.5 md:col-span-4">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-4">
               <Label>Destination city</Label>
               <KiboCombobox
                 options={cityOptions}
@@ -201,7 +201,7 @@ export function QuickSearchBar({
                 ariaLabel="Destination city"
               />
             </div>
-            <div className="flex flex-col gap-1.5 md:col-span-3">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-3">
               <Label htmlFor="home-hotel-checkin">Check-in</Label>
               <Input
                 id="home-hotel-checkin"
@@ -210,7 +210,7 @@ export function QuickSearchBar({
                 onChange={(e) => setCheckIn(e.target.value)}
               />
             </div>
-            <div className="flex flex-col gap-1.5 md:col-span-2">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-2">
               <Label htmlFor="home-hotel-checkout">Check-out</Label>
               <Input
                 id="home-hotel-checkout"
@@ -219,7 +219,7 @@ export function QuickSearchBar({
                 onChange={(e) => setCheckOut(e.target.value)}
               />
             </div>
-            <div className="flex flex-col gap-1.5 md:col-span-1">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-1">
               <Label htmlFor="home-hotel-guests">Guests</Label>
               <Input
                 id="home-hotel-guests"
@@ -230,7 +230,7 @@ export function QuickSearchBar({
                 onChange={(e) => setGuests(e.target.value)}
               />
             </div>
-            <div className="md:col-span-2">
+            <div className="min-w-0 md:col-span-2">
               <Button type="submit" variant="accent" className="w-full">
                 Find stays
                 <ArrowRightIcon data-icon="inline-end" />
@@ -244,7 +244,7 @@ export function QuickSearchBar({
             onSubmit={submitItinerary}
             className="grid gap-4 pt-2 md:grid-cols-12 md:items-end"
           >
-            <div className="flex flex-col gap-1.5 md:col-span-6">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-6">
               <Label htmlFor="home-itinerary-q">Keyword or destination</Label>
               <Input
                 id="home-itinerary-q"
@@ -253,7 +253,7 @@ export function QuickSearchBar({
                 onChange={(e) => setItineraryQuery(e.target.value)}
               />
             </div>
-            <div className="flex flex-col gap-1.5 md:col-span-4">
+            <div className="flex min-w-0 flex-col gap-1.5 md:col-span-4">
               <Label>Country filter</Label>
               <KiboCombobox
                 options={countryOptions}
@@ -264,7 +264,7 @@ export function QuickSearchBar({
                 ariaLabel="Country filter"
               />
             </div>
-            <div className="md:col-span-2">
+            <div className="min-w-0 md:col-span-2">
               <Button type="submit" variant="accent" className="w-full">
                 Explore
                 <ArrowRightIcon data-icon="inline-end" />
