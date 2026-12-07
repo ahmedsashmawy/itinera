@@ -460,6 +460,9 @@ How should I implement the admin ResetUserPasswordButton component for /admin/ac
 
 How the output was used:
 Implemented frontend/src/features/admin/reset-user-password-button.tsx calling POST /api/admin/users/:id/reset-password with ConfirmDialog confirmation and a one-time copyable Dialog cleared on close, added Vitest unit tests, and verified typecheck, lint, test, and build.
+
+Date: 2026-12-08
+Student: Sayed
 Related Requirement: GEN-12
 
 Prompt:
@@ -467,3 +470,13 @@ How should I structure a client-side fetchAllPages helper and shared CountrySele
 
 How the output was used:
 Implemented frontend/src/components/shared/reference-selects.tsx with fetchAllPages and KiboCombobox-backed reference selectors (client-side countryCode filtering on CitySelect to match PageQueryDto) plus Vitest unit tests, and verified typecheck, lint, test, and build.
+
+Date: 2026-12-08
+Student: Sayed
+Related Requirement: ACC-05, ACC-07a, ACC-10, ACC-12, ACC-19
+
+Prompt:
+How can I structure a Playwright auth and viewport regression suite for our cookie-backed Next.js flows covering registration validation, ?next= open-redirect sanitization, five-failure lockout, password change, active-booking deactivation guards, and zero horizontal overflow?
+
+How the output was used:
+Added frontend/tests/auth.spec.ts covering live registration/profile/logout cookie persistence, ACC-10 redirect preservation and open-redirect rejection, ACC-05 lockout, ACC-08 password update, ACC-12 deactivation, ACC-07a forced password change, and 390/768/1280px overflow checks, and ran it against local backend and Next.js servers.
