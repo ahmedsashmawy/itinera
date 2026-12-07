@@ -453,6 +453,13 @@ Hardened hold confirmation pre-checks, seat map index bounds and round-trip per-
 
 Date: 2026-12-08
 Student: Sayed
+Related Requirement: ACC-07a
+
+Prompt:
+How should I implement the admin ResetUserPasswordButton component for /admin/accounts with ConfirmDialog confirmation, one-time temporary password display, clipboard copy fallback, and strict zero-browser-storage hygiene?
+
+How the output was used:
+Implemented frontend/src/features/admin/reset-user-password-button.tsx calling POST /api/admin/users/:id/reset-password with ConfirmDialog confirmation and a one-time copyable Dialog cleared on close, added Vitest unit tests, and verified typecheck, lint, test, and build.
 Related Requirement: GEN-12
 
 Prompt:
