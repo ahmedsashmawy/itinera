@@ -11,7 +11,7 @@ import { apiFetch } from '@/lib/api/client';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -65,7 +65,9 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
   return (
     <Card className="w-full max-w-md animate-meridian-in">
       <CardHeader>
-        <CardTitle className="text-2xl">Choose a new password</CardTitle>
+        <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight">
+          Choose a new password
+        </h1>
         <CardDescription>
           Completing a password reset revokes all active sessions across devices.
         </CardDescription>

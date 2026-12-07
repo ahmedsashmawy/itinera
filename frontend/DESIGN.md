@@ -18,7 +18,7 @@ Feature branches **must never hardcode raw hex values** — consume semantic Tai
 | Slate ink (secondary copy) | `--muted-foreground` | `#5C584F` | > 6.3:1 on `--background` & `--card` |
 | Architectural hairline border | `--border` | `#DDD7CA` | Subtle 1px structural rules |
 | Deep Atlas Pine (primary brand) | `--primary` | `#123C3B` | `#FFFEFA` (> 12.1:1) |
-| Terracotta Vermilion (accent CTA) | `--accent` | `#C4552D` | `#FFFEFA` (4.8:1) |
+| Terracotta Vermilion (accent CTA) | `--accent` | `#BA4B23` | `#FFFEFA` (5.05:1) |
 | Warm Sand (secondary fill) | `--secondary` | `#E6E0D3` | `#171614` (> 12.0:1) |
 | Destructive / Alert Red | `--destructive` | `#B3261E` | `#FFFEFA` (> 5.6:1) |
 

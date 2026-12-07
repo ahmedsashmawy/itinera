@@ -14,7 +14,7 @@ import { roleHomePath, sanitizeNextPath } from '@/lib/auth/safe-next';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -87,7 +87,9 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
   return (
     <Card className="w-full max-w-md animate-meridian-in">
       <CardHeader>
-        <CardTitle className="text-2xl">Sign in to Meridian</CardTitle>
+        <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight">
+          Sign in to Meridian
+        </h1>
         <CardDescription>
           Access your flight and hotel bookings, saved itineraries, and traveler stories.
         </CardDescription>

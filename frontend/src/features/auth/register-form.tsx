@@ -10,10 +10,11 @@ import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api/client';
 import type { UserProfile } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
+import { sanitizeNextPath } from '@/lib/auth/safe-next';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -33,7 +34,7 @@ const registerSchema = z.object({
 
 type RegisterValues = z.infer<typeof registerSchema>;
 
-export function RegisterForm() {
+export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
   const router = useRouter();
   const { setUser } = useAuth();
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -61,7 +62,9 @@ export function RegisterForm() {
           ? 'Welcome to Meridian!'
           : 'Account created. Check your inbox for the verification link.',
       );
-      router.push('/profile');
+      const destination =
+        nextUrl && profile.emailVerifiedAt ? sanitizeNextPath(nextUrl, '/profile') : '/profile';
+      router.push(destination);
       router.refresh();
     } catch (error) {
       setFormError(applyApiErrors(form, error));
@@ -71,7 +74,9 @@ export function RegisterForm() {
   return (
     <Card className="w-full max-w-md animate-meridian-in">
       <CardHeader>
-        <CardTitle className="text-2xl">Create your account</CardTitle>
+        <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight">
+          Create your account
+        </h1>
         <CardDescription>
           Book flights and stays, track trips, and publish stories across Meridian.
         </CardDescription>
@@ -164,7 +169,10 @@ export function RegisterForm() {
       </form>
       <CardFooter className="justify-center text-xs text-muted-foreground">
         <span>Already have an account?</span>
-        <Link href="/login" className="font-semibold text-primary hover:underline">
+        <Link
+          href={nextUrl ? `/login?next=${encodeURIComponent(nextUrl)}` : '/login'}
+          className="font-semibold text-primary hover:underline"
+        >
           Sign in
         </Link>
       </CardFooter>
