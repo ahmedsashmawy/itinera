@@ -450,3 +450,20 @@ Help me audit backend concurrency guards, multi-payment refunds, OpenAPI CSV par
 
 How the output was used:
 Hardened hold confirmation pre-checks, seat map index bounds and round-trip per-cabin assignments, flight cancellation/deactivation pending-change cleanups, OpenAPI CSV/Swagger parity, sanitizeNextPath, Kibo components, /verify-email resend flow, and M2 plan/script branch workflow consistency.
+
+Date: 2026-12-08
+Student: Sayed
+Related Requirement: ACC-07a
+
+Prompt:
+How should I implement the admin ResetUserPasswordButton component for /admin/accounts with ConfirmDialog confirmation, one-time temporary password display, clipboard copy fallback, and strict zero-browser-storage hygiene?
+
+How the output was used:
+Implemented frontend/src/features/admin/reset-user-password-button.tsx calling POST /api/admin/users/:id/reset-password with ConfirmDialog confirmation and a one-time copyable Dialog cleared on close, added Vitest unit tests, and verified typecheck, lint, test, and build.
+Related Requirement: GEN-12
+
+Prompt:
+How should I structure a client-side fetchAllPages helper and shared CountrySelect, CitySelect, and CurrencySelect combobox components over our 10-row paginated reference endpoints while respecting strict query validation and React Query caching?
+
+How the output was used:
+Implemented frontend/src/components/shared/reference-selects.tsx with fetchAllPages and KiboCombobox-backed reference selectors (client-side countryCode filtering on CitySelect to match PageQueryDto) plus Vitest unit tests, and verified typecheck, lint, test, and build.
