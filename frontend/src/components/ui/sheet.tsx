@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Dialog as SheetPrimitive } from 'radix-ui';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { XIcon } from 'lucide-react';
+import { XIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export const Sheet = SheetPrimitive.Root;
@@ -17,20 +17,26 @@ export const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     ref={ref}
-    className={cn('fixed inset-0 z-50 bg-foreground/40 backdrop-blur-[2px]', className)}
+    data-meridian-overlay=""
+    className={cn(
+      'fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px] data-[state=open]:[animation:meridian-fade-in_180ms_var(--ease-out)] data-[state=closed]:[animation:meridian-fade-out_140ms_var(--ease-out)]',
+      className,
+    )}
     {...props}
   />
 ));
 SheetOverlay.displayName = 'SheetOverlay';
 
 const sheetVariants = cva(
-  'fixed z-50 flex flex-col gap-4 bg-card p-6 text-card-foreground shadow-xl border-border transition-transform duration-300 [transition-timing-function:var(--ease-drawer)]',
+  'fixed z-50 flex flex-col gap-4 overflow-y-auto overscroll-contain bg-card p-6 text-card-foreground shadow-xl border-border',
   {
     variants: {
       side: {
-        right: 'inset-y-0 right-0 h-full w-3/4 max-w-sm border-l',
-        left: 'inset-y-0 left-0 h-full w-3/4 max-w-sm border-r',
-        bottom: 'inset-x-0 bottom-0 border-t rounded-t-2xl',
+        right:
+          'inset-y-0 right-0 h-full w-3/4 max-w-sm border-l pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] data-[state=open]:[animation:meridian-sheet-right-in_280ms_var(--ease-drawer)] data-[state=closed]:[animation:meridian-sheet-right-out_200ms_var(--ease-drawer)]',
+        left: 'inset-y-0 left-0 h-full w-3/4 max-w-sm border-r pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] data-[state=open]:[animation:meridian-sheet-left-in_280ms_var(--ease-drawer)] data-[state=closed]:[animation:meridian-sheet-left-out_200ms_var(--ease-drawer)]',
+        bottom:
+          'inset-x-0 bottom-0 max-h-[85dvh] border-t rounded-t-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] data-[state=open]:[animation:meridian-sheet-bottom-in_280ms_var(--ease-drawer)] data-[state=closed]:[animation:meridian-sheet-bottom-out_200ms_var(--ease-drawer)]',
       },
     },
     defaultVariants: {
@@ -51,15 +57,16 @@ export const SheetContent = React.forwardRef<
     <SheetOverlay />
     <SheetPrimitive.Content
       ref={ref}
+      data-meridian-overlay=""
       className={cn(sheetVariants({ side }), className)}
       {...props}
     >
       {children}
       <SheetPrimitive.Close
         aria-label="Close panel"
-        className="absolute right-4 top-4 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground"
+        className="absolute right-3 top-3 inline-flex size-9 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring before:absolute before:-inset-1 before:content-['']"
       >
-        <XIcon className="size-4" />
+        <XIcon aria-hidden="true" className="size-4" />
       </SheetPrimitive.Close>
     </SheetPrimitive.Content>
   </SheetPortal>

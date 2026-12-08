@@ -11,10 +11,11 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { roleHomePath } from '@/lib/auth/safe-next';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 
 const changePasswordSchema = z
   .object({
@@ -37,9 +38,17 @@ export function ChangePasswordForm({ forcedByAdmin }: { forcedByAdmin: boolean }
   const router = useRouter();
   const { refreshUser } = useAuth();
   const [formError, setFormError] = React.useState<string | null>(null);
+  const errorAlertRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (formError) {
+      errorAlertRef.current?.focus();
+    }
+  }, [formError]);
 
   const form = useForm<ChangePasswordValues>({
     resolver: zodResolver(changePasswordSchema),
+    mode: 'onTouched',
     defaultValues: {
       currentPassword: '',
       newPassword: '',
@@ -67,6 +76,17 @@ export function ChangePasswordForm({ forcedByAdmin }: { forcedByAdmin: boolean }
     }
   };
 
+  const summaryErrors: FormErrorSummaryItem[] = [];
+  if (form.formState.errors.currentPassword) {
+    summaryErrors.push({ fieldId: 'cp-current', label: 'Current password' });
+  }
+  if (form.formState.errors.newPassword) {
+    summaryErrors.push({ fieldId: 'cp-new', label: 'New password' });
+  }
+  if (form.formState.errors.confirmPassword) {
+    summaryErrors.push({ fieldId: 'cp-confirm', label: 'Confirm new password' });
+  }
+
   return (
     <Card className="w-full max-w-md animate-meridian-in">
       <CardHeader>
@@ -90,23 +110,32 @@ export function ChangePasswordForm({ forcedByAdmin }: { forcedByAdmin: boolean }
           )}
 
           {formError && (
-            <Alert variant="destructive">
+            <Alert
+              ref={errorAlertRef}
+              tabIndex={-1}
+              variant="destructive"
+              className="focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+            >
               <AlertTitle>Could not change password</AlertTitle>
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           )}
 
+          <FormErrorSummary errors={summaryErrors} submitCount={form.formState.submitCount} />
+
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cp-current">Current password</Label>
-            <Input
+            <PasswordInput
               id="cp-current"
-              type="password"
               autoComplete="current-password"
               aria-invalid={Boolean(form.formState.errors.currentPassword)}
+              aria-describedby={
+                form.formState.errors.currentPassword ? 'cp-current-error' : undefined
+              }
               {...form.register('currentPassword')}
             />
             {form.formState.errors.currentPassword && (
-              <p className="text-xs text-destructive">
+              <p id="cp-current-error" className="text-xs text-status-danger">
                 {form.formState.errors.currentPassword.message}
               </p>
             )}
@@ -114,36 +143,45 @@ export function ChangePasswordForm({ forcedByAdmin }: { forcedByAdmin: boolean }
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cp-new">New password</Label>
-            <Input
+            <PasswordInput
               id="cp-new"
-              type="password"
               autoComplete="new-password"
               aria-invalid={Boolean(form.formState.errors.newPassword)}
+              aria-describedby={
+                form.formState.errors.newPassword ? 'cp-new-hint cp-new-error' : 'cp-new-hint'
+              }
               {...form.register('newPassword')}
             />
+            <p id="cp-new-hint" className="text-xs text-muted-foreground">
+              At least 8 characters with at least one letter and one digit.
+            </p>
             {form.formState.errors.newPassword && (
-              <p className="text-xs text-destructive">{form.formState.errors.newPassword.message}</p>
+              <p id="cp-new-error" className="text-xs text-status-danger">
+                {form.formState.errors.newPassword.message}
+              </p>
             )}
           </div>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cp-confirm">Confirm new password</Label>
-            <Input
+            <PasswordInput
               id="cp-confirm"
-              type="password"
               autoComplete="new-password"
               aria-invalid={Boolean(form.formState.errors.confirmPassword)}
+              aria-describedby={
+                form.formState.errors.confirmPassword ? 'cp-confirm-error' : undefined
+              }
               {...form.register('confirmPassword')}
             />
             {form.formState.errors.confirmPassword && (
-              <p className="text-xs text-destructive">
+              <p id="cp-confirm-error" className="text-xs text-status-danger">
                 {form.formState.errors.confirmPassword.message}
               </p>
             )}
           </div>
 
           <Button type="submit" disabled={form.formState.isSubmitting} className="mt-1 w-full">
-            {form.formState.isSubmitting ? 'Updating...' : 'Save new password'}
+            {form.formState.isSubmitting ? 'Updating…' : 'Save new password'}
           </Button>
         </CardContent>
       </form>

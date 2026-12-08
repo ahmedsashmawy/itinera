@@ -7,7 +7,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { CheckCircle2Icon, KeyRoundIcon, ShieldAlertIcon } from 'lucide-react';
+import { CheckCircleIcon, KeyIcon, ShieldWarningIcon } from '@phosphor-icons/react';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError, type CurrencyRow, type UserProfile } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { ResendVerificationButton } from './resend-verification-button';
 
 const profileSchema = z.object({
@@ -57,9 +58,24 @@ export function ProfilePanel({
   const [deactivateOpen, setDeactivateOpen] = React.useState(false);
   const [deactivating, setDeactivating] = React.useState(false);
   const [deactivateError, setDeactivateError] = React.useState<string | null>(null);
+  const errorAlertRef = React.useRef<HTMLDivElement>(null);
+  const deactivateErrorAlertRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (formError) {
+      errorAlertRef.current?.focus();
+    }
+  }, [formError]);
+
+  React.useEffect(() => {
+    if (deactivateError) {
+      deactivateErrorAlertRef.current?.focus();
+    }
+  }, [deactivateError]);
 
   const form = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
+    mode: 'onTouched',
     defaultValues: {
       name: initialProfile.name,
       phone: initialProfile.phone ?? '',
@@ -113,15 +129,26 @@ export function ProfilePanel({
     }
   };
 
+  const summaryErrors: FormErrorSummaryItem[] = [];
+  if (form.formState.errors.name) {
+    summaryErrors.push({ fieldId: 'prof-name', label: 'Display name' });
+  }
+  if (form.formState.errors.phone) {
+    summaryErrors.push({ fieldId: 'prof-phone', label: 'Phone' });
+  }
+  if (form.formState.errors.preferredCurrency) {
+    summaryErrors.push({ fieldId: 'prof-currency', label: 'Preferred currency' });
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {!profile.emailVerifiedAt && (
         <Alert variant="warning">
-          <ShieldAlertIcon />
+          <ShieldWarningIcon aria-hidden="true" weight="duotone" />
           <AlertTitle>Verify your email before booking</AlertTitle>
           <AlertDescription className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Confirm <span className="font-mono font-medium">{profile.email}</span> so flight and
+              Confirm <span className="font-medium text-foreground">{profile.email}</span> so flight and
               hotel holds can be created.
             </span>
             <ResendVerificationButton email={profile.email} />
@@ -133,11 +160,11 @@ export function ProfilePanel({
         <Card className="lg:col-span-7">
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Personal details & currency</CardTitle>
+              <CardTitle as="h2">Personal details & currency</CardTitle>
               <Badge variant={profile.emailVerifiedAt ? 'confirmed' : 'pending'}>
                 {profile.emailVerifiedAt ? (
                   <>
-                    <CheckCircle2Icon className="size-3.5" />
+                    <CheckCircleIcon aria-hidden="true" weight="fill" className="size-3.5" />
                     Verified email
                   </>
                 ) : (
@@ -152,11 +179,22 @@ export function ProfilePanel({
           <form onSubmit={form.handleSubmit(onSave)} noValidate>
             <CardContent className="flex flex-col gap-4">
               {formError && (
-                <Alert variant="destructive">
+                <Alert
+                  ref={errorAlertRef}
+                  tabIndex={-1}
+                  variant="destructive"
+                  className="focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+                >
                   <AlertTitle>Save failed</AlertTitle>
                   <AlertDescription>{formError}</AlertDescription>
                 </Alert>
               )}
+
+              <FormErrorSummary
+                errors={summaryErrors}
+                submitCount={form.formState.submitCount}
+                headingAs="h3"
+              />
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="prof-email">Email</Label>
@@ -168,10 +206,13 @@ export function ProfilePanel({
                 <Input
                   id="prof-name"
                   aria-invalid={Boolean(form.formState.errors.name)}
+                  aria-describedby={form.formState.errors.name ? 'prof-name-error' : undefined}
                   {...form.register('name')}
                 />
                 {form.formState.errors.name && (
-                  <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
+                  <p id="prof-name-error" className="text-xs text-status-danger">
+                    {form.formState.errors.name.message}
+                  </p>
                 )}
               </div>
 
@@ -182,10 +223,13 @@ export function ProfilePanel({
                     id="prof-phone"
                     placeholder="+201234567890"
                     aria-invalid={Boolean(form.formState.errors.phone)}
+                    aria-describedby={form.formState.errors.phone ? 'prof-phone-error' : undefined}
                     {...form.register('phone')}
                   />
                   {form.formState.errors.phone && (
-                    <p className="text-xs text-destructive">{form.formState.errors.phone.message}</p>
+                    <p id="prof-phone-error" className="text-xs text-status-danger">
+                      {form.formState.errors.phone.message}
+                    </p>
                   )}
                 </div>
 
@@ -196,7 +240,17 @@ export function ProfilePanel({
                     name="preferredCurrency"
                     render={({ field }) => (
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="prof-currency" aria-label="Preferred currency">
+                        <SelectTrigger
+                          ref={field.ref}
+                          id="prof-currency"
+                          aria-label="Preferred currency"
+                          aria-invalid={Boolean(form.formState.errors.preferredCurrency)}
+                          aria-describedby={
+                            form.formState.errors.preferredCurrency
+                              ? 'prof-currency-error'
+                              : undefined
+                          }
+                        >
                           <SelectValue placeholder="Currency" />
                         </SelectTrigger>
                         <SelectContent>
@@ -204,9 +258,6 @@ export function ProfilePanel({
                             {currencyList.map((currency) => (
                               <SelectItem key={currency.code} value={currency.code}>
                                 <span className="font-mono">{currency.code}</span>
-                                <span className="ml-2 text-xs text-muted-foreground">
-                                  ({currency.exponent} decimals)
-                                </span>
                               </SelectItem>
                             ))}
                           </SelectGroup>
@@ -215,7 +266,7 @@ export function ProfilePanel({
                     )}
                   />
                   {form.formState.errors.preferredCurrency && (
-                    <p className="text-xs text-destructive">
+                    <p id="prof-currency-error" className="text-xs text-status-danger">
                       {form.formState.errors.preferredCurrency.message}
                     </p>
                   )}
@@ -224,11 +275,11 @@ export function ProfilePanel({
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? 'Saving...' : 'Save changes'}
+                  {form.formState.isSubmitting ? 'Saving…' : 'Save changes'}
                 </Button>
                 <Button asChild variant="outline">
                   <Link href="/change-password">
-                    <KeyRoundIcon data-icon="inline-start" />
+                    <KeyIcon aria-hidden="true" data-icon="inline-start" />
                     Change password
                   </Link>
                 </Button>
@@ -240,7 +291,7 @@ export function ProfilePanel({
         <div className="flex flex-col gap-6 lg:col-span-5">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Account standing</CardTitle>
+              <CardTitle as="h2" className="text-lg">Account standing</CardTitle>
               <CardDescription>
                 Role, active provider scope, and session security controls.
               </CardDescription>
@@ -248,13 +299,16 @@ export function ProfilePanel({
             <CardContent className="flex flex-col gap-3 text-sm">
               <div className="flex items-center justify-between border-b border-border pb-2.5">
                 <span className="text-muted-foreground">Role</span>
-                <span className="font-mono font-medium uppercase">{profile.role}</span>
+                <span className="font-medium capitalize text-foreground">{profile.role}</span>
               </div>
               {profile.providerType && (
                 <div className="flex items-center justify-between border-b border-border pb-2.5">
                   <span className="text-muted-foreground">Assigned provider</span>
-                  <span className="font-mono font-medium">
-                    {profile.providerType} ({profile.providerId})
+                  <span className="font-medium capitalize text-foreground">
+                    {profile.providerType}{' '}
+                    <span className="font-mono text-xs text-muted-foreground">
+                      ({profile.providerId})
+                    </span>
                   </span>
                 </div>
               )}
@@ -268,7 +322,7 @@ export function ProfilePanel({
           {profile.role === 'user' && (
             <Card className="border-status-danger-border">
               <CardHeader>
-                <CardTitle className="text-lg text-destructive">Deactivate account</CardTitle>
+                <CardTitle as="h2" className="text-lg text-status-danger">Deactivate account</CardTitle>
                 <CardDescription>
                   Deactivating revokes every active session and removes profile access. Blocked if
                   you hold upcoming confirmed flights or hotel stays.
@@ -276,7 +330,12 @@ export function ProfilePanel({
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
                 {deactivateError && (
-                  <Alert variant="destructive">
+                  <Alert
+                    ref={deactivateErrorAlertRef}
+                    tabIndex={-1}
+                    variant="destructive"
+                    className="focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+                  >
                     <AlertTitle>Cannot deactivate yet</AlertTitle>
                     <AlertDescription>{deactivateError}</AlertDescription>
                   </Alert>

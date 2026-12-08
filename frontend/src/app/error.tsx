@@ -18,8 +18,11 @@ export default function GlobalError({
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-20">
+      <h1 className="font-display text-2xl font-semibold text-foreground">
+        Something interrupted this page
+      </h1>
       <Alert variant="destructive">
-        <AlertTitle>Something interrupted this page</AlertTitle>
+        <AlertTitle>Error details</AlertTitle>
         <AlertDescription>
           {error.message || 'An unexpected error occurred while loading this view.'}
         </AlertDescription>

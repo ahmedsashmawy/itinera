@@ -1,12 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import { XIcon } from 'lucide-react';
+import { XIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 
 export interface KiboTagsInputProps {
+  id?: string;
   value: string[];
   onChange: (tags: string[]) => void;
   maxTags?: number;
@@ -14,12 +15,15 @@ export interface KiboTagsInputProps {
   placeholder?: string;
   disabled?: boolean;
   className?: string;
+  ariaLabel?: string;
+  ariaDescribedBy?: string;
 }
 
 /**
  * BLG-08: Bounded tag chip editor (backend caps posts at 5 lowercase tags, max 30 chars each).
  */
 export function KiboTagsInput({
+  id,
   value,
   onChange,
   maxTags = 5,
@@ -27,6 +31,8 @@ export function KiboTagsInput({
   placeholder = 'Add tag and press Enter...',
   disabled = false,
   className,
+  ariaLabel,
+  ariaDescribedBy,
 }: KiboTagsInputProps) {
   const [draft, setDraft] = React.useState('');
 
@@ -50,16 +56,16 @@ export function KiboTagsInput({
     <div className={cn('flex flex-col gap-2', className)}>
       <div className="flex flex-wrap items-center gap-1.5">
         {value.map((tag) => (
-          <Badge key={tag} variant="secondary" className="gap-1.5 py-1 pr-1.5">
+          <Badge key={tag} variant="secondary" className="gap-1 py-0.5 pl-2.5 pr-0.5">
             <span>#{tag}</span>
             {!disabled && (
               <button
                 type="button"
                 onClick={() => removeTag(tag)}
                 aria-label={`Remove tag ${tag}`}
-                className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                className="relative inline-flex size-6 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring before:absolute before:-inset-1.5 before:content-['']"
               >
-                <XIcon className="size-3" />
+                <XIcon aria-hidden="true" className="size-3" />
               </button>
             )}
           </Badge>
@@ -69,10 +75,13 @@ export function KiboTagsInput({
         </span>
       </div>
       <Input
+        id={id}
         value={draft}
         maxLength={maxTagLength}
         disabled={disabled || value.length >= maxTags}
         placeholder={value.length >= maxTags ? `Limit of ${maxTags} tags reached` : placeholder}
+        aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ',') {

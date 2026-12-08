@@ -1,12 +1,13 @@
 import * as React from 'react';
 import Link from 'next/link';
-import { CompassIcon } from 'lucide-react';
+import { CompassIcon } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
 export interface EmptyStateProps {
   title: string;
   description: string;
+  headingAs?: 'h2' | 'h3' | 'h4';
   actionLabel?: string;
   actionHref?: string;
   onAction?: () => void;
@@ -20,12 +21,14 @@ export interface EmptyStateProps {
 export function EmptyState({
   title,
   description,
+  headingAs = 'h3',
   actionLabel,
   actionHref,
   onAction,
   icon,
   className,
 }: EmptyStateProps) {
+  const Heading = headingAs;
   return (
     <div
       className={cn(
@@ -34,10 +37,10 @@ export function EmptyState({
       )}
     >
       <div className="flex size-11 items-center justify-center rounded-full bg-surface-subtle text-primary">
-        {icon ?? <CompassIcon className="size-5" />}
+        {icon ?? <CompassIcon aria-hidden="true" weight="duotone" className="size-5" />}
       </div>
       <div className="flex max-w-md flex-col gap-1">
-        <h3 className="font-display text-lg font-semibold text-foreground">{title}</h3>
+        <Heading className="font-display text-lg font-semibold text-foreground">{title}</Heading>
         <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
       </div>
       {actionLabel && actionHref && (

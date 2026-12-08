@@ -41,15 +41,15 @@ No teammate adds ad-hoc UI libraries or alternative state/form packages without 
 | Category | Locked Package | Notes / Purpose |
 |---|---|---|
 | Framework | `next@16.5`, `react@19`, `typescript` (`strict: true`) | App Router; async `cookies()`, `headers()`, `params`, `searchParams` |
-| Styling & Base UI | `tailwindcss@4`, `shadcn/ui` (Radix UI base), `lucide-react`, `sonner` | Single `<Toaster />` mounted once in root `layout.tsx` |
+| Styling & Base UI | `tailwindcss@4`, `shadcn/ui` (Radix UI base), `@phosphor-icons/react`, `motion`, `@number-flow/react`, `sonner` | Obsidian Atlas cookie-backed dark theme; single `<Toaster />` mounted once via `MotionProvider` in root `layout.tsx` |
 | Complex UI Widgets | 9 cherry-picked **Kibo UI** components | `dropzone`, `rating`, `tags`, `combobox`, `calendar`, `choicebox`, `status`, `image-zoom`, `table` |
 | API Contract | `openapi-typescript`, `openapi-fetch` | Types generated directly from `docs/api/openapi.json` |
 | URL & Server State | `nuqs`, `@tanstack/react-query` (client islands only) | SSR + URL filters use `nuqs`; live client islands use TanStack Query |
 | Forms & Tables | `react-hook-form`, `zod`, `@hookform/resolvers`, `@tanstack/react-table` | Field-level client + backend `details[]` error mapping (`GEN-02`) |
 | Domain Widgets | `@stripe/stripe-js`, `@stripe/react-stripe-js`, `@dnd-kit/core`, `@dnd-kit/sortable`, `recharts`, `date-fns`, `react-day-picker` | Stripe Elements, itinerary day drag-and-drop (plus keyboard buttons), admin analytics charts, tz/calendar helpers |
-| Verification | `@playwright/test`, `vitest`, `@testing-library/react` | Gate B E2E, component checks, responsive/CLS audits |
+| Verification | `@playwright/test`, `@axe-core/playwright`, `vitest`, `@testing-library/react` | Gate B E2E, accessibility checks, component checks, responsive/CLS audits |
 
-**Explicitly excluded:** Tiptap/Quill rich-text HTML editors (backend blog excerpts slice raw `posts.body` via `$substrCP`), `localStorage`/`sessionStorage` token storage, `next-themes` dark-mode sprawl, Redux/Zustand global stores, Base UI / Semantic UI / React-Admin / AntD / Mantine.
+**Explicitly excluded:** Tiptap/Quill rich-text HTML editors (backend blog excerpts slice raw `posts.body` via `$substrCP`), `localStorage`/`sessionStorage` token storage, `next-themes` (`localStorage`-based; Obsidian Atlas dark theme is handled by our cookie-backed `ThemeProvider` with zero `localStorage`), `lucide-react` (replaced by `@phosphor-icons/react`), Redux/Zustand global stores, Base UI / Semantic UI / React-Admin / AntD / Mantine.
 
 ---
 

@@ -22,9 +22,17 @@ type ForgotValues = z.infer<typeof forgotSchema>;
 export function ForgotPasswordForm() {
   const [submitted, setSubmitted] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const errorAlertRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (formError) {
+      errorAlertRef.current?.focus();
+    }
+  }, [formError]);
 
   const form = useForm<ForgotValues>({
     resolver: zodResolver(forgotSchema),
+    mode: 'onTouched',
     defaultValues: { email: '' },
   });
 
@@ -53,7 +61,7 @@ export function ForgotPasswordForm() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {submitted ? (
-          <Alert variant="success">
+          <Alert variant="success" role="status">
             <AlertTitle>Check your inbox</AlertTitle>
             <AlertDescription>
               If an account matches that address, a password reset link is on its way. Any older
@@ -63,7 +71,12 @@ export function ForgotPasswordForm() {
         ) : (
           <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
             {formError && (
-              <Alert variant="destructive">
+              <Alert
+                ref={errorAlertRef}
+                tabIndex={-1}
+                variant="destructive"
+                className="focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+              >
                 <AlertTitle>Request failed</AlertTitle>
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
@@ -76,20 +89,23 @@ export function ForgotPasswordForm() {
                 autoComplete="email"
                 placeholder="nour@example.com"
                 aria-invalid={Boolean(form.formState.errors.email)}
+                aria-describedby={form.formState.errors.email ? 'fp-email-error' : undefined}
                 {...form.register('email')}
               />
               {form.formState.errors.email && (
-                <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+                <p id="fp-email-error" className="text-xs text-status-danger">
+                  {form.formState.errors.email.message}
+                </p>
               )}
             </div>
             <Button type="submit" disabled={form.formState.isSubmitting} className="w-full">
-              {form.formState.isSubmitting ? 'Sending link...' : 'Send reset link'}
+              {form.formState.isSubmitting ? 'Sending link…' : 'Send reset link'}
             </Button>
           </form>
         )}
       </CardContent>
       <CardFooter className="justify-center text-xs text-muted-foreground">
-        <Link href="/login" className="font-semibold text-primary hover:underline">
+        <Link href="/login" className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline">
           Back to sign in
         </Link>
       </CardFooter>

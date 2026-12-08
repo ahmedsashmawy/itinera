@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Checkbox as CheckboxPrimitive } from 'radix-ui';
-import { CheckIcon } from 'lucide-react';
+import { CheckIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export const Checkbox = React.forwardRef<
@@ -12,14 +12,19 @@ export const Checkbox = React.forwardRef<
   <CheckboxPrimitive.Root
     ref={ref}
     className={cn(
-      'peer size-4 shrink-0 rounded-[4px] border border-input bg-card shadow-2xs transition-[background-color,border-color,transform] duration-150 [transition-timing-function:var(--ease-out)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground active:scale-95 disabled:cursor-not-allowed disabled:opacity-50',
+      'peer group relative inline-flex size-6 shrink-0 items-center justify-center rounded-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
       className,
     )}
     {...props}
   >
-    <CheckboxPrimitive.Indicator className="flex items-center justify-center text-current">
-      <CheckIcon className="size-3.5 stroke-[2.5]" />
-    </CheckboxPrimitive.Indicator>
+    <span
+      aria-hidden="true"
+      className="flex size-4 items-center justify-center rounded-[4px] border border-input bg-card shadow-2xs transition-[background-color,border-color,transform] duration-150 [transition-timing-function:var(--ease-out)] group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary group-data-[state=checked]:text-primary-foreground group-aria-[invalid=true]:border-status-danger group-active:scale-95"
+    >
+      <CheckboxPrimitive.Indicator className="flex items-center justify-center text-current">
+        <CheckIcon aria-hidden="true" weight="bold" className="size-3.5" />
+      </CheckboxPrimitive.Indicator>
+    </span>
   </CheckboxPrimitive.Root>
 ));
 Checkbox.displayName = 'Checkbox';

@@ -49,11 +49,11 @@ Rules you MUST obey:
 All files below already exist under `frontend/` and compile cleanly:
 
 - **Core Config & Tokens:**
-  - [`frontend/next.config.ts`](../../frontend/next.config.ts) — rewrites `/api/:path*` and `/uploads/:path*` to `BACKEND_INTERNAL_URL`; sets `images.unoptimized: true`.
-  - [`frontend/src/app/globals.css`](../../frontend/src/app/globals.css) — Tailwind v4 `@theme inline` tokens (`background #F7F4EE`, `card #FFFEFA`, `surface-subtle #EFECE3`, `primary #123C3B`, `accent #C4552D`, `destructive #B3261E`, semantic status tokens `--status-confirmed*`, `--status-pending*`, `--status-danger*`, `--ease-out`, `--ease-drawer`, `.animate-meridian-in`, `.hover-lift`).
-  - [`frontend/DESIGN.md`](../../frontend/DESIGN.md) — Meridian visual system & banned AI-slop checklist.
-  - [`frontend/src/app/layout.tsx`](../../frontend/src/app/layout.tsx) — mounts `Fraunces` (`--font-display`), `Plus_Jakarta_Sans` (`--font-sans`), `JetBrains_Mono` (`--font-mono`), `<NuqsAdapter>`, `<QueryProvider>`, `<AuthProvider>`, `<AppShell>`, and the **only** `<Toaster />` (`sonner`).
-  - [`frontend/src/app/loading.tsx`](../../frontend/src/app/loading.tsx), [`error.tsx`](../../frontend/src/app/error.tsx), [`not-found.tsx`](../../frontend/src/app/not-found.tsx).
+  - [`frontend/next.config.ts`](../../frontend/next.config.ts) — rewrites `/api/:path*` and `/uploads/:path*` to `BACKEND_INTERNAL_URL`; sets `images.unoptimized: true`; enables `experimental.optimizePackageImports: ['@phosphor-icons/react']`.
+  - [`frontend/src/app/globals.css`](../../frontend/src/app/globals.css) — Tailwind v4 `@theme inline` tokens for Light (`background #F7F4EE`, `card #FFFEFA`, `surface-subtle #EFECE3`, `primary #123C3B`, `accent #BA4B23`, `destructive #B3261E`) and Obsidian Atlas `.dark` (`background #141311`, `card #1C1A17`, `surface-subtle #26231E`, `primary #4DA89E`, `accent #E6774C` on `#141210`, dark status tokens), `--shadow-card` / `--shadow-dock` / `--shadow-lift`, semantic status tokens (`--status-confirmed*`, `--status-pending*`, `--status-danger*`), `--ease-out` / `--ease-drawer`, compositor overlay/cartographic `@keyframes`, React 19.3 `meridian-nav` view-transition fade, and mobile-native rules.
+  - [`frontend/DESIGN.md`](../../frontend/DESIGN.md) — Meridian visual system (Light + Obsidian Atlas Dark WCAG 2.2 AA tokens, cookie-backed theme persistence, `@phosphor-icons/react` weights, & banned AI-slop checklist).
+  - [`frontend/src/app/layout.tsx`](../../frontend/src/app/layout.tsx) — mounts variable `Fraunces` (`axes: ['opsz', 'SOFT']`, `--font-display`), `Plus_Jakarta_Sans` (`--font-sans`), `JetBrains_Mono` (`--font-mono`), dual `themeColor` `viewport` export, inline blocking `<head>` `THEME_INIT_SCRIPT` (zero FOUC, zero `cookies()` call), `<ThemeProvider>`, `<MotionProvider>` (hosting `<MotionConfig reducedMotion="user">`, `<LazyMotion features={domAnimation} strict>`, `<TooltipProvider>`, and the **only** Meridian-themed `<Toaster />` from `sonner`), `<NuqsAdapter>`, `<QueryProvider>`, `<AuthProvider>`, and `<AppShell>`; paired with branded adaptive [`frontend/src/app/icon.svg`](../../frontend/src/app/icon.svg).
+  - [`frontend/src/app/loading.tsx`](../../frontend/src/app/loading.tsx) (renders `<DynamicRouteLoading />`), [`error.tsx`](../../frontend/src/app/error.tsx), [`not-found.tsx`](../../frontend/src/app/not-found.tsx). Per-route `loading.tsx` files reuse `<PageLoading variant="..." label="..." />`.
 - **API, Auth, Format, & Forms (`frontend/src/lib/`):**
   - `api/schema.d.ts` — generated from `docs/api/openapi.json` (`120` paths; re-run `npm run gen:api` only if backend schema updates).
   - `api/client.ts` — exports `apiClient` (`openapi-fetch`) and `apiFetch<T>(path, init?)` (sends `credentials: 'include'`, retries once via `POST /api/auth/refresh` on `401` except credential/public auth routes like login/register/refresh/logout/reset/verify — `/api/auth/me` and `/api/auth/change-password` refresh cleanly, throws `ApiRequestError`).
@@ -64,24 +64,25 @@ All files below already exist under `frontend/` and compile cleanly:
   - `format/money.ts` — exports `currencyExponent(currency)`, `formatMoney(amountMinor, currency, locale)`, `toMinorUnits(majorAmount, currency)` (`JPY` + zero-decimal currencies = `0` decimals).
   - `format/dates.ts` — exports `formatInTimeZone(utcIso, timeZone, variant, locale)` and `formatDuration(totalMinutes)`.
   - `forms/apply-api-errors.ts` — exports `applyApiErrors(form, error)`.
+  - `theme/theme-context.tsx` — exports `ThemeProvider`, `useTheme()` (`{ mode, resolvedTheme, setMode }`), and `THEME_INIT_SCRIPT` (persists `meridian-theme=light|dark|system` cookie; zero `localStorage`/`sessionStorage`).
   - `utils.ts` — exports `cn(...inputs)`.
-- **19 Base UI Primitives (`frontend/src/components/ui/`):**
-  `alert`, `alert-dialog`, `avatar`, `badge`, `button` (variants: `default`, `accent`, `destructive`, `outline`, `secondary`, `ghost`, `link`), `card`, `checkbox`, `dialog`, `dropdown-menu`, `input`, `label`, `popover`, `select`, `separator`, `sheet`, `skeleton`, `table`, `tabs`, `textarea`.
+- **27 Base UI Primitives (`frontend/src/components/ui/`):**
+  `accordion`, `alert`, `alert-dialog`, `avatar`, `badge`, `breadcrumb`, `button` (variants: `default`, `accent`, `destructive`, `outline`, `secondary`, `ghost`, `link`), `card` (`CardTitle` supports `as`), `checkbox`, `dialog`, `dropdown-menu` (including `DropdownMenuRadioGroup` and `DropdownMenuRadioItem`), `input`, `label`, `password-input`, `popover`, `progress`, `scroll-area`, `select`, `separator`, `sheet`, `skeleton`, `switch`, `table`, `tabs`, `textarea`, `toggle-group`, `tooltip`. All 6 Radix overlays have compositor enter/exit animations.
 - **9 Kibo UI Widgets (`frontend/src/components/kibo/`):**
   - `calendar.tsx` (`KiboCalendar`) — `react-day-picker` v9 styled wrapper
-  - `choicebox.tsx` (`KiboChoicebox`, `ChoiceboxItem`)
-  - `combobox.tsx` (`KiboCombobox`, `ComboboxOption`)
+  - `choicebox.tsx` (`KiboChoicebox`, `ChoiceboxItem`) — backed by Radix `RadioGroup`
+  - `combobox.tsx` (`KiboCombobox`, `ComboboxOption`) — supports trigger `id` forwarding for `<Label htmlFor>`
   - `data-table.tsx` (`KiboDataTable`) — TanStack Table v8 wrapper with `EmptyState` fallback and React Compiler eslint suppression already handled
   - `dropzone.tsx` (`KiboDropzone`) — client-side JPEG/PNG + 5 MB validation
-  - `image-zoom.tsx` (`KiboImageZoom`)
+  - `image-zoom.tsx` (`KiboImageZoom`) — supports single-image zoom and multi-photo gallery lightbox (`images[]`, keyboard arrows, thumbnail strip)
   - `rating.tsx` (`KiboRating`)
   - `status.tsx` (`KiboStatus` with tones `neutral`, `confirmed`, `pending`, `danger`)
   - `tags.tsx` (`KiboTagsInput` capped at `maxTags = 5`)
-- **6 Shared Components (`frontend/src/components/shared/`):**
-  `AppShell` (`app-shell.tsx`), `BookingStatusBadge` (`booking-status-badge.tsx`), `ConfirmDialog` (`confirm-dialog.tsx`), `EmptyState` (`empty-state.tsx`), `PaginationBar` (`pagination-bar.tsx`), `QueryProvider` (`query-provider.tsx`).
+- **16 Shared Components (`frontend/src/components/shared/`):**
+  `AppShell` (`app-shell.tsx`), `BookingStatusBadge` (`booking-status-badge.tsx`), `ConfirmDialog` (`confirm-dialog.tsx`), `CopyButton` (`copy-button.tsx`), `DynamicRouteLoading` (`dynamic-route-loading.tsx`), `EmptyState` (`empty-state.tsx`), `FormErrorSummary` (`form-error-summary.tsx`), `MeridianBarChart` / `MeridianChartFrame` / `MeridianChartTooltip` / `MERIDIAN_CHART_PALETTE` (`meridian-chart.tsx`), `MotionProvider` (`motion-provider.tsx`), `motion-primitives.tsx` (`AnimatedMoney`, `AnimatedCountdown`, `RoutePendingIndicator`, `ViewTransitionLink`, `StaggerList`, `StaggerItem`), `PageLoading` / `resolveLoadingRoute` (`page-loading.tsx` — zero-JS Server Component skeletons for `home`, `auth`, `profile`, `search`, `detail`, `table`, `dashboard`, `editor`), `PaginationBar` (`pagination-bar.tsx`), `QueryProvider` (`query-provider.tsx`), `reference-selects.tsx` (`fetchAllPages`, `CountrySelect`, `CitySelect`, `CurrencySelect`), `SortableList` (`sortable-list.tsx`), `ThemeToggle` (`theme-toggle.tsx`).
 - **Already-Built Gate A Pages & Auth Features:**
   - Routes: `/`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, `/change-password`, `/profile`
-  - Feature folders: `frontend/src/features/home/quick-search-bar.tsx`, `frontend/src/features/auth/{login,register,change-password,forgot-password,reset-password}-form.tsx`, `profile-panel.tsx`, `resend-verification-button.tsx`.
+  - Feature folders: `frontend/src/features/home/{cartographic-hero,home-account-cta,quick-search-bar}.tsx`, `frontend/src/features/admin/reset-user-password-button.tsx`, `frontend/src/features/auth/{login,register,change-password,forgot-password,reset-password}-form.tsx`, `profile-panel.tsx`, `resend-verification-button.tsx`.
 
 ---
 
@@ -89,7 +90,7 @@ All files below already exist under `frontend/` and compile cleanly:
 
 After Gate A merges to `develop`, **feature branches MUST NOT edit shared infrastructure files**:
 - **Locked Read-Only Paths:** `frontend/next.config.ts`, `frontend/package.json`, `frontend/src/app/layout.tsx`, `frontend/src/app/globals.css`, `frontend/DESIGN.md`, `frontend/src/components/ui/**`, `frontend/src/components/kibo/**`, `frontend/src/components/shared/**`, `frontend/src/lib/**`.
-- **Exception Protocol:** The two planned pre-Gate B shared additions — P1 adding `frontend/src/components/shared/reference-selects.tsx` (`fetchAllPages`, `CountrySelect`, `CitySelect`, `CurrencySelect`) and P2 wiring `<NotificationBell />` into `frontend/src/components/shared/app-shell.tsx` — must each be submitted as a tiny standalone `refactor/m2-...` PR reviewed and merged immediately so feature branches do not conflict.
+- **Exception Protocol:** P1's `frontend/src/components/shared/reference-selects.tsx` (`fetchAllPages`, `CountrySelect`, `CitySelect`, `CurrencySelect`) is already built in `components/shared/`. The remaining planned pre-Gate B shared addition — P2 wiring `<NotificationBell />` into `frontend/src/components/shared/app-shell.tsx` (lines 294–298) — must be submitted as a tiny standalone `refactor/m2-...` PR reviewed and merged immediately so feature branches do not conflict.
 
 | Lane | Allowed `src/app/` Routes | Allowed `src/features/` Folder |
 |---|---|---|
@@ -162,9 +163,12 @@ When your route mounts a partner component (`BookingCheckoutPanel`, `SeatMapPick
     - `_id`: `GET /api/admin/accounts`, `GET /api/admin/bookings`, `GET /api/admin/reports`, `GET /api/notifications`, `GET /api/itineraries/:id`, `GET /api/reference/countries`, `GET /api/reference/cities`.
     - Domain-specific: `flightId` / `cabinId` (`GET /api/flights/search`), `bookingId` (`POST /api/flight-bookings/hold`), `roomId` (`GET /api/hotels/:id/availability`). Check `schema.d.ts` before indexing `.id` vs `._id`.
 11. **Zero token storage (`ACC-19`) & Single Toaster:**
-    Never use `localStorage` or `sessionStorage` for auth/tokens/user data, and never render a second `<Toaster />`.
-12. **Design discipline (`DESIGN.md`):**
-    Use semantic Tailwind tokens (`bg-background`, `bg-card`, `bg-surface-subtle`, `bg-primary`, `bg-accent`, `border-border`, `text-muted-foreground`) — **zero hardcoded hex colors** in feature files, zero gradient blobs, zero nested card-in-card clutter.
+    Never use `localStorage` or `sessionStorage` anywhere (not for auth/tokens/user data, and not even for theme preferences — theme state persists via the `meridian-theme` cookie in `ThemeProvider`; `tests/auth.spec.ts` & `tests/theme-a11y.spec.ts` assert `localStorage.length === 0`), and never render a second `<Toaster />` (`MotionProvider` mounts the single root `<Toaster />`).
+12. **Design discipline (`DESIGN.md`), Icons, Dark Mode & Motion:**
+    - Use semantic Tailwind tokens (`bg-background`, `bg-card`, `bg-surface-subtle`, `bg-primary`, `bg-accent`, `border-border`, `text-muted-foreground`) — **zero hardcoded hex colors** in feature files, zero gradient blobs, zero nested card-in-card clutter.
+    - **Icons (`@phosphor-icons/react`):** `lucide-react` is uninstalled — always use `@phosphor-icons/react` (`*Icon` exports; `regular` for UI controls, `duotone` for hero/empty/accent moments, `fill` for active/selected states). **Server Components MUST import from `@phosphor-icons/react/dist/ssr`**; Client Components import from `@phosphor-icons/react`.
+    - **Obsidian Atlas Dark Mode:** Every route must pass WCAG 2.2 AA in both Light and `.dark`. For P2 Recharts charts use CSS variables (`var(--primary)`, `var(--accent)`, etc.); for P7/P4 Stripe `<Elements>` read `useTheme().resolvedTheme` from `@/lib/theme/theme-context` and pass `appearance: { theme: resolvedTheme === 'dark' ? 'night' : 'stripe' }`.
+    - **Motion:** Use `m` from `motion/react` (never full `motion` — root uses `<LazyMotion features={domAnimation} strict>`) and reuse `AnimatedMoney` / `AnimatedCountdown` / `StaggerList` / `ViewTransitionLink` from `@/components/shared/motion-primitives`.
 
 ---
 

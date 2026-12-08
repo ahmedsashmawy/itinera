@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
-import { ImagePlusIcon, UploadCloudIcon, XIcon } from 'lucide-react';
+import { CloudArrowUpIcon, ImageIcon, XIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
@@ -58,12 +58,29 @@ export function KiboDropzone({
         onError?.(reason);
       }
       if (accepted.length > 0) {
-        const sliced = accepted.slice(0, maxFiles);
-        setSelectedFiles(sliced);
-        onFilesAccepted(sliced);
+        const next =
+          maxFiles === 1
+            ? accepted.slice(0, 1)
+            : accepted.reduce(
+                (acc, file) => {
+                  const exists = acc.some(
+                    (f) =>
+                      f.name === file.name &&
+                      f.size === file.size &&
+                      f.lastModified === file.lastModified,
+                  );
+                  if (!exists && acc.length < maxFiles) {
+                    acc.push(file);
+                  }
+                  return acc;
+                },
+                [...selectedFiles],
+              );
+        setSelectedFiles(next);
+        onFilesAccepted(next);
       }
     },
-    [maxFiles, onError, onFilesAccepted, sizeLabel],
+    [maxFiles, onError, onFilesAccepted, selectedFiles, sizeLabel],
   );
 
   const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropzone({
@@ -84,17 +101,24 @@ export function KiboDropzone({
   return (
     <div className={cn('flex flex-col gap-3', className)}>
       <div
-        {...getRootProps()}
+        {...getRootProps({
+          role: 'button',
+          'aria-label': label,
+        })}
         className={cn(
-          'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card p-6 text-center transition-colors duration-150 hover:border-primary hover:bg-surface-subtle/50',
+          'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card p-6 text-center transition-colors duration-150 hover:border-primary hover:bg-surface-subtle/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           isDragActive && 'border-primary bg-surface-subtle',
           isDragReject && 'border-destructive bg-status-danger-bg/40',
           disabled && 'cursor-not-allowed opacity-50',
         )}
       >
-        <input {...getInputProps()} aria-label={label} />
+        <input {...getInputProps({ 'aria-hidden': true, tabIndex: -1 })} />
         <div className="flex size-10 items-center justify-center rounded-full bg-surface-subtle text-primary">
-          {isDragActive ? <UploadCloudIcon className="size-5" /> : <ImagePlusIcon className="size-5" />}
+          {isDragActive ? (
+            <CloudArrowUpIcon aria-hidden="true" weight="duotone" className="size-5" />
+          ) : (
+            <ImageIcon aria-hidden="true" weight="duotone" className="size-5" />
+          )}
         </div>
         <p className="text-sm font-medium text-foreground">{label}</p>
         <p className="text-xs text-muted-foreground">{effectiveHelper}</p>
@@ -116,12 +140,12 @@ export function KiboDropzone({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => removeFile(idx)}
                 aria-label={`Remove ${file.name}`}
-                className="h-6 px-2"
+                className="relative size-8 before:absolute before:-inset-1 before:content-['']"
               >
-                <XIcon className="size-3.5" />
+                <XIcon aria-hidden="true" className="size-3.5" />
               </Button>
             </li>
           ))}

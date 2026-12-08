@@ -105,7 +105,9 @@ describe('ResetUserPasswordButton', () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('CopyMe42Ab'));
     expect(screen.getByRole('button', { name: /copied/i })).toBeInTheDocument();
-    expect(toastMock.success).toHaveBeenCalledWith('Temporary password copied.');
+    expect(toastMock.success).toHaveBeenCalledWith('Temporary password copied.', {
+      id: 'meridian-clipboard-copy',
+    });
   });
 
   it('clears the temporary password from the DOM when closed via Done', async () => {

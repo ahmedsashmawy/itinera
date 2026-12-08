@@ -6,7 +6,7 @@ export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDi
     <div
       ref={ref}
       className={cn(
-        'rounded-xl border border-border bg-card text-card-foreground shadow-[0_1px_2px_rgba(23,22,20,0.04)]',
+        'rounded-xl border border-border bg-card text-card-foreground shadow-[var(--shadow-card)]',
         className,
       )}
       {...props}
@@ -22,9 +22,13 @@ export const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<
 );
 CardHeader.displayName = 'CardHeader';
 
-export const CardTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, ...props }, ref) => (
-    <h3
+export interface CardTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  as?: 'h1' | 'h2' | 'h3' | 'h4' | 'div';
+}
+
+export const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
+  ({ as: Comp = 'h3', className, ...props }, ref) => (
+    <Comp
       ref={ref}
       className={cn('font-display text-xl font-semibold leading-tight tracking-tight', className)}
       {...props}
