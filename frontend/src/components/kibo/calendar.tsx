@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { DayPicker, type DayPickerProps } from 'react-day-picker';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 
@@ -22,18 +22,18 @@ export function KiboCalendar({
       showOutsideDays={showOutsideDays}
       className={cn('rounded-xl border border-border bg-card p-3', className)}
       classNames={{
-        months: 'flex flex-col gap-4 sm:flex-row',
+        months: 'relative flex flex-col gap-4 sm:flex-row',
         month: 'flex flex-col gap-3',
-        month_caption: 'relative flex h-8 items-center justify-center',
+        month_caption: 'flex h-8 items-center justify-center px-9',
         caption_label: 'text-sm font-semibold text-foreground',
-        nav: 'flex items-center gap-1',
+        nav: 'pointer-events-none absolute inset-x-0 top-0 z-10 flex h-8 items-center justify-between',
         button_previous: cn(
           buttonVariants({ variant: 'ghost', size: 'icon' }),
-          'absolute left-1 top-0 size-7 p-0 text-muted-foreground hover:text-foreground',
+          'pointer-events-auto size-8 p-0 text-muted-foreground hover:text-foreground',
         ),
         button_next: cn(
           buttonVariants({ variant: 'ghost', size: 'icon' }),
-          'absolute right-1 top-0 size-7 p-0 text-muted-foreground hover:text-foreground',
+          'pointer-events-auto size-8 p-0 text-muted-foreground hover:text-foreground',
         ),
         month_grid: 'w-full border-collapse',
         weekdays: 'flex',
@@ -45,22 +45,25 @@ export function KiboCalendar({
           'size-9 font-mono text-xs font-normal tabular-nums aria-selected:opacity-100',
         ),
         selected:
-          'rounded-md bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
-        range_start: 'rounded-l-md bg-primary text-primary-foreground',
-        range_end: 'rounded-r-md bg-primary text-primary-foreground',
-        range_middle: 'bg-surface-subtle text-foreground',
-        today: 'border border-accent text-accent font-semibold',
-        outside: 'text-muted-foreground opacity-45',
-        disabled: 'text-muted-foreground opacity-30 line-through',
+          'rounded-md bg-primary text-primary-foreground [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground',
+        range_start:
+          'rounded-l-md bg-primary text-primary-foreground [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground',
+        range_end:
+          'rounded-r-md bg-primary text-primary-foreground [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground',
+        range_middle:
+          'bg-surface-subtle text-foreground [&>button]:hover:bg-surface-subtle [&>button]:hover:text-foreground',
+        today: 'rounded-md border border-accent text-accent font-semibold',
+        outside: 'text-muted-foreground',
+        disabled: 'text-muted-foreground opacity-45 line-through',
         hidden: 'invisible',
         ...classNames,
       }}
       components={{
         Chevron: ({ orientation, ...chevronProps }) =>
           orientation === 'left' ? (
-            <ChevronLeftIcon className="size-4" {...chevronProps} />
+            <CaretLeftIcon className="size-4" {...chevronProps} aria-hidden="true" />
           ) : (
-            <ChevronRightIcon className="size-4" {...chevronProps} />
+            <CaretRightIcon className="size-4" {...chevronProps} aria-hidden="true" />
           ),
       }}
       {...props}

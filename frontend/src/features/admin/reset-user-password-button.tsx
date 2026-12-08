@@ -1,9 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { CheckIcon, CopyIcon, KeyRoundIcon, ShieldAlertIcon } from 'lucide-react';
+import { KeyIcon, ShieldWarningIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { CopyButton } from '@/components/shared/copy-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,23 +48,10 @@ export function ResetUserPasswordButton({
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [isPending, setIsPending] = React.useState(false);
   const [temporaryPassword, setTemporaryPassword] = React.useState<string | null>(null);
-  const [copied, setCopied] = React.useState(false);
-  const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearCopyTimer = React.useCallback(() => {
-    if (copyTimerRef.current !== null) {
-      clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = null;
-    }
-  }, []);
-
-  React.useEffect(() => clearCopyTimer, [clearCopyTimer]);
 
   const handleResultOpenChange = (open: boolean) => {
     if (!open) {
-      clearCopyTimer();
       setTemporaryPassword(null);
-      setCopied(false);
     }
   };
 
@@ -75,7 +63,6 @@ export function ResetUserPasswordButton({
         { method: 'POST' },
       );
       setConfirmOpen(false);
-      setCopied(false);
       setTemporaryPassword(result.temporaryPassword);
       onReset?.(result.temporaryPassword);
       toast.success(`Temporary password issued for ${userName}.`);
@@ -91,22 +78,6 @@ export function ResetUserPasswordButton({
     }
   };
 
-  const handleCopy = async () => {
-    if (!temporaryPassword) return;
-    try {
-      await navigator.clipboard.writeText(temporaryPassword);
-      setCopied(true);
-      clearCopyTimer();
-      copyTimerRef.current = setTimeout(() => {
-        setCopied(false);
-        copyTimerRef.current = null;
-      }, 2000);
-      toast.success('Temporary password copied.');
-    } catch {
-      toast.error('Could not access clipboard. Copy the password manually.');
-    }
-  };
-
   return (
     <>
       <Button
@@ -117,7 +88,7 @@ export function ResetUserPasswordButton({
         className={className}
         onClick={() => setConfirmOpen(true)}
       >
-        <KeyRoundIcon data-icon="inline-start" />
+        <KeyIcon aria-hidden="true" data-icon="inline-start" />
         Reset password
       </Button>
 
@@ -144,7 +115,7 @@ export function ResetUserPasswordButton({
           </DialogHeader>
 
           <Alert variant="warning">
-            <ShieldAlertIcon />
+            <ShieldWarningIcon aria-hidden="true" weight="duotone" />
             <AlertTitle>Shown once only</AlertTitle>
             <AlertDescription>
               All active sessions were revoked and any login lockout was cleared.
@@ -159,19 +130,10 @@ export function ResetUserPasswordButton({
               className="font-mono tracking-wider"
               onFocus={(event) => event.currentTarget.select()}
             />
-            <Button type="button" variant="outline" onClick={handleCopy}>
-              {copied ? (
-                <>
-                  <CheckIcon data-icon="inline-start" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <CopyIcon data-icon="inline-start" />
-                  Copy
-                </>
-              )}
-            </Button>
+            <CopyButton
+              value={temporaryPassword ?? ''}
+              successMessage="Temporary password copied."
+            />
           </div>
 
           <DialogFooter>

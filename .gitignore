@@ -53,6 +53,8 @@ docs/requirements/Project Description PNGs/
 .codex/
 .gemini/
 .antigravity/
+.impeccable/
+.ui-review/
 .aider*
 *.swp
 *.swo

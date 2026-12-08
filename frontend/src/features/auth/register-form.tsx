@@ -13,11 +13,13 @@ import { useAuth } from '@/lib/auth/auth-context';
 import { sanitizeNextPath } from '@/lib/auth/safe-next';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 
 const registerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required.').max(100, 'Name must be 100 characters or fewer.'),
@@ -38,9 +40,17 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
   const router = useRouter();
   const { setUser } = useAuth();
   const [formError, setFormError] = React.useState<string | null>(null);
+  const errorAlertRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (formError) {
+      errorAlertRef.current?.focus();
+    }
+  }, [formError]);
 
   const form = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
+    mode: 'onTouched',
     defaultValues: {
       name: '',
       email: '',
@@ -71,6 +81,20 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
     }
   };
 
+  const summaryErrors: FormErrorSummaryItem[] = [];
+  if (form.formState.errors.name) {
+    summaryErrors.push({ fieldId: 'register-name', label: 'Full name' });
+  }
+  if (form.formState.errors.email) {
+    summaryErrors.push({ fieldId: 'register-email', label: 'Email' });
+  }
+  if (form.formState.errors.password) {
+    summaryErrors.push({ fieldId: 'register-password', label: 'Password' });
+  }
+  if (form.formState.errors.consentAccepted) {
+    summaryErrors.push({ fieldId: 'register-consent', label: 'Terms and privacy consent' });
+  }
+
   return (
     <Card className="w-full max-w-md animate-meridian-in">
       <CardHeader>
@@ -84,11 +108,18 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <CardContent className="flex flex-col gap-4">
           {formError && (
-            <Alert variant="destructive">
+            <Alert
+              ref={errorAlertRef}
+              tabIndex={-1}
+              variant="destructive"
+              className="focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+            >
               <AlertTitle>Could not create account</AlertTitle>
               <AlertDescription>{formError}</AlertDescription>
             </Alert>
           )}
+
+          <FormErrorSummary errors={summaryErrors} submitCount={form.formState.submitCount} />
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="register-name">Full name</Label>
@@ -97,10 +128,13 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
               autoComplete="name"
               placeholder="Nour Hassan"
               aria-invalid={Boolean(form.formState.errors.name)}
+              aria-describedby={form.formState.errors.name ? 'register-name-error' : undefined}
               {...form.register('name')}
             />
             {form.formState.errors.name && (
-              <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
+              <p id="register-name-error" className="text-xs text-status-danger">
+                {form.formState.errors.name.message}
+              </p>
             )}
           </div>
 
@@ -112,27 +146,36 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
               autoComplete="email"
               placeholder="nour@example.com"
               aria-invalid={Boolean(form.formState.errors.email)}
+              aria-describedby={form.formState.errors.email ? 'register-email-error' : undefined}
               {...form.register('email')}
             />
             {form.formState.errors.email && (
-              <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+              <p id="register-email-error" className="text-xs text-status-danger">
+                {form.formState.errors.email.message}
+              </p>
             )}
           </div>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="register-password">Password</Label>
-            <Input
+            <PasswordInput
               id="register-password"
-              type="password"
               autoComplete="new-password"
               aria-invalid={Boolean(form.formState.errors.password)}
+              aria-describedby={
+                form.formState.errors.password
+                  ? 'register-password-hint register-password-error'
+                  : 'register-password-hint'
+              }
               {...form.register('password')}
             />
-            <p className="text-xs text-muted-foreground">
+            <p id="register-password-hint" className="text-xs text-muted-foreground">
               At least 8 characters with at least one letter and one digit.
             </p>
             {form.formState.errors.password && (
-              <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+              <p id="register-password-error" className="text-xs text-status-danger">
+                {form.formState.errors.password.message}
+              </p>
             )}
           </div>
 
@@ -143,35 +186,44 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
                 name="consentAccepted"
                 render={({ field }) => (
                   <Checkbox
+                    ref={field.ref}
                     id="register-consent"
                     checked={field.value}
                     onCheckedChange={(checked) => field.onChange(checked === true)}
+                    aria-labelledby="register-consent-label"
                     aria-invalid={Boolean(form.formState.errors.consentAccepted)}
-                    className="mt-0.5"
+                    aria-describedby={
+                      form.formState.errors.consentAccepted ? 'register-consent-error' : undefined
+                    }
+                    className="-ml-1 -mt-0.5"
                   />
                 )}
               />
-              <Label htmlFor="register-consent" className="text-xs font-normal leading-relaxed text-muted-foreground">
+              <Label
+                id="register-consent-label"
+                htmlFor="register-consent"
+                className="text-xs font-normal leading-relaxed text-muted-foreground"
+              >
                 I agree to the Meridian Terms of Service and Privacy Policy for booking and account processing.
               </Label>
             </div>
             {form.formState.errors.consentAccepted && (
-              <p className="text-xs text-destructive">
+              <p id="register-consent-error" className="text-xs text-status-danger">
                 {form.formState.errors.consentAccepted.message}
               </p>
             )}
           </div>
 
           <Button type="submit" variant="accent" disabled={form.formState.isSubmitting} className="mt-1 w-full">
-            {form.formState.isSubmitting ? 'Creating account...' : 'Create account'}
+            {form.formState.isSubmitting ? 'Creating account…' : 'Create account'}
           </Button>
         </CardContent>
       </form>
-      <CardFooter className="justify-center text-xs text-muted-foreground">
+      <CardFooter className="justify-center gap-1.5 text-xs text-muted-foreground">
         <span>Already have an account?</span>
         <Link
           href={nextUrl ? `/login?next=${encodeURIComponent(nextUrl)}` : '/login'}
-          className="font-semibold text-primary hover:underline"
+          className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline"
         >
           Sign in
         </Link>

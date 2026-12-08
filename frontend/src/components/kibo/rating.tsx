@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { StarIcon } from 'lucide-react';
+import { StarIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export interface KiboRatingProps {
@@ -22,7 +22,14 @@ export function KiboRating({
   className,
 }: KiboRatingProps) {
   const [hovered, setHovered] = React.useState<number | null>(null);
+  const buttonRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const activeValue = hovered ?? value;
+  const focusTarget = value >= 1 && value <= max ? Math.round(value) : 1;
+
+  const moveSelection = (nextStar: number) => {
+    onChange?.(nextStar);
+    buttonRefs.current[nextStar - 1]?.focus();
+  };
 
   return (
     <div
@@ -38,9 +45,11 @@ export function KiboRating({
           return (
             <StarIcon
               key={star}
+              aria-hidden="true"
+              weight={filled ? 'fill' : 'regular'}
               className={cn(
                 'size-4 transition-colors',
-                filled ? 'fill-accent text-accent' : 'text-muted-foreground/40',
+                filled ? 'text-accent' : 'text-muted-foreground/40',
               )}
             />
           );
@@ -49,18 +58,39 @@ export function KiboRating({
         return (
           <button
             key={star}
+            ref={(el) => {
+              buttonRefs.current[idx] = el;
+            }}
             type="button"
             role="radio"
             aria-checked={value === star}
             aria-label={`${star} star${star === 1 ? '' : 's'}`}
+            tabIndex={star === focusTarget ? 0 : -1}
             onMouseEnter={() => setHovered(star)}
             onClick={() => onChange?.(star)}
-            className="cursor-pointer rounded-xs p-0.5 transition-transform duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-ring"
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                moveSelection(star >= max ? 1 : star + 1);
+              } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+                event.preventDefault();
+                moveSelection(star <= 1 ? max : star - 1);
+              } else if (event.key === 'Home') {
+                event.preventDefault();
+                moveSelection(1);
+              } else if (event.key === 'End') {
+                event.preventDefault();
+                moveSelection(max);
+              }
+            }}
+            className="relative inline-flex size-9 cursor-pointer items-center justify-center rounded-xs transition-transform duration-150 [transition-timing-function:var(--ease-out)] hover:scale-110 active:scale-90 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring before:absolute before:-inset-1 before:content-['']"
           >
             <StarIcon
+              aria-hidden="true"
+              weight={filled ? 'fill' : 'regular'}
               className={cn(
                 'size-5 transition-colors',
-                filled ? 'fill-accent text-accent' : 'text-muted-foreground/45 hover:text-accent/70',
+                filled ? 'text-accent' : 'text-muted-foreground/45 hover:text-accent/70',
               )}
             />
           </button>

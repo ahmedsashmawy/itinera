@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
-import { XIcon } from 'lucide-react';
+import { XIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export const Dialog = DialogPrimitive.Root;
@@ -16,8 +16,9 @@ export const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
+    data-meridian-overlay=""
     className={cn(
-      'fixed inset-0 z-50 bg-foreground/40 backdrop-blur-[2px] transition-opacity duration-200 [transition-timing-function:var(--ease-out)]',
+      'fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px] data-[state=open]:[animation:meridian-fade-in_180ms_var(--ease-out)] data-[state=closed]:[animation:meridian-fade-out_140ms_var(--ease-out)]',
       className,
     )}
     {...props}
@@ -33,8 +34,9 @@ export const DialogContent = React.forwardRef<
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      data-meridian-overlay=""
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xl duration-200 [transition-timing-function:var(--ease-out)]',
+        'fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xl origin-center data-[state=open]:[animation:meridian-dialog-in_220ms_var(--ease-out)] data-[state=closed]:[animation:meridian-dialog-out_150ms_var(--ease-out)]',
         className,
       )}
       {...props}
@@ -42,9 +44,9 @@ export const DialogContent = React.forwardRef<
       {children}
       <DialogPrimitive.Close
         aria-label="Close"
-        className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        className="absolute right-3 top-3 inline-flex size-9 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring before:absolute before:-inset-1 before:content-['']"
       >
-        <XIcon className="size-4" />
+        <XIcon aria-hidden="true" className="size-4" />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>

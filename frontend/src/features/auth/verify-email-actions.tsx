@@ -72,13 +72,19 @@ export function VerifyEmailActions({ verified }: { verified: boolean }) {
               setEmailInput(e.target.value);
               setSent(false);
             }}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'verify-resend-error' : undefined}
             disabled={pending}
           />
           <Button type="submit" variant="outline" disabled={pending || sent} className="shrink-0">
-            {sent ? 'Link sent' : pending ? 'Sending...' : 'Resend link'}
+            {sent ? 'Link sent' : pending ? 'Sending…' : 'Resend link'}
           </Button>
         </div>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && (
+          <p id="verify-resend-error" className="text-xs text-status-danger">
+            {error}
+          </p>
+        )}
       </form>
     </div>
   );

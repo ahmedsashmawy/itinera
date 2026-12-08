@@ -29,7 +29,7 @@ export default async function RegisterPage({
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-12rem)] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
       <RegisterForm nextUrl={resolved.next} />
     </div>
   );

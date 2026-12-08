@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CheckCircle2Icon, MailWarningIcon } from 'lucide-react';
+import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
 import { serverApiFetch } from '@/lib/api/server';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
@@ -28,14 +28,14 @@ export default async function VerifyEmailPage({
   const verified = Boolean(result?.ok && result.data?.verified);
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-12rem)] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
       <Card className="w-full max-w-md animate-meridian-in">
         <CardHeader>
           <h1 className="font-display flex items-center gap-2 text-2xl font-semibold leading-tight tracking-tight">
             {verified ? (
-              <CheckCircle2Icon className="size-6 text-status-confirmed" />
+              <CheckCircleIcon aria-hidden="true" weight="duotone" className="size-6 text-status-confirmed" />
             ) : (
-              <MailWarningIcon className="size-6 text-status-pending" />
+              <WarningCircleIcon aria-hidden="true" weight="duotone" className="size-6 text-status-pending" />
             )}
             <span>{verified ? 'Email address verified' : 'Verification link needed'}</span>
           </h1>

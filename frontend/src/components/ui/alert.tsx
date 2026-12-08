@@ -25,16 +25,21 @@ const alertVariants = cva(
 export const Alert = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof alertVariants>
->(({ className, variant, ...props }, ref) => (
-  <div ref={ref} role="alert" className={cn(alertVariants({ variant }), className)} {...props} />
+>(({ className, variant, role, ...props }, ref) => (
+  <div
+    ref={ref}
+    role={role ?? (variant === 'destructive' ? 'alert' : undefined)}
+    className={cn(alertVariants({ variant }), className)}
+    {...props}
+  />
 ));
 Alert.displayName = 'Alert';
 
 export const AlertTitle = React.forwardRef<
-  HTMLHeadingElement,
-  React.HTMLAttributes<HTMLHeadingElement>
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <h5 ref={ref} className={cn('mb-1 font-semibold leading-none tracking-tight', className)} {...props} />
+  <div ref={ref} className={cn('mb-1 font-semibold leading-none tracking-tight', className)} {...props} />
 ));
 AlertTitle.displayName = 'AlertTitle';
 

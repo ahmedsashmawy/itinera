@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address.'),
@@ -31,6 +32,13 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
   const [bannerError, setBannerError] = React.useState<{ title: string; message: string } | null>(
     null,
   );
+  const errorAlertRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (bannerError) {
+      errorAlertRef.current?.focus();
+    }
+  }, [bannerError]);
 
   React.useEffect(() => {
     if (!user) return;
@@ -45,6 +53,7 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
+    mode: 'onTouched',
     defaultValues: { email: '', password: '' },
   });
 
@@ -97,7 +106,12 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <CardContent className="flex flex-col gap-4">
           {bannerError && (
-            <Alert variant="destructive">
+            <Alert
+              ref={errorAlertRef}
+              tabIndex={-1}
+              variant="destructive"
+              className="focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+            >
               <AlertTitle>{bannerError.title}</AlertTitle>
               <AlertDescription>{bannerError.message}</AlertDescription>
             </Alert>
@@ -111,33 +125,36 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
               autoComplete="email"
               placeholder="nour@example.com"
               aria-invalid={Boolean(form.formState.errors.email)}
+              aria-describedby={form.formState.errors.email ? 'login-email-error' : undefined}
               {...form.register('email')}
             />
             {form.formState.errors.email && (
-              <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+              <p id="login-email-error" className="text-xs text-status-danger">
+                {form.formState.errors.email.message}
+              </p>
             )}
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="login-password">Password</Label>
-              <Link
-                href="/forgot-password"
-                className="text-xs font-medium text-primary underline-offset-4 hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <Input
+            <Label htmlFor="login-password">Password</Label>
+            <PasswordInput
               id="login-password"
-              type="password"
               autoComplete="current-password"
               aria-invalid={Boolean(form.formState.errors.password)}
+              aria-describedby={form.formState.errors.password ? 'login-password-error' : undefined}
               {...form.register('password')}
             />
             {form.formState.errors.password && (
-              <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+              <p id="login-password-error" className="text-xs text-status-danger">
+                {form.formState.errors.password.message}
+              </p>
             )}
+            <Link
+              href="/forgot-password"
+              className="inline-flex min-h-6 items-center self-end text-xs font-medium text-primary underline-offset-4 hover:underline"
+            >
+              Forgot password?
+            </Link>
           </div>
 
           <Button
@@ -145,15 +162,15 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
             disabled={form.formState.isSubmitting}
             className="mt-1 w-full"
           >
-            {form.formState.isSubmitting ? 'Signing in...' : 'Sign in'}
+            {form.formState.isSubmitting ? 'Signing in…' : 'Sign in'}
           </Button>
         </CardContent>
       </form>
-      <CardFooter className="justify-center text-xs text-muted-foreground">
+      <CardFooter className="justify-center gap-1.5 text-xs text-muted-foreground">
         <span>New to Meridian?</span>
         <Link
           href={nextUrl ? `/register?next=${encodeURIComponent(nextUrl)}` : '/register'}
-          className="font-semibold text-primary hover:underline"
+          className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline"
         >
           Create an account
         </Link>

@@ -12,10 +12,10 @@ description: Enforces Next.js App Router rendering strategies, cookie auth proxy
 
 ## 2. Locked Frontend Stack
 - **Framework:** Next.js 16 App Router (`cookies()`, `headers()`, `params`, `searchParams` are `async` and must be awaited), React 19, TypeScript (`strict: true`).
-- **Styling & Components:** Tailwind CSS v4 + `shadcn/ui` (Radix UI base) + cherry-picked Kibo UI widgets (`dropzone`, `rating`, `tags`, `combobox`, `calendar`, `choicebox`, `status`, `image-zoom`, `table`) + `lucide-react` + `sonner` (one root `<Toaster />` in `layout.tsx`).
+- **Styling & Components:** Tailwind CSS v4 + Obsidian Atlas cookie-backed dark theme (`meridian-theme` cookie, zero `localStorage`) + `shadcn/ui` (Radix UI base) + cherry-picked Kibo UI widgets (`dropzone`, `rating`, `tags`, `combobox`, `calendar`, `choicebox`, `status`, `image-zoom`, `table`) + `@phosphor-icons/react` (`/dist/ssr` in Server Components; `lucide-react` is uninstalled) + `motion` (`m` under root `<LazyMotion>`) + `@number-flow/react` + `sonner` (one root `<Toaster />` mounted via `MotionProvider` in `layout.tsx`).
 - **API & Typing:** `openapi-typescript` + `openapi-fetch` generated from `docs/api/openapi.json`.
 - **State & Forms:** `nuqs` for URL search/filter/pagination state (both SSR and Client), `react-hook-form` + `zod` + `@hookform/resolvers` for forms, `@tanstack/react-query` strictly for live client-interactive surfaces (notifications bell, itinerary editor, likes/comments, moderator grids), `@tanstack/react-table` for admin/moderator tables.
-- **Domain Widgets:** `@stripe/stripe-js` + `@stripe/react-stripe-js` (`PaymentElement`), `@dnd-kit/core` + `@dnd-kit/sortable` (`ITN-08` day reorder with accessible buttons), `recharts` (`BON-01` analytics), Playwright (`@playwright/test`) + Vitest.
+- **Domain Widgets:** `@stripe/stripe-js` + `@stripe/react-stripe-js` (`PaymentElement`), `@dnd-kit/core` + `@dnd-kit/sortable` (`ITN-08` day reorder with accessible buttons), `recharts` (`BON-01` analytics), Playwright (`@playwright/test`) + `@axe-core/playwright` + Vitest.
 
 ## 3. Mandatory Next.js Rendering Matrix (§9)
 Evaluators explicitly grade mixing rendering strategies and justifying each choice—never slap `"use client"` on whole pages:

@@ -1,7 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { CheckCircle2Icon } from 'lucide-react';
+import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
+import { CheckCircleIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 
 export interface ChoiceboxItem {
@@ -32,17 +33,19 @@ export function KiboChoicebox({
   className,
 }: KiboChoiceboxProps) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className={cn('grid gap-3', className)}>
+    <RadioGroupPrimitive.Root
+      value={value}
+      onValueChange={onChange}
+      aria-label={ariaLabel}
+      className={cn('grid gap-3', className)}
+    >
       {items.map((item) => {
         const selected = item.id === value;
         return (
-          <button
+          <RadioGroupPrimitive.Item
             key={item.id}
-            type="button"
-            role="radio"
-            aria-checked={selected}
+            value={item.id}
             disabled={item.disabled}
-            onClick={() => onChange(item.id)}
             className={cn(
               'flex w-full cursor-pointer items-start justify-between gap-4 rounded-xl border p-4 text-left transition-[border-color,background-color,transform] duration-150 [transition-timing-function:var(--ease-out)] active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50',
               selected
@@ -67,16 +70,18 @@ export function KiboChoicebox({
                   {item.meta}
                 </span>
               )}
-              <CheckCircle2Icon
+              <CheckCircleIcon
+                aria-hidden="true"
+                weight={selected ? 'fill' : 'regular'}
                 className={cn(
-                  'size-4 transition-opacity',
-                  selected ? 'text-primary opacity-100' : 'text-muted-foreground/30 opacity-60',
+                  'size-4.5 transition-opacity',
+                  selected ? 'text-primary opacity-100' : 'text-muted-foreground/35 opacity-60',
                 )}
               />
             </div>
-          </button>
+          </RadioGroupPrimitive.Item>
         );
       })}
-    </div>
+    </RadioGroupPrimitive.Root>
   );
 }

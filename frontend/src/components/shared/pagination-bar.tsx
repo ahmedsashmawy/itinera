@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import type { PageMeta } from '@/lib/api/types';
 
@@ -21,7 +21,7 @@ export function PaginationBar({ meta, onPageChange, className }: PaginationBarPr
       aria-label="Pagination"
       className={`flex flex-wrap items-center justify-between gap-3 pt-2 ${className ?? ''}`}
     >
-      <p className="font-mono text-xs text-muted-foreground tabular-nums">
+      <p className="text-xs text-muted-foreground tabular-nums">
         Page {meta.page} of {meta.totalPages} · {meta.total} total
       </p>
       <div className="flex items-center gap-2">
@@ -32,7 +32,7 @@ export function PaginationBar({ meta, onPageChange, className }: PaginationBarPr
           disabled={meta.page <= 1}
           onClick={() => onPageChange(meta.page - 1)}
         >
-          <ChevronLeftIcon data-icon="inline-start" />
+          <CaretLeftIcon aria-hidden="true" data-icon="inline-start" />
           Previous
         </Button>
         <Button
@@ -43,7 +43,7 @@ export function PaginationBar({ meta, onPageChange, className }: PaginationBarPr
           onClick={() => onPageChange(meta.page + 1)}
         >
           Next
-          <ChevronRightIcon data-icon="inline-end" />
+          <CaretRightIcon aria-hidden="true" data-icon="inline-end" />
         </Button>
       </div>
     </nav>

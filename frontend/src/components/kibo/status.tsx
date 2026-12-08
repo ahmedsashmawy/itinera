@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const statusVariants = cva(
-  'inline-flex items-center gap-2 rounded-full border px-2.5 py-0.5 text-xs font-medium',
+  'inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium',
   {
     variants: {
       tone: {

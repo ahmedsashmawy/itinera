@@ -29,7 +29,7 @@ export function ResendVerificationButton({ email }: { email?: string }) {
 
   return (
     <Button type="button" variant="outline" size="sm" disabled={pending || sent} onClick={handleResend}>
-      {sent ? 'Verification link sent' : pending ? 'Sending...' : 'Resend verification link'}
+      {sent ? 'Verification link sent' : pending ? 'Sending…' : 'Resend verification link'}
     </Button>
   );
 }
