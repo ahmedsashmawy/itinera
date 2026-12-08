@@ -47,6 +47,9 @@ export interface NotificationListResponse {
   meta: PageMeta & { unreadCount: number };
 }
 
+/** GEN-01: the backend stores notification amounts in the platform currency (USD). */
+const PLATFORM_CURRENCY = 'USD';
+
 const NOTIFICATION_LABELS: Record<NotificationRow['type'], string> = {
   booking_confirmed: 'Booking confirmed',
   booking_cancelled: 'Booking cancelled',
@@ -56,12 +59,12 @@ const NOTIFICATION_LABELS: Record<NotificationRow['type'], string> = {
   provider_deactivated: 'Provider deactivated',
 };
 
-function payloadSummary(row: NotificationRow, currency: string): string {
+function payloadSummary(row: NotificationRow): string {
   const parts: string[] = [];
   if (row.payload.reference) parts.push(row.payload.reference);
   if (row.payload.bookingType) parts.push(row.payload.bookingType);
   if (typeof row.payload.amountMinor === 'number') {
-    parts.push(formatMoney(row.payload.amountMinor, currency));
+    parts.push(formatMoney(row.payload.amountMinor, PLATFORM_CURRENCY));
   }
   if (row.payload.status) parts.push(row.payload.status);
   return parts.length > 0 ? parts.join(' · ') : NOTIFICATION_LABELS[row.type];
@@ -90,7 +93,7 @@ export function NotificationBell() {
 
   const { data, isError } = useQuery<NotificationListResponse>({
     queryKey: ['notifications', 'bell'],
-    queryFn: () => apiFetch<NotificationListResponse>('/api/notifications?page=1'),
+    queryFn: () => apiFetch<NotificationListResponse>('/api/notifications?page=1&unread=true'),
     enabled: Boolean(user),
     staleTime: 15_000,
     refetchInterval: 60_000,
@@ -113,7 +116,6 @@ export function NotificationBell() {
     () => (data?.data ?? []).filter((row) => !row.readAt).slice(0, 5),
     [data?.data],
   );
-  const currency = user?.preferredCurrency ?? 'USD';
   const ariaLabel =
     unreadCount > 0
       ? `Notifications, ${unreadCount} unread`
@@ -150,12 +152,19 @@ export function NotificationBell() {
             We could not load your notifications. Please try again in a moment.
           </p>
         ) : unreadRows.length === 0 ? (
-          <EmptyState
-            className="border-0 px-4 py-8"
-            title="You are all caught up"
-            description="Booking, refund and account updates will appear here."
-            headingAs="h4"
-          />
+          unreadCount > 0 ? (
+            <p role="status" className="px-4 py-6 text-sm text-muted-foreground">
+              You have {unreadCount} unread notification{unreadCount === 1 ? '' : 's'}. Use the View
+              all notifications link below to open them.
+            </p>
+          ) : (
+            <EmptyState
+              className="border-0 px-4 py-8"
+              title="You are all caught up"
+              description="Booking, refund and account updates will appear here."
+              headingAs="h4"
+            />
+          )
         ) : (
           <ul className="max-h-80 divide-y divide-border overflow-y-auto">
             {unreadRows.map((row) => (
@@ -165,7 +174,7 @@ export function NotificationBell() {
                     {NOTIFICATION_LABELS[row.type]}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {payloadSummary(row, currency)}
+                    {payloadSummary(row)}
                   </p>
                   {displayDate(row.createdAt) ? (
                     <p className="text-xs text-muted-foreground tabular-nums">

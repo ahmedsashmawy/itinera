@@ -59,7 +59,6 @@ export function ImageUploadField({
           uploaded += 1;
         }
         if (uploaded > 0) {
-          setBatch((current) => current + 1);
           toast.success(`${uploaded} image${uploaded === 1 ? '' : 's'} uploaded.`);
         }
       } catch (error) {
@@ -72,6 +71,11 @@ export function ImageUploadField({
             : 'Upload failed. Please try again.';
         reportError(message);
       } finally {
+        // Remount KiboDropzone after every attempt, successful or failed, so its
+        // internal selection cannot retain files that were already processed.
+        if (files.length > 0) {
+          setBatch((current) => current + 1);
+        }
         setUploading(false);
       }
     },

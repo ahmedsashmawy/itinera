@@ -164,7 +164,7 @@ export function ReportContentButton({
           </div>
 
           {duplicateMessage ? (
-            <Alert variant="warning">
+            <Alert variant="warning" role="status">
               <WarningCircleIcon aria-hidden="true" weight="duotone" />
               <AlertTitle>Already reported</AlertTitle>
               <AlertDescription>{duplicateMessage}</AlertDescription>

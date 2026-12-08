@@ -100,6 +100,7 @@ describe('ReportContentButton', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit report' }));
 
     expect(await screen.findByText('You have already reported this item.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('You have already reported this item.');
     expect(screen.getByText('Already reported')).toBeInTheDocument();
     expect(toastMock.error).toHaveBeenCalledWith('You have already reported this item.');
   });

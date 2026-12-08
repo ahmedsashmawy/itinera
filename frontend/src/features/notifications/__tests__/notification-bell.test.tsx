@@ -79,7 +79,7 @@ describe('NotificationBell', () => {
     renderBell();
     const bell = await screen.findByRole('button', { name: 'Notifications, 2 unread' });
     expect(fetchMock).toHaveBeenCalledWith(
-      '/api/notifications?page=1',
+      '/api/notifications?page=1&unread=true',
       expect.objectContaining({ credentials: 'include' }),
     );
 
@@ -93,6 +93,50 @@ describe('NotificationBell', () => {
         '/api/notifications/notif-1/read',
         expect.objectContaining({ method: 'PATCH' }),
       ),
+    );
+  });
+
+  it('formats payload amounts in USD regardless of the preferred currency', async () => {
+    authMock.user = { id: 'user-1', preferredCurrency: 'JPY' };
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        data: [
+          {
+            _id: 'notif-amount',
+            type: 'refund_issued',
+            payload: { reference: 'RF-9', amountMinor: 123456 },
+            createdAt: '2026-12-08T09:00:00.000Z',
+          },
+        ],
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1, unreadCount: 1 },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderBell();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+
+    expect(await screen.findByText('RF-9 · $1,234.56')).toBeInTheDocument();
+    expect(screen.queryByText(/¥/)).not.toBeInTheDocument();
+  });
+
+  it('does not claim the user is caught up while the unread counter is positive', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        data: [],
+        meta: { page: 1, limit: 10, total: 5, totalPages: 1, unreadCount: 3 },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderBell();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 3 unread' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('You have 3 unread notifications');
+    expect(screen.queryByText('You are all caught up')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /view all notifications/i })).toHaveAttribute(
+      'href',
+      '/notifications',
     );
   });
 

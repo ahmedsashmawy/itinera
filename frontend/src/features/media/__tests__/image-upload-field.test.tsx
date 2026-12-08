@@ -101,6 +101,87 @@ describe('ImageUploadField', () => {
     expect(toastMock.error).toHaveBeenCalledWith('Only JPEG and PNG images are accepted.');
   });
 
+  it('resets the dropzone after a mid-batch failure so processed files are not reused', async () => {
+    let attempt = 0;
+    const fetchMock = vi.fn(async () => {
+      attempt += 1;
+      if (attempt === 2) {
+        return jsonResponse(
+          {
+            statusCode: 400,
+            error: 'UPLOAD_REJECTED',
+            message: 'Only JPEG and PNG images are accepted.',
+            details: [],
+          },
+          400,
+        );
+      }
+      return jsonResponse({ url: '/uploads/example.png' });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(
+      <ImageUploadField
+        uploadUrl="/api/hotels/abc/images"
+        maxFiles={2}
+        existingCount={0}
+        onUploaded={vi.fn()}
+      />,
+    );
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [pngFile('one.png'), pngFile('two.png')] },
+    });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Only JPEG and PNG images are accepted.',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Remove one.png' })).not.toBeInTheDocument(),
+    );
+
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [pngFile('three.png')] },
+    });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const [, init] = fetchMock.mock.calls[2] as unknown as [string, RequestInit];
+    expect(((init.body as FormData).get('file') as File).name).toBe('three.png');
+  });
+
+  it('rejects oversized and non-JPEG/PNG files before sending any request', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(
+      <ImageUploadField
+        uploadUrl="/api/posts/abc/images"
+        maxFiles={3}
+        existingCount={0}
+        onUploaded={vi.fn()}
+      />,
+    );
+    const input = container.querySelector('input[type="file"]')!;
+    const oversized = pngFile('huge.png');
+    Object.defineProperty(oversized, 'size', { value: 5 * 1024 * 1024 + 1 });
+
+    fireEvent.change(input, { target: { files: [oversized] } });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'File exceeds the 5 MB size limit.',
+    );
+    expect(toastMock.error).toHaveBeenCalledWith('File exceeds the 5 MB size limit.');
+
+    fireEvent.change(input, {
+      target: { files: [new File(['notes'], 'notes.txt', { type: 'text/plain' })] },
+    });
+
+    await waitFor(() =>
+      expect(toastMock.error).toHaveBeenCalledWith('Only JPEG and PNG image files are allowed.'),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('disables selection when every allowed image already exists', () => {
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
     const fetchMock = vi.fn();
