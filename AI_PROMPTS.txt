@@ -520,3 +520,13 @@ Address the CHANGES_REQUESTED review on PR #254: reset KiboDropzone in finally a
 
 How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
+
+Date: 2026-12-08
+Student: Deema
+Related Requirement: FLT-17, FLT-02, FLT-01, GEN-06, FLT-30
+
+Prompt:
+Help me ship the P3 Gate B PR 1 slice on a fresh branch off develop: an SSR /flights/[id] detail page with airport local clocks and a scheduled-only booking CTA, the shared AirportCombobox over every page of GET /api/airports, the shared FlightTimelineMeta formatter, and the admin CreateAirlineDialog posting to /api/airlines, with loading/error states, a Vitest test and no horizontal overflow at 390/768/1280px.
+
+How the output was used:
+Added frontend/src/app/flights/[id]/{page,loading,error}.tsx, frontend/src/features/flights/{airport-combobox,flight-timeline-meta,flight-detail}.tsx, frontend/src/features/airline-moderator/create-airline-dialog.tsx and Vitest specs for the timeline and dialog; reused serverApiFetch, fetchAllPages, KiboCombobox, formatInTimeZone/formatDuration/formatMoney, Breadcrumb, Progress, FormErrorSummary and applyApiErrors; gated the cabin CTA on status === 'scheduled', an active airline and available seats; verified typecheck, lint, 59 tests, next build, and light/dark layouts at 390/768/1280px with zero horizontal overflow.
