@@ -520,3 +520,13 @@ Address the CHANGES_REQUESTED review on PR #254: reset KiboDropzone in finally a
 
 How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
+
+Date: 2026-12-08
+Student: Fares Yasser
+Related Requirement: HTL-17, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24
+
+Prompt:
+Following docs/plan-m2/P6.md section 3-4 and the backend hotel-bookings and reviews modules, help me build PR 2: HotelBookingsTab for P4's /bookings (group=upcoming|past|cancelled, no status param), the /bookings/hotels/[id] reservation page (reference with CopyButton, hold countdown and /checkout/hotel/{id} link, confirm:false refund preview then confirm:true whole-reservation cancel, refund status, Completed-stay review create/edit/delete), HotelReviewsSection for P5's /hotels/[id] (meta ratingAvg/ratingCount, report button), and /moderator/hotel/reservations for hotel moderators with status and date filters.
+
+How the output was used:
+Kept the generated route pages (SSR guard with login redirect, not-found and wrong-role notice, loading and error boundaries), the client islands, a pure model module for response types and rules (PATCH only changed fields with comment null to clear and no empty body, hold seconds left, room and guest labels, hotel-moderator check), and nuqs URL filters for the reservations table with stacked cards on phones. Response shapes were checked against booking-view.ts, reservations.service.ts and reviews.service.ts; the review of a booking is found by bookingId in the hotel review list because no direct endpoint exists. AI ran typecheck, lint, 76 tests and next build (all exit 0) and a 390/768/1280px light and dark check with zero horizontal overflow against a local mock of the documented responses. I reviewed the code myself; live E2E against the seeded backend is still to do.
