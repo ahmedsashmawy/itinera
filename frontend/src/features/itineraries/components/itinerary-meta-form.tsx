@@ -1,0 +1,274 @@
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { useForm, useWatch } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { GlobeHemisphereWestIcon, LockIcon, PlusIcon, XIcon } from '@phosphor-icons/react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { CountrySelect } from '@/components/shared/reference-selects';
+import { FormErrorSummary } from '@/components/shared/form-error-summary';
+import type { CountryRow } from '@/lib/api/types';
+import { applyApiErrors } from '@/lib/forms/apply-api-errors';
+import { cn } from '@/lib/utils';
+import type { ItineraryVisibility } from '../types';
+import {
+  itineraryMetaSchema,
+  MAX_COUNTRIES,
+  type ItineraryMetaValues,
+} from '../validation';
+
+export function ItineraryMetaForm({
+  mode,
+  countries,
+  initial,
+  submitLabel,
+  onSubmit,
+  onCancelHref,
+}: {
+  mode: 'create' | 'edit';
+  countries: CountryRow[];
+  initial?: {
+    title: string;
+    countries: string[];
+    startDate: string;
+    visibility: ItineraryVisibility;
+  };
+  submitLabel?: string;
+  onSubmit: (values: ItineraryMetaValues) => Promise<void>;
+  onCancelHref?: string;
+}) {
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const form = useForm<ItineraryMetaValues>({
+    resolver: zodResolver(itineraryMetaSchema),
+    defaultValues: {
+      title: initial?.title ?? '',
+      startDate: initial?.startDate ?? '',
+      countries:
+        initial && initial.countries.length > 0 ? [...initial.countries] : [''],
+      visibility: initial?.visibility ?? 'private',
+    },
+  });
+  const {
+    register,
+    handleSubmit,
+    control,
+    setValue,
+    formState: { errors, isSubmitting, isDirty, submitCount },
+  } = form;
+
+  const visibility = useWatch({ control, name: 'visibility' }) ?? 'private';
+  const countryRows = useWatch({ control, name: 'countries' }) ?? [''];
+
+  const updateCountry = (index: number, code: string) => {
+    const next = [...countryRows];
+    if (code) {
+      // Move a code that already sits in another row instead of duplicating it.
+      const duplicate = next.findIndex((entry, entryIndex) => entryIndex !== index && entry === code);
+      if (duplicate !== -1) next[duplicate] = '';
+    }
+    next[index] = code;
+    setValue('countries', next, { shouldDirty: true, shouldValidate: true });
+  };
+
+  const addCountryRow = () => {
+    if (countryRows.length >= MAX_COUNTRIES) return;
+    setValue('countries', [...countryRows, ''], { shouldDirty: true });
+  };
+
+  const removeCountryRow = (index: number) => {
+    const next = countryRows.filter((_, entryIndex) => entryIndex !== index);
+    setValue('countries', next.length > 0 ? next : [''], {
+      shouldDirty: true,
+      shouldValidate: submitCount > 0,
+    });
+  };
+
+  const submit = handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      await onSubmit({
+        ...values,
+        title: values.title.trim(),
+        countries: values.countries.filter(Boolean),
+      });
+    } catch (error) {
+      setFormError(applyApiErrors(form, error));
+    }
+  });
+
+  const summaryErrors = [
+    errors.title ? { fieldId: 'itinerary-title', label: 'Title' } : null,
+    errors.startDate ? { fieldId: 'itinerary-start', label: 'Start date' } : null,
+    errors.countries ? { fieldId: 'itinerary-countries', label: 'Countries' } : null,
+  ].filter((item): item is { fieldId: string; label: string } => item !== null);
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
+      <FormErrorSummary errors={summaryErrors} submitCount={submitCount} headingAs="h2" />
+
+      {formError && (
+        <Alert variant="destructive">
+          <AlertDescription>{formError}</AlertDescription>
+        </Alert>
+      )}
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="itinerary-title">Title</Label>
+        <Input
+          id="itinerary-title"
+          placeholder="Cairo and Tokyo in December"
+          maxLength={100}
+          aria-invalid={Boolean(errors.title)}
+          aria-describedby={errors.title ? 'itinerary-title-error' : 'itinerary-title-hint'}
+          {...register('title')}
+        />
+        {errors.title ? (
+          <p id="itinerary-title-error" className="text-xs text-destructive">
+            {errors.title.message}
+          </p>
+        ) : (
+          <p id="itinerary-title-hint" className="text-xs text-muted-foreground">
+            Up to 100 characters.
+          </p>
+        )}
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="itinerary-start">Start date</Label>
+          <Input
+            id="itinerary-start"
+            type="date"
+            aria-invalid={Boolean(errors.startDate)}
+            aria-describedby={
+              errors.startDate ? 'itinerary-start-error' : 'itinerary-start-hint'
+            }
+            {...register('startDate')}
+          />
+          {errors.startDate ? (
+            <p id="itinerary-start-error" className="text-xs text-destructive">
+              {errors.startDate.message}
+            </p>
+          ) : (
+            <p id="itinerary-start-hint" className="text-xs text-muted-foreground">
+              Every day&apos;s date derives from this date; reordering never changes it.
+            </p>
+          )}
+        </div>
+
+        <fieldset className="flex flex-col gap-1.5">
+          <legend className="mb-1.5 text-sm font-medium leading-none text-foreground">
+            Visibility
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                {
+                  value: 'private',
+                  label: 'Private',
+                  hint: 'Only you can open it',
+                  icon: LockIcon,
+                },
+                {
+                  value: 'public',
+                  label: 'Public',
+                  hint: 'Listed in shared search',
+                  icon: GlobeHemisphereWestIcon,
+                },
+              ] as const
+            ).map((option) => {
+              const active = visibility === option.value;
+              const Icon = option.icon;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setValue('visibility', option.value, { shouldDirty: true })}
+                  aria-pressed={active}
+                  className={cn(
+                    'flex flex-col gap-1 rounded-lg border p-2.5 text-left transition-colors',
+                    active
+                      ? 'border-primary bg-primary/5'
+                      : 'border-border bg-card hover:bg-surface-subtle/60',
+                  )}
+                >
+                  <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                    <Icon className="size-3.5" aria-hidden="true" />
+                    {option.label}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{option.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      </div>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium leading-none text-foreground">Countries</legend>
+        <p className="text-xs text-muted-foreground">
+          Add one or more countries in the order the trip visits them.
+        </p>
+        <div id="itinerary-countries" tabIndex={-1} className="flex flex-col gap-2 outline-none">
+          {countryRows.map((code, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <CountrySelect
+                  value={code || undefined}
+                  onChange={(next) => updateCountry(index, next)}
+                  initialCountries={countries}
+                  placeholder={`Country ${index + 1}`}
+                  ariaLabel={`Country ${index + 1}`}
+                  className="w-full"
+                />
+              </div>
+              {countryRows.length > 1 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => removeCountryRow(index)}
+                  aria-label={`Remove country ${index + 1}`}
+                >
+                  <XIcon className="size-4" aria-hidden="true" />
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+        {errors.countries && (
+          <p className="text-xs text-destructive">{errors.countries.message}</p>
+        )}
+        {countryRows.length < MAX_COUNTRIES && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={addCountryRow}
+          >
+            <PlusIcon data-icon="inline-start" aria-hidden="true" />
+            Add another country
+          </Button>
+        )}
+      </fieldset>
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+        <Button type="submit" disabled={isSubmitting || (mode === 'edit' && !isDirty)}>
+          {isSubmitting
+            ? 'Saving…'
+            : (submitLabel ?? (mode === 'create' ? 'Create itinerary' : 'Save details'))}
+        </Button>
+        {onCancelHref && (
+          <Button asChild type="button" variant="ghost">
+            <Link href={onCancelHref}>Cancel</Link>
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}

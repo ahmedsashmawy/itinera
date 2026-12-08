@@ -520,3 +520,13 @@ Address the CHANGES_REQUESTED review on PR #254: reset KiboDropzone in finally a
 
 How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
+
+Date: 2026-12-08
+Student: Tala
+Related Requirement: ITN-01, ITN-03, ITN-09, ITN-20, ITN-28
+
+Prompt:
+How should I build the P8 itineraries list, create form, and read-only detail pages in Next.js 16 App Router using the merged Gate A primitives, paginated reference selects, cookie auth, display-currency refetching, and phosphor icons while keeping every route responsive and free of links to the unbuilt edit and public PRs?
+
+How the output was used:
+Implemented frontend/src/app/itineraries (list, new, and [id] pages with per-route loading.tsx and error.tsx) and frontend/src/features/itineraries (types, API client, date helpers, zod validation, server-side auth guard and paginated loaders, itinerary card/pagination/meta form/new form/visibility toggle/actions/header/budget panel/city timeline/day view/error state), split server shells from client islands, deferred PDF export to a P5 slot, and verified typecheck, lint, unit tests, build, and 390/768/1280 light+dark captures with zero horizontal overflow.
