@@ -520,3 +520,13 @@ Address the CHANGES_REQUESTED review on PR #254: reset KiboDropzone in finally a
 
 How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
+
+Date: 2026-12-08
+Student: Ghamry
+Related Requirement: ACC-13, ACC-14, ACC-15, ACC-16, GEN-01, GEN-03, GEN-04, GEN-05
+
+Prompt:
+On a fresh branch off develop, build the P2 mandatory notifications inbox and admin core: /notifications (SSR+Client), an SSR admin layout with a strict role guard and responsive sub-nav, the admin overview with links to Accounts/Open Reports/Bookings, accounts with ResetUserPasswordButton plus confirm-gated suspend/reactivate, moderators with PasswordInput/FormErrorSummary/CopyButton and fetchAllPages over GET /api/admin/providers, and providers with confirm-gated deactivate/reactivate and clean TODO(P3)/TODO(P5) stubs until those dialogs merge.
+
+How the output was used:
+Added frontend/src/app/notifications/** and frontend/src/app/admin/** routes with PageLoading and error boundaries, plus reusable features in frontend/src/features/notifications and frontend/src/features/admin. Reused ConfirmDialog, EmptyState, KiboDataTable, PaginationBar, CopyButton, PasswordInput, FormErrorSummary, ResetUserPasswordButton and fetchAllPages; omitted empty query params to avoid 400 VALIDATION_FAILED and kept the id/_id asymmetry explicit. Verified typecheck, lint, 56 Vitest tests and next build all exit 0.
