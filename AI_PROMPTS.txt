@@ -620,3 +620,11 @@ How can a blog save or deletion retry after access-cookie expiry, invalidate the
 
 How the output was used:
 Reworked client mutations to use the shared refresh-aware API, separated authenticated cache invalidation from writes, and added regression coverage for editor state and partial saves.
+Student: Ali
+Related Requirement: FLT-11, FLT-12, FLT-15, FLT-19, FLT-21, FLT-22, GEN-06, ACC-10
+
+Prompt:
+How should I build the P4 flight vertical on the Next.js 16 App Router: a public SSR /flights route that renders search results over GET /api/flights/search with nuqs-synced criteria, one-way and round-trip legs, canonical airport params with ?from=/?to= bookmark aliasing, cabin/sort/price filters and responsive result cards; and a /flights/book two-step hold wizard over GET /api/flights/:id, POST /api/flight-bookings/hold and POST /api/flight-bookings with a traveler auth guard, a live ten-minute countdown, passenger and extra-baggage forms, and the pre-payment summary handoff to /checkout/flight/:id?
+
+How the output was used:
+Added frontend/src/features/flight-search (params and aliasing, search bar, filters, results with outbound/return selection and a booking handoff, option cards, local-time timeline, labels, calendar helpers, route error), the /flights page/loading/error routes, and frontend/src/features/flight-bookings (wizard phases, cabin review cards, hold countdown banner with expiry recovery, React Hook Form and Zod passenger and extra-bag fields with API error mapping, backend-mirrored fare pricing, and the booking summary). Guest booking attempts redirect to /login?next= with the full handoff preserved, and every hold failure maps to verification, a recoverable results link, or inline errors. Verified with Vitest unit tests for params, pricing and the countdown, plus typecheck, lint, build and Playwright checks at 390/768/1280 px in Light and Dark with zero horizontal overflow.
