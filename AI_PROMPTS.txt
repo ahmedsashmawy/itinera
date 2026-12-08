@@ -530,3 +530,13 @@ On a fresh branch off develop, build the P2 mandatory notifications inbox and ad
 
 How the output was used:
 Added frontend/src/app/notifications/** and frontend/src/app/admin/** routes with PageLoading and error boundaries, plus reusable features in frontend/src/features/notifications and frontend/src/features/admin. Reused ConfirmDialog, EmptyState, KiboDataTable, PaginationBar, CopyButton, PasswordInput, FormErrorSummary, ResetUserPasswordButton and fetchAllPages; omitted empty query params to avoid 400 VALIDATION_FAILED and kept the id/_id asymmetry explicit. Verified typecheck, lint, 56 Vitest tests and next build all exit 0.
+
+Date: 2026-12-08
+Student: Ghamry
+Related Requirement: BON-01, GEN-01-B
+
+Prompt:
+After the mandatory P2 routes passed typecheck, lint, tests and build, add the two bonus features: a BON-01 Recharts revenue/booking analytics dashboard on /admin using MeridianBarChart, MeridianChartFrame tokens and AnimatedMoney with the analytics currency, and a GEN-01-B email delivery status pill on the notifications inbox.
+
+How the output was used:
+Added frontend/src/features/admin/admin-analytics.tsx with KPI cards, bookings/revenue charts and a per-provider table using formatMoney, wired it into /admin/page.tsx with validated from/to bounds, and added a semantic emailStatus pill to the notifications inbox. Verified typecheck, lint, 56 Vitest tests and next build all exit 0.

@@ -56,6 +56,20 @@ function displayDate(iso: string): string {
   }).format(parsed);
 }
 
+/** GEN-01-B: semantic, theme-safe tone for the optional email delivery pill. */
+function emailToneClass(status: string): string {
+  switch (status) {
+    case 'sent':
+      return 'text-status-confirmed';
+    case 'pending':
+      return 'text-status-pending';
+    case 'failed':
+      return 'text-status-danger';
+    default:
+      return 'text-muted-foreground';
+  }
+}
+
 /** GEN-01: interactive notification inbox with mark-one and mark-all actions. */
 export function NotificationsInbox({
   initialData,
@@ -140,14 +154,25 @@ export function NotificationsInbox({
       {
         id: 'state',
         header: 'State',
-        cell: ({ row }) =>
-          row.original.readAt ? (
-            <span className="text-xs text-muted-foreground">Read</span>
-          ) : (
-            <span className="rounded-full bg-accent/12 px-2 py-0.5 text-xs font-medium text-accent">
-              Unread
-            </span>
-          ),
+        cell: ({ row }) => (
+          <div className="flex flex-col gap-1.5">
+            {row.original.readAt ? (
+              <span className="text-xs text-muted-foreground">Read</span>
+            ) : (
+              <span className="w-fit rounded-full bg-accent/12 px-2 py-0.5 text-xs font-medium text-accent">
+                Unread
+              </span>
+            )}
+            {row.original.emailStatus ? (
+              <span
+                className={`w-fit rounded-full border border-border px-2 py-0.5 text-[11px] font-medium tabular-nums ${emailToneClass(row.original.emailStatus)}`}
+                title="Delivery status of the optional email copy (GEN-01-B)"
+              >
+                Email: {row.original.emailStatus}
+              </span>
+            ) : null}
+          </div>
+        ),
       },
       {
         id: 'actions',
