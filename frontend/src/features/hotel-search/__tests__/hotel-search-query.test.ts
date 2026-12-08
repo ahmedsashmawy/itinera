@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  earliestTodayAnywhere,
   hotelDetailHref,
   nightsBetween,
   normalizeCriteria,
@@ -128,5 +129,12 @@ describe('nightsBetween', () => {
     expect(nightsBetween('2027-01-31', '2027-02-02')).toBe(2);
     expect(nightsBetween('2027-01-10', '2027-01-10')).toBe(0);
     expect(nightsBetween(null, '2027-01-10')).toBe(0);
+  });
+});
+
+describe('earliestTodayAnywhere', () => {
+  it('is the calendar date at UTC-12, so it never blocks a check-in that is still today somewhere', () => {
+    expect(earliestTodayAnywhere(new Date('2027-03-10T11:59:00Z'))).toBe('2027-03-09');
+    expect(earliestTodayAnywhere(new Date('2027-03-10T12:00:00Z'))).toBe('2027-03-10');
   });
 });

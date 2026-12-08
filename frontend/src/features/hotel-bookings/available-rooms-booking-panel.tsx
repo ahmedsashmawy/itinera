@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { format, startOfToday } from 'date-fns';
 import type { DateRange } from 'react-day-picker';
+import { useForm } from 'react-hook-form';
 import {
   ArrowClockwiseIcon,
   ArrowRightIcon,
@@ -24,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { KiboCalendar } from '@/components/kibo/calendar';
 import { EmptyState } from '@/components/shared/empty-state';
+import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { AnimatedMoney } from '@/components/shared/motion-primitives';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import { ResendVerificationButton } from '@/features/auth/resend-verification-button';
@@ -41,6 +43,7 @@ import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError, type PagedResponse } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
 import { formatMoney } from '@/lib/format/money';
+import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { cn } from '@/lib/utils';
 import {
   CHILD_MAX_AGE,
@@ -67,6 +70,31 @@ type Notice =
   | { kind: 'unavailable'; message: string }
   | { kind: 'verify' }
   | { kind: 'error'; title: string; message: string; details: string[] };
+
+/**
+ * `CreateHotelBookingDto` field paths. The selection itself lives in state; this
+ * form only receives the backend's `VALIDATION_FAILED` details through
+ * `applyApiErrors` (`checkIn`, `checkOut`, `rooms`, `rooms[0].adults`, ...).
+ */
+interface HoldFormFields {
+  hotelId: string;
+  checkIn: string;
+  checkOut: string;
+  rooms: Array<{ roomId: string; adults: number; childAges: number[] }>;
+}
+
+/** First `message` in a react-hook-form error subtree (skipping DOM `ref`s). */
+function firstErrorMessage(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const { message } = error as { message?: unknown };
+  if (typeof message === 'string' && message) return message;
+  for (const [key, value] of Object.entries(error)) {
+    if (key === 'ref') continue;
+    const nested = firstErrorMessage(value);
+    if (nested) return nested;
+  }
+  return undefined;
+}
 
 const CHILD_AGE_OPTIONS = Array.from({ length: CHILD_MAX_AGE + 1 }, (_, age) => age);
 
@@ -112,6 +140,13 @@ export function AvailableRoomsBookingPanel({
   const [selections, setSelections] = React.useState<RoomSelection[]>([]);
   const [notice, setNotice] = React.useState<Notice | null>(null);
   const [showProblems, setShowProblems] = React.useState(false);
+  /** Bumped each time a hold attempt ends with problems, so `FormErrorSummary` takes focus. */
+  const [attempts, setAttempts] = React.useState(0);
+  /** Room ids in request order, to map `rooms[i]` server errors back to cards. */
+  const [submittedRoomIds, setSubmittedRoomIds] = React.useState<string[]>([]);
+  const holdForm = useForm<HoldFormFields>();
+  const serverErrors = holdForm.formState.errors;
+  const hasServerErrors = Object.keys(serverErrors).length > 0;
 
   const searchedGuests = initialGuests && initialGuests > 0 ? initialGuests : DEFAULT_GUESTS;
   const searchedRooms = initialRooms && initialRooms > 0 ? initialRooms : DEFAULT_ROOMS;
@@ -145,7 +180,13 @@ export function AvailableRoomsBookingPanel({
   const isNavigating = holdMutation.isSuccess;
   const busy = holdMutation.isPending || isNavigating;
 
+  /** Server errors describe the request that failed; any edit makes them stale. */
+  const clearServerErrors = () => {
+    if (hasServerErrors) holdForm.clearErrors();
+  };
+
   const changeDates = (range: DateRange | undefined) => {
+    clearServerErrors();
     setCheckIn(range?.from ? toIsoDate(range.from) : '');
     setCheckOut(range?.to ? toIsoDate(range.to) : '');
     // Prices and free rooms depend on the dates, so a new stay starts a new selection.
@@ -157,6 +198,7 @@ export function AvailableRoomsBookingPanel({
   };
 
   const toggleRoom = (room: AvailableRoom, checked: boolean) => {
+    clearServerErrors();
     setNotice(null);
     setSelections((current) =>
       checked
@@ -168,6 +210,7 @@ export function AvailableRoomsBookingPanel({
   };
 
   const updateSelection = (roomId: string, update: (selection: RoomSelection) => RoomSelection) => {
+    clearServerErrors();
     setSelections((current) => current.map((s) => (s.room.id === roomId ? update(s) : s)));
   };
 
@@ -197,12 +240,15 @@ export function AvailableRoomsBookingPanel({
       return;
     }
     setNotice(null);
+    holdForm.clearErrors();
     if (hasGuestProblems(problems)) {
       setShowProblems(true);
+      setAttempts((count) => count + 1);
       summaryRef.current?.focus();
       return;
     }
 
+    setSubmittedRoomIds(selections.map((s) => s.room.id));
     try {
       const hold = await holdMutation.mutateAsync();
       router.push(`/checkout/hotel/${encodeURIComponent(hold.id)}`);
@@ -236,15 +282,39 @@ export function AvailableRoomsBookingPanel({
         void roomsQuery.refetch();
         return;
       }
+      // GEN-02: field details land on the dates, rooms and summary below; only
+      // details without a field stay in the alert.
+      const message = applyApiErrors(holdForm, error);
+      setAttempts((count) => count + 1);
       setNotice({
         kind: 'error',
         title: error.code === 'VALIDATION_FAILED' ? 'Some booking details need a fix' : 'Could not hold these rooms',
-        message: error.message,
+        message,
         details: error.details
-          .filter((d) => typeof d.issue === 'string')
-          .map((d) => `${d.field ? `${d.field}: ` : ''}${d.issue}`),
+          .filter((d) => typeof d.issue === 'string' && typeof d.field !== 'string')
+          .map((d) => String(d.issue)),
       });
     }
+  };
+
+  const dateProblem = serverErrors.checkIn?.message
+    ? `Check-in ${serverErrors.checkIn.message}`
+    : serverErrors.checkOut?.message
+      ? `Check-out ${serverErrors.checkOut.message}`
+      : undefined;
+  const serverReservationProblem = serverErrors.rooms?.message
+    ? `Rooms ${serverErrors.rooms.message}`
+    : serverErrors.hotelId?.message
+      ? `Hotel ${serverErrors.hotelId.message}`
+      : null;
+  const reservationProblem = (showProblems ? problems.reservation : null) ?? serverReservationProblem;
+
+  /** Live client rule first (it updates as the user fixes it), then the last server answer. */
+  const roomProblem = (room: AvailableRoom): string | undefined => {
+    if (showProblems && problems.rooms[room.id]) return problems.rooms[room.id];
+    const index = submittedRoomIds.indexOf(room.id);
+    const message = index < 0 ? undefined : firstErrorMessage(serverErrors.rooms?.[index]);
+    return message ? `Room ${room.roomNumber}: ${message}` : undefined;
   };
 
   const headingId = `${panelId}-heading`;
@@ -267,6 +337,14 @@ export function AvailableRoomsBookingPanel({
 
   const rooms = roomsQuery.data?.data ?? [];
   const offPageSelections = selections.filter((s) => !rooms.some((room) => room.id === s.room.id)).length;
+  const roomProblemCount = selections.filter((s) => roomProblem(s.room)).length;
+
+  const summaryErrors: FormErrorSummaryItem[] = [];
+  if (dateProblem) summaryErrors.push({ fieldId: `${panelId}-dates`, label: 'stay dates' });
+  for (const room of rooms) {
+    if (roomProblem(room)) summaryErrors.push({ fieldId: `${panelId}-${room.id}-select`, label: `room ${room.roomNumber}` });
+  }
+  if (reservationProblem) summaryErrors.push({ fieldId: `${panelId}-summary`, label: 'guests in this reservation' });
 
   return (
     <section aria-labelledby={headingId} className="@container flex flex-col gap-5">
@@ -287,9 +365,12 @@ export function AvailableRoomsBookingPanel({
                 id={`${panelId}-dates`}
                 type="button"
                 variant="outline"
+                aria-invalid={Boolean(dateProblem) || undefined}
+                aria-describedby={dateProblem ? `${panelId}-dates-error` : undefined}
                 className={cn(
                   'w-full justify-start gap-2 border-input font-mono text-xs font-normal tabular-nums',
                   !selectedRange.from && 'text-muted-foreground',
+                  dateProblem && 'border-status-danger',
                 )}
               >
                 <CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-4 shrink-0 text-primary" />
@@ -315,6 +396,11 @@ export function AvailableRoomsBookingPanel({
               />
             </PopoverContent>
           </Popover>
+          {dateProblem && (
+            <p id={`${panelId}-dates-error`} className="text-xs leading-snug text-status-danger">
+              {dateProblem}
+            </p>
+          )}
         </div>
       </div>
 
@@ -375,7 +461,7 @@ export function AvailableRoomsBookingPanel({
                         room={room}
                         nights={nights}
                         selection={selection}
-                        problem={showProblems ? problems.rooms[room.id] : undefined}
+                        problem={roomProblem(room)}
                         disabled={busy}
                         onToggle={(checked) => toggleRoom(room, checked)}
                         onAdultsChange={(adults) => updateSelection(room.id, (s) => ({ ...s, adults }))}
@@ -396,6 +482,7 @@ export function AvailableRoomsBookingPanel({
           </div>
 
           <aside
+            id={`${panelId}-summary`}
             ref={summaryRef}
             tabIndex={-1}
             aria-labelledby={`${panelId}-summary-heading`}
@@ -404,6 +491,7 @@ export function AvailableRoomsBookingPanel({
             <h3 id={`${panelId}-summary-heading`} className="font-display text-lg font-semibold text-foreground">
               Your reservation
             </h3>
+            <FormErrorSummary errors={summaryErrors} submitCount={attempts} headingAs="h3" />
 
             {selections.length === 0 ? (
               <p className="text-sm text-muted-foreground">
@@ -454,14 +542,14 @@ export function AvailableRoomsBookingPanel({
               />
             </div>
 
-            {showProblems && problems.reservation && (
+            {reservationProblem && (
               <p role="alert" className="text-sm text-status-danger">
-                {problems.reservation}
+                {reservationProblem}
               </p>
             )}
-            {showProblems && !problems.reservation && Object.keys(problems.rooms).length > 0 && (
+            {!reservationProblem && roomProblemCount > 0 && (
               <p role="alert" className="text-sm text-status-danger">
-                Fix the guest details on the highlighted {Object.keys(problems.rooms).length === 1 ? 'room' : 'rooms'}.
+                Fix the guest details on the highlighted {roomProblemCount === 1 ? 'room' : 'rooms'}.
               </p>
             )}
 

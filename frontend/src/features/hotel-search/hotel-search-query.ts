@@ -103,9 +103,20 @@ export function isIsoDate(value: string | null | undefined): value is string {
 }
 
 /**
+ * The calendar date at UTC-12, the last time zone to leave a day. A check-in
+ * before it is in the past in every hotel's time zone, so the server can block
+ * it without ever rejecting a stay the backend (which uses the hotel's own
+ * zone) would accept. The browser form uses the user's local date instead.
+ */
+export function earliestTodayAnywhere(now: Date = new Date()): string {
+  return new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
  * Blocks requests the backend would reject with `400 VALIDATION_FAILED`
- * (HTL-11, HTL-12). `today` is optional: the server leaves the "not in the past"
- * check to the backend, which applies it in each hotel's own time zone.
+ * (HTL-11, HTL-12). `today` (YYYY-MM-DD) enables the "check-in cannot be in
+ * the past" rule: the form passes the user's local date, `/hotels` passes
+ * `earliestTodayAnywhere()`.
  */
 export function validateHotelSearch(criteria: HotelSearchCriteria, today?: string): HotelSearchErrors {
   const errors: HotelSearchErrors = {};

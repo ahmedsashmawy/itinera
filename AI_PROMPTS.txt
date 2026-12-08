@@ -510,6 +510,8 @@ Following docs/plan-m2/P6.md and the backend hotel search/booking DTOs, help me 
 
 How the output was used:
 Reviewed and kept the generated /hotels page, loading and error boundaries, search form, result cards, pagination, and the booking panel with its pure guest rules (childAges always sent, one adult per reservation, room occupancy) and ACC-10 / EMAIL_NOT_VERIFIED / ROOM_UNAVAILABLE handling. Checked contracts against the backend DTOs, added Vitest tests, ran typecheck, lint, tests and build, and checked 390/768/1280px in light and dark mode against a local mock of the documented responses.
+
+Date: 2026-12-08
 Student: Ghamry
 Related Requirement: GEN-01, GEN-08, GEN-09, ACC-10
 
@@ -528,3 +530,13 @@ Address the CHANGES_REQUESTED review on PR #254: reset KiboDropzone in finally a
 
 How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
+
+Date: 2026-12-08
+Student: Fares Yasser
+Related Requirement: HTL-11, HTL-12, HTL-15, HTL-16, HTL-18, GEN-02
+
+Prompt:
+Fix the two gaps found when checking PR 1 against docs/plan-m2/P6.md: use FormErrorSummary with applyApiErrors in AvailableRoomsBookingPanel (section 5) while keeping the room highlighting, and pass today to validateHotelSearch in app/hotels/page.tsx so a past check-in in the URL is blocked before the request. Then merge the latest origin/develop and rerun typecheck, lint, test and build.
+
+How the output was used:
+Added a react-hook-form instance shaped like CreateHotelBookingDto that receives VALIDATION_FAILED details through applyApiErrors (checkIn, checkOut, rooms[i]) and a FormErrorSummary that links to the stay dates, each affected room and the reservation summary, alongside the existing live guest checks and red room borders; added earliestTodayAnywhere() (the date at UTC-12) so the SSR page never blocks a check-in that is still today in some hotel time zone; added Vitest cases for both. Merged origin/develop (PR #254) and repaired the AI_PROMPTS.txt entry boundary the auto-merge had joined. AI ran typecheck, lint, 82 tests and next build (all exit 0). I reviewed the code changes myself; the browser and live-backend checks were not repeated for this change.

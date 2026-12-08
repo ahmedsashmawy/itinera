@@ -135,6 +135,45 @@ describe('AvailableRoomsBookingPanel', () => {
     expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === 'POST')).toBe(false);
   });
 
+  it('maps 400 VALIDATION_FAILED details onto the dates, the room and a FormErrorSummary (GEN-02)', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith('/api/hotels/hotel-1/rooms/available')) return json(ROOMS);
+      if (init?.method === 'POST') {
+        return json(
+          {
+            statusCode: 400,
+            error: 'VALIDATION_FAILED',
+            message: 'The request is invalid.',
+            details: [
+              { field: 'checkIn', issue: 'cannot be in the past' },
+              { field: 'rooms[0]', issue: "exceeds the room's maximum occupancy of 2" },
+            ],
+          },
+          400,
+        );
+      }
+      return json({}, 404);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderPanel();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Room 101/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Hold room & pay/ }));
+
+    expect(await screen.findByText('Please fix the following fields')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review stay dates' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review room 101' })).toBeInTheDocument();
+    expect(screen.getByText('Check-in cannot be in the past')).toBeInTheDocument();
+    expect(screen.getByText("Room 101: exceeds the room's maximum occupancy of 2")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Stay dates|Jan/ })).toHaveAttribute('aria-invalid', 'true');
+    expect(routerPush).not.toHaveBeenCalled();
+
+    // Editing the selection makes the server's answer stale.
+    fireEvent.click(screen.getByRole('checkbox', { name: /Room 101/ }));
+    await waitFor(() => expect(screen.queryByText('Please fix the following fields')).not.toBeInTheDocument());
+  });
+
   it('refreshes availability and clears the selection on 409 ROOM_UNAVAILABLE (HTL-18)', async () => {
     let roomFetches = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

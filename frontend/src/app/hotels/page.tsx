@@ -10,6 +10,7 @@ import { HotelResultCard } from '@/features/hotel-search/hotel-result-card';
 import { HotelSearchForm } from '@/features/hotel-search/hotel-search-form';
 import { HotelSearchPagination } from '@/features/hotel-search/hotel-search-pagination';
 import {
+  earliestTodayAnywhere,
   hasSearchIntent,
   hotelDetailHref,
   nightsBetween,
@@ -60,7 +61,8 @@ type SearchOutcome =
 async function runSearch(criteria: HotelSearchCriteria): Promise<SearchOutcome> {
   if (!hasSearchIntent(criteria)) return { kind: 'idle' };
 
-  const errors = validateHotelSearch(criteria);
+  // Block a past check-in from a hand-edited URL before calling the backend.
+  const errors = validateHotelSearch(criteria, earliestTodayAnywhere());
   const messages = Object.values(errors);
   if (messages.length > 0) return { kind: 'invalid', messages };
 
