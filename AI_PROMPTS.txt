@@ -500,3 +500,23 @@ How can I harden keyboard focus visibility, WCAG 2.2 AA touch targets, reduced-m
 
 How the output was used:
 Fixed QuickSearchBar hotel range reset and stepper aria-labelledby/live announcements, upgraded focus rings and dropdown active contrast across ui/ and kibo/ primitives, added scrollable modal bounds, button semantics on KiboDropzone, id forwarding on KiboTagsInput, heading/legend options on EmptyState and MeridianBarChart, FormErrorSummary with >=24px links and server-alert focus management, and verified with unit tests and Playwright Axe WCAG 2.2 AA scans.
+
+Date: 2026-12-08
+Student: Ghamry
+Related Requirement: GEN-01, GEN-08, GEN-09, ACC-10
+
+Prompt:
+Help me implement the three P2 Gate A cross-lane wrappers on a fresh branch off develop: ImageUploadField over KiboDropzone with sequential FormData('file') uploads and UPLOAD_REJECTED handling, ReportContentButton with ACC-10 guest redirect, a Zod reason form and graceful 409 DUPLICATE handling, and NotificationBell using React Query over GET /api/notifications?page=1 for meta.unreadCount, with unit tests for each.
+
+How the output was used:
+Added frontend/src/features/media/image-upload-field.tsx, frontend/src/features/reports/report-content-button.tsx, and frontend/src/features/notifications/notification-bell.tsx with matching Vitest tests; reused existing KiboDropzone, Popover, Alert, Dialog, EmptyState, Badge, apiFetch, applyApiErrors, useAuth and formatMoney helpers, and verified typecheck, lint, 52 tests and next build.
+
+Date: 2026-12-08
+Student: Ghamry
+Related Requirement: GEN-01, GEN-08, GEN-09, ACC-10
+
+Prompt:
+Address the CHANGES_REQUESTED review on PR #254: reset KiboDropzone in finally after each upload attempt, format notification amounts in the platform USD currency, avoid the caught-up empty state while unreadCount is positive, announce the duplicate-report alert, and cover each fix with Vitest.
+
+How the output was used:
+Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
