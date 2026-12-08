@@ -13,10 +13,10 @@ Every Next.js route, component, and hook in Milestone 2 follows this contract al
 - **Typed Browser Client (`frontend/src/lib/api/client.ts`):**
   - Exports `apiClient` (`openapi-fetch` + `paths` from `frontend/src/lib/api/schema.d.ts`, generated from `docs/api/openapi.json`) and `apiFetch<T>(path, init?)` (handles JSON headers, automatic `POST /api/auth/refresh` retry once on `401` outside `/api/auth/*`, and typed `ApiRequestError` throws).
   - Always sends `credentials: 'include'`.
-  - Never invent hand-written response types for backend payloads when `components['schemas']` or `paths[...]` exists in `schema.d.ts`.
+  - Never invent hand-written response types for backend payloads when `components['schemas']` or `paths[...]` exists in `schema.d.ts` (note `schema.d.ts` types request bodies and query params; for response shapes where `openapi.json` is example-only, follow the verified §4 contracts in `docs/plan-m2/P<n>.md`).
 - **Typed Server Helpers (`frontend/src/lib/api/server.ts`):**
   - `serverApiFetch<T>(path, init?)`: used in Server Components (`SSR` routes) to fetch authenticated or per-request data. Reads `await cookies()` and explicitly forwards the `cookie` header to `${BACKEND_INTERNAL_URL}/api/...` with `cache: 'no-store'`.
-  - `publicIsrFetch<T>(path, revalidateSeconds = 60)`: used in **Public ISR Routes** (`/`, `/blog/[id]`, `/authors/[id]`, `/itineraries/public/[id]`) as a plain cookie-free `fetch` with `next: { revalidate }` — **never call `serverApiFetch()`, `cookies()`, or `headers()` in ISR Server Components**, or Next.js silently opts out of static caching into dynamic rendering.
+  - `publicIsrFetch<T>(path, revalidateSeconds = 60)` and `publicIsrFetchAll<T>(path, revalidateSeconds = 60)`: used in **Public ISR Routes** (`/`, `/blog/[id]`, `/authors/[id]`, `/itineraries/public/[id]`) as plain cookie-free `fetch` helpers with `next: { revalidate }` — **never call `serverApiFetch()`, `cookies()`, or `headers()` in ISR Server Components**, or Next.js silently opts out of static caching into dynamic rendering.
 
 ---
 
@@ -41,7 +41,7 @@ Every Next.js route, component, and hook in Milestone 2 follows this contract al
   ```
 - **Form Validation (`GEN-02`):**
   - Validate client-side with `zod` + `@hookform/resolvers` before submitting requests.
-  - Keep backend errors mapped onto exact React Hook Form fields via shared `applyApiErrors(form, apiError)`: `details[].field -> form.setError(field, { message: issue })`, falling back to form-level alert or `toast.error(message)`.
+  - Keep backend errors mapped onto exact React Hook Form fields via shared `applyApiErrors(form, apiError)`: `details[].field -> form.setError(field, { message: issue })`, falling back to form-level alert or `toast.error(message)`, and pair multi-field forms (>= 2 errors) with `<FormErrorSummary />` (`@/components/shared/form-error-summary`).
 - **Domain Error Codes:**
   - `EMAIL_NOT_VERIFIED` (`403`): render inline verification banner with one-click resend button (`POST /api/auth/resend-verification`).
   - `ACCOUNT_LOCKED` (`403`): display clear lockout notice without clearing user email field.
@@ -49,7 +49,7 @@ Every Next.js route, component, and hook in Milestone 2 follows this contract al
   - `INSUFFICIENT_SEATS` / `ROOM_UNAVAILABLE` (`409`): prompt refreshing live availability cleanly.
   - `VERSION_CONFLICT` (`409` on itinerary reorder/policy change): refresh latest server snapshot and display clear recovery prompt.
 - **Destructive Action Confirmation (`GEN-03`):** Every delete, deactivate, suspend, hide, or booking-cancel button **must** pass through `<ConfirmDialog />` before sending the mutation. Booking cancellation first requests `{ confirm: false }` refund preview, displays the exact `refundPercent`, `refundMinor`, and `feeMinor` in the dialog, and sends `{ confirm: true }` only on confirmation.
-- **Empty, Loading, & Error States (`GEN-16`, `GEN-04`):** Every route provides a `loading.tsx` skeleton (preventing layout shifts) and an `error.tsx` recovery boundary; every empty search/list renders `<EmptyState />` with an action link rather than blank space.
+- **Empty, Loading, & Error States (`GEN-16`, `GEN-04`):** Every route provides a `loading.tsx` skeleton using `<PageLoading variant="..." label="..." />` (`@/components/shared/page-loading`, with root `<DynamicRouteLoading />` fallback) to prevent layout shifts, plus an `error.tsx` recovery boundary; every empty search/list renders `<EmptyState />` with an action link rather than blank space.
 
 ---
 
@@ -69,7 +69,7 @@ Every Next.js route, component, and hook in Milestone 2 follows this contract al
 - **Notifications Toaster:** One root `<Toaster />` (`sonner`) mounted once via `MotionProvider` in `frontend/src/app/layout.tsx` (theme-synced to `resolvedTheme`). Never mount a second `<Toaster />`.
 - **Animation Rules:** Animate only composite properties (`transform`, `opacity`, `clip-path`), use `m` from `motion/react` inside the root `<LazyMotion features={domAnimation}>`, reuse `@number-flow/react` helpers (`AnimatedMoney`, `AnimatedCountdown`) from `@/components/shared/motion-primitives`, keep interactive feedback snappy (`150–250ms`, ease-out), honor `prefers-reduced-motion`, and maintain **zero Cumulative Layout Shift (CLS)** on skeletons, drawers, and tabs.
 - **Accessibility & Responsive Grid (`GEN-16`, `GEN-17`):**
-  - WCAG 2.2 AA contrast (`>= 4.5:1`), visible focus rings (`focus-visible`), keyboard support for every interactive control (including accessible up/down buttons alongside `@dnd-kit` drag handles on `ITN-08` itinerary day reorder).
+  - WCAG 2.2 AA contrast (`>= 4.5:1`), visible focus rings (`focus-visible`), keyboard support for every interactive control (reuse `<SortableList />` from `@/components/shared/sortable-list` for `ITN-08` itinerary day reorder with accessible up/down buttons alongside `@dnd-kit` drag handles, and `<MeridianBarChart />` / `<MeridianChartFrame />` from `@/components/shared/meridian-chart` for `BON-01` admin analytics).
   - Verify every page at **390px** (mobile), **768px** (tablet), and **1280px** (desktop) with zero horizontal overflow.
 
 ---
