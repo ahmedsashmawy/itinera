@@ -520,3 +520,13 @@ Address the CHANGES_REQUESTED review on PR #254: reset KiboDropzone in finally a
 
 How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
+
+Date: 2026-12-08
+Student: Ghamry
+Related Requirement: ACC-17, GEN-03, GEN-04, GEN-07, GEN-09, GEN-10
+
+Prompt:
+On a fresh branch off develop, build the remaining mandatory P2 admin read-only and moderation routes: SSR /admin/bookings and /admin/audit-logs with server-side GET filters and link pagination, and SSR+Client /admin/reports with open/dismissed/hidden/deleted tabs, confirm-gated hide/delete/dismiss decisions and direct content hide/delete, each with PageLoading and error boundaries.
+
+How the output was used:
+Added frontend/src/app/admin/{bookings,reports,audit-logs}/** and reusable features under frontend/src/features/admin. Kept report status tabs omitting status for open (never ?status=), validated actorId as 24-hex, used the _id key convention, formatMoney for totals and formatInTimeZone for dates, and reused ConfirmDialog, EmptyState, KiboDataTable, PaginationBar and the shadcn Table primitives. Verified typecheck, lint, 56 Vitest tests and next build all exit 0.
