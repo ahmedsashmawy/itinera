@@ -550,3 +550,13 @@ Help implement the shared flight and hotel checkout for the P7 lane using the ex
 
 How the output was used:
 Implemented the checkout route, versioned policy acceptance, test-mode Stripe Elements, retry and webhook-status handling, booking totals and refund display. Added regression coverage for the payment flow.
+
+Date: 2026-12-08
+Student: Tala
+Related Requirement: ITN-01, ITN-03, ITN-09, ITN-20
+
+Prompt:
+How should I build the itineraries list, create form, and read-only detail pages in Next.js 16 App Router using the merged Gate A primitives, paginated reference selects, cookie auth, display-currency refetching, and phosphor icons while keeping every route responsive?
+
+How the output was used:
+Implemented frontend/src/app/itineraries (list, new, and [id] pages with per-route loading.tsx and error.tsx) and frontend/src/features/itineraries (types, API client, date helpers, zod validation, server-side auth guard and paginated loaders, itinerary card/pagination/meta form/new form/visibility toggle/actions/header/budget panel/city timeline/day view/error state), split server shells from client islands, rendered the PDF export stub for the P5 feature, and verified typecheck, lint, unit tests, build, and 390/768/1280 light+dark captures with zero horizontal overflow.
