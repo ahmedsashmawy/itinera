@@ -19,6 +19,10 @@ export interface EditablePost extends PersonalPost {
   tags: string[];
   images: string[];
   author: { id: string };
+  itineraryId: string | null;
 }
 
-export type ComposerPost = Pick<EditablePost, 'id' | 'title' | 'body' | 'tags' | 'images' | 'status'>;
+export type ComposerPost = Pick<
+  EditablePost,
+  'id' | 'title' | 'body' | 'tags' | 'images' | 'status' | 'itineraryId'
+>;

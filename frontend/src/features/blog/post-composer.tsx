@@ -18,7 +18,8 @@ import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { useAuth } from '@/lib/auth/auth-context';
 import type { ComposerPost } from './authoring-types';
 import { DeletePostButton } from './delete-post-button';
-import { savePost } from './post-actions';
+import { ItineraryPicker } from './itinerary-picker';
+import { savePost, savePostItinerary } from './post-actions';
 import { PostPhotos } from './post-photos';
 
 const fields = z.object({
@@ -39,6 +40,13 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
   const router = useRouter();
   const { redirectToLogin } = useAuth();
   const [formError, setFormError] = useState('');
+  const [savedItineraryId, setSavedItineraryId] = useState(post?.itineraryId ?? null);
+  const [itineraryId, setItineraryId] = useState(savedItineraryId);
+  const [savingItinerary, setSavingItinerary] = useState(false);
+  const [itineraryFeedback, setItineraryFeedback] = useState<{
+    role: 'alert' | 'status';
+    message: string;
+  } | null>(null);
   const busy = useRef(false);
   const [navigating, startNavigation] = useTransition();
   const form = useForm<Values>({
@@ -72,7 +80,7 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
     busy.current = true;
     setFormError('');
     try {
-      const result = await savePost(post?.id ?? null, values);
+      const result = await savePost(post?.id ?? null, values, post ? null : itineraryId);
       if (!result.ok) throw new ApiRequestError(result.error);
       toast.success(values.status === 'published' ? 'Published post saved.' : 'Draft saved.');
       form.reset(post ? values : undefined);
@@ -86,6 +94,34 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
       else setFormError(applyApiErrors(form, error));
     } finally {
       busy.current = false;
+    }
+  }
+
+  async function updateItinerary() {
+    if (!post || busy.current || navigating || itineraryId === savedItineraryId) return;
+    busy.current = true;
+    setSavingItinerary(true);
+    setItineraryFeedback(null);
+    try {
+      const result = await savePostItinerary(post.id, itineraryId);
+      if (!result.ok) throw new ApiRequestError(result.error);
+      setSavedItineraryId(result.data.itineraryId);
+      setItineraryId(result.data.itineraryId);
+      setItineraryFeedback({
+        role: 'status',
+        message: result.data.itineraryId ? 'Itinerary attached.' : 'Itinerary removed.',
+      });
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 401) redirectToLogin();
+      else {
+        setItineraryFeedback({
+          role: 'alert',
+          message: error instanceof Error ? error.message : 'Could not save the itinerary. Try again.',
+        });
+      }
+    } finally {
+      busy.current = false;
+      setSavingItinerary(false);
     }
   }
 
@@ -178,6 +214,13 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
             </p>
           )}
         </div>
+        {!post && (
+          <ItineraryPicker
+            value={itineraryId}
+            onChange={setItineraryId}
+            disabled={isSubmitting || navigating}
+          />
+        )}
         <div className="space-y-2 border-t border-border pt-5">
           <Label htmlFor={`${id}-status`}>Visibility</Label>
           <select
@@ -196,7 +239,7 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" variant="accent" disabled={isSubmitting || navigating}>
+          <Button type="submit" variant="accent" disabled={isSubmitting || navigating || savingItinerary}>
             {isSubmitting || navigating ? 'Saving…' : submitLabel}
           </Button>
           {post?.status === 'published' && (
@@ -206,6 +249,49 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
           )}
         </div>
       </form>
+      {post && (
+        <section aria-label="Post itinerary" className="space-y-3 border-t border-border pt-6">
+          <ItineraryPicker
+            value={itineraryId}
+            onChange={(value) => {
+              setItineraryId(value);
+              setItineraryFeedback(null);
+            }}
+            disabled={isSubmitting || navigating || savingItinerary}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              type="button"
+              disabled={itineraryId === savedItineraryId || isSubmitting || navigating || savingItinerary}
+              onClick={() => void updateItinerary()}
+            >
+              {savingItinerary ? 'Saving itinerary…' : 'Save itinerary'}
+            </Button>
+            {itineraryId !== savedItineraryId && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={isSubmitting || navigating || savingItinerary}
+                onClick={() => {
+                  setItineraryId(savedItineraryId);
+                  setItineraryFeedback(null);
+                }}
+              >
+                Cancel itinerary change
+              </Button>
+            )}
+          </div>
+          {itineraryFeedback && (
+            <p
+              role={itineraryFeedback.role}
+              className={itineraryFeedback.role === 'alert' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+            >
+              {itineraryFeedback.message}
+            </p>
+          )}
+        </section>
+      )}
       <section aria-labelledby={`${id}-photo-heading`} className="space-y-4 border-t border-border pt-6">
         <h2 id={`${id}-photo-heading`} className="font-display text-2xl font-semibold">
           Photos

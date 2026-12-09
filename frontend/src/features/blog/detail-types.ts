@@ -15,6 +15,10 @@ export interface PostDetail extends PostSummary {
   comments: PostComment[];
 }
 
+export interface PublicPostResponse extends PostDetail {
+  itineraryId: string | null;
+}
+
 export interface PublicItinerary {
   id: string;
   title: string;

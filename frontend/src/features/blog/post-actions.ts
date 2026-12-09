@@ -14,25 +14,54 @@ function invalidatePost(id: string, authorId: string) {
   revalidatePath('/blog/mine');
 }
 
-function validId(id: string) {
-  if (!/^[0-9a-f]{24}$/.test(id)) throw new Error('Invalid post identifier.');
+function validId(id: string, resource = 'post') {
+  if (!/^[0-9a-f]{24}$/.test(id)) throw new Error(`Invalid ${resource} identifier.`);
 }
 
 export async function savePost(
   id: string | null,
-  fields: PostFields,
+  { title, body, tags, status }: PostFields,
+  createItineraryId: string | null = null,
 ): Promise<MutationResult<{ id: string }>> {
   if (id !== null) validId(id);
+  if (id === null && createItineraryId !== null) validId(createItineraryId, 'itinerary');
   const author = await requireBlogAuthor(id ? `/blog/${id}/edit` : '/blog/new');
   const response = await serverApiFetch<EditablePost>(id ? `/api/posts/${id}` : '/api/posts', {
     method: id ? 'PATCH' : 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(fields),
+    body: JSON.stringify({
+      title,
+      body,
+      tags,
+      status,
+      ...(id === null && createItineraryId !== null ? { itineraryId: createItineraryId } : {}),
+    }),
   });
   if (response.error) return { ok: false, error: response.error };
   if (!response.data) throw new Error('Unable to save this post.');
   invalidatePost(response.data.id, author.id);
   return { ok: true, data: { id: response.data.id } };
+}
+
+export async function savePostItinerary(
+  id: string,
+  itineraryId: string | null,
+): Promise<MutationResult<{ itineraryId: string | null }>> {
+  validId(id);
+  if (itineraryId !== null) validId(itineraryId, 'itinerary');
+  const author = await requireBlogAuthor(`/blog/${id}/edit`);
+  const response = await serverApiFetch<Pick<EditablePost, 'itineraryId'>>(
+    `/api/posts/${id}/itinerary`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ itineraryId }),
+    },
+  );
+  if (response.error) return { ok: false, error: response.error };
+  if (!response.data) throw new Error('Unable to save this itinerary.');
+  invalidatePost(id, author.id);
+  return { ok: true, data: { itineraryId: response.data.itineraryId } };
 }
 
 export async function deletePost(id: string): Promise<MutationResult<null>> {
