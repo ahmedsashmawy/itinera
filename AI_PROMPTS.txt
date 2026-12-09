@@ -530,3 +530,11 @@ Help me build the P5 PR 1 frontend slice: a CreateHotelDialog for admins that po
 
 How the output was used:
 Added features/hotel-moderator/create-hotel-dialog.tsx, features/hotels (types, format helpers, gallery, detail shell, slot placeholders) and app/hotels/[id] page, loading, error and not-found files; reviewed the code against the backend hotel DTOs and views, added Vitest tests for the helpers and dialog, and verified typecheck, lint, tests, build and a live Playwright pass at 390, 768 and 1280px in light and dark themes against a locally seeded backend.
+Student: Ghamry
+Related Requirement: GEN-01
+
+Prompt:
+Wire the already-merged NotificationBell into the AppShell header on a standalone refactor branch off develop, replacing the static /notifications bell link while preserving the sm visibility breakpoint and removing the now-unused BellIcon import.
+
+How the output was used:
+Updated only the header bell slot in frontend/src/components/shared/app-shell.tsx to mount <NotificationBell />, added its import and removed the unused BellIcon import, then verified typecheck, lint, 56 Vitest tests and next build all exit 0.

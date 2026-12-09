@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   AirplaneTiltIcon,
-  BellIcon,
   BookOpenIcon,
   BriefcaseIcon,
   CompassIcon,
@@ -26,6 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RoutePendingIndicator } from '@/components/shared/motion-primitives';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { NotificationBell } from '@/features/notifications/notification-bell';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -292,11 +292,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <ThemeToggle />
             {user ? (
               <>
-                <Button asChild variant="ghost" size="icon" className="hidden size-9 sm:inline-flex" aria-label="Notifications">
-                  <Link href="/notifications">
-                    <BellIcon aria-hidden="true" weight={isActive('/notifications') ? 'fill' : 'regular'} className="size-4.5" />
-                  </Link>
-                </Button>
+                <div className="hidden sm:block">
+                  <NotificationBell />
+                </div>
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
