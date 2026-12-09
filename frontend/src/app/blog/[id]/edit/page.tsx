@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function EditPostPage({ params }: PageProps<'/blog/[id]/edit'>) {
   const { id } = await params;
-  if (!/^[0-9a-f]{24}$/.test(id)) notFound();
+  if (!/^[0-9a-f]{24}$/i.test(id)) notFound();
   const [owner, response] = await Promise.all([
     requireBlogAuthor(`/blog/${id}/edit`),
     serverApiFetch<EditablePost>(`/api/posts/${id}`),
@@ -19,5 +19,5 @@ export default async function EditPostPage({ params }: PageProps<'/blog/[id]/edi
   if (!response.ok || !response.data) throw new Error('Could not load your post.');
   if (response.data.author.id !== owner.id) notFound();
   const { title, body, tags, images, status, itineraryId } = response.data;
-  return <PostComposer key={id} post={{ id, title, body, tags, images, status, itineraryId }} />;
+  return <PostComposer key={response.data.id} post={{ id: response.data.id, title, body, tags, images, status, itineraryId }} />;
 }
