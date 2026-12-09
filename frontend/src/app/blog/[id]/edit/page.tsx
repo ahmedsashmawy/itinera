@@ -18,6 +18,6 @@ export default async function EditPostPage({ params }: PageProps<'/blog/[id]/edi
   if (response.status === 404 || response.status === 403) notFound();
   if (!response.ok || !response.data) throw new Error('Could not load your post.');
   if (response.data.author.id !== owner.id) notFound();
-  const { title, body, tags, images, status } = response.data;
-  return <PostComposer key={id} post={{ id, title, body, tags, images, status }} />;
+  const { title, body, tags, images, status, itineraryId } = response.data;
+  return <PostComposer key={id} post={{ id, title, body, tags, images, status, itineraryId }} />;
 }
