@@ -5,7 +5,8 @@ import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr';
 import { KiboImageZoom, type KiboGalleryImage } from '@/components/kibo/image-zoom';
 import { publicIsrFetch } from '@/lib/api/server';
 import { formatInTimeZone } from '@/lib/format/dates';
-import type { PostDetail } from '@/features/blog/detail-types';
+import { AttachedItineraryPreview } from '@/features/blog/attached-itinerary-preview';
+import type { PublicPostResponse } from '@/features/blog/detail-types';
 import { PostInteractions } from '@/features/blog/post-interactions';
 import { normalizeUpload } from '@/features/blog/post-summary';
 
@@ -16,7 +17,7 @@ export function generateStaticParams() {
 }
 
 function getPost(id: string) {
-  return publicIsrFetch<PostDetail>(`/api/posts/${encodeURIComponent(id)}`);
+  return publicIsrFetch<PublicPostResponse>(`/api/posts/${encodeURIComponent(id)}`);
 }
 
 export async function generateMetadata({ params }: PageProps<'/blog/[id]'>): Promise<Metadata> {
@@ -28,9 +29,11 @@ export async function generateMetadata({ params }: PageProps<'/blog/[id]'>): Pro
 
 export default async function PublicPostPage({ params }: PageProps<'/blog/[id]'>) {
   const { id } = await params;
-  const post = await getPost(id);
-  if (!post) notFound();
+  const detail = await getPost(id);
+  if (!detail) notFound();
 
+  // The raw attachment ID stays on the server until its public route confirms visibility.
+  const { itineraryId, ...post } = detail;
   const images = post.images.map(normalizeUpload).filter((src): src is string => src !== null);
   const gallery: KiboGalleryImage[] = images.map((src, index) => ({
     src,
@@ -103,6 +106,7 @@ export default async function PublicPostPage({ params }: PageProps<'/blog/[id]'>
       <div className="max-w-[70ch] whitespace-pre-wrap break-words text-base leading-8 text-foreground">
         {post.body}
       </div>
+      {itineraryId && <AttachedItineraryPreview id={itineraryId} />}
       <PostInteractions key={post.id} post={post} />
     </article>
   );
