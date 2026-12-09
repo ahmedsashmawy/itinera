@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { ApiRequestError } from '@/lib/api/types';
+import { useAuth } from '@/lib/auth/auth-context';
 import { updateItinerary } from '../api';
 import type { ItineraryVisibility } from '../types';
 
@@ -22,6 +23,7 @@ export function VisibilityToggle({
   visibility: ItineraryVisibility;
 }) {
   const router = useRouter();
+  const { redirectToLogin } = useAuth();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const isPublic = visibility === 'public';
@@ -38,6 +40,10 @@ export function VisibilityToggle({
       setOpen(false);
       router.refresh();
     } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        redirectToLogin();
+        return;
+      }
       toast.error(
         error instanceof ApiRequestError ? error.message : 'Could not change visibility.',
       );

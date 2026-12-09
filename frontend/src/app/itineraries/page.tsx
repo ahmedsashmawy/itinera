@@ -28,9 +28,10 @@ export default async function ItinerariesPage({
 }) {
   const { page: pageParam } = await searchParams;
   const page = parsePage(pageParam);
+  const nextPath = page > 1 ? `/itineraries?page=${page}` : '/itineraries';
 
-  const [, list, countries] = await Promise.all([
-    requireItineraryUser('/itineraries'),
+  await requireItineraryUser(nextPath);
+  const [list, countries] = await Promise.all([
     serverApiFetch<ItineraryListPage>(`/api/itineraries?page=${page}`),
     loadCountries(),
   ]);
@@ -73,7 +74,7 @@ export default async function ItinerariesPage({
         </Button>
       </div>
 
-      {data.length === 0 ? (
+      {meta.total === 0 ? (
         <EmptyState
           title="No itineraries yet"
           description="Start with a title, a start date and the countries on your route. You can add days, activities and budgets right after."
@@ -81,6 +82,17 @@ export default async function ItinerariesPage({
           actionHref="/itineraries/new"
           icon={<PathIcon className="size-5" aria-hidden="true" />}
         />
+      ) : data.length === 0 && page > 1 ? (
+        <div className="flex flex-col gap-4">
+          <EmptyState
+            title="No itineraries on this page"
+            description="The last plan here was removed or moved after an edit. Head back to the first page to keep going."
+            actionLabel="Back to my itineraries"
+            actionHref="/itineraries"
+            icon={<PathIcon className="size-5" aria-hidden="true" />}
+          />
+          <ItineraryPagination meta={meta} basePath="/itineraries" />
+        </div>
       ) : (
         <>
           <ul className="flex flex-col gap-3">

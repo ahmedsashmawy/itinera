@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { ApiRequestError } from '@/lib/api/types';
+import { useAuth } from '@/lib/auth/auth-context';
 import { deleteItinerary } from '../api';
 
 /**
@@ -28,6 +29,7 @@ export function DeleteItineraryButton({
   size?: 'default' | 'sm' | 'icon';
 }) {
   const router = useRouter();
+  const { redirectToLogin } = useAuth();
   const [open, setOpen] = React.useState(false);
   const [isPending, setIsPending] = React.useState(false);
 
@@ -42,6 +44,10 @@ export function DeleteItineraryButton({
       }
       router.refresh();
     } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        redirectToLogin();
+        return;
+      }
       toast.error(
         error instanceof ApiRequestError ? error.message : 'Could not delete the itinerary.',
       );
@@ -57,7 +63,7 @@ export function DeleteItineraryButton({
         variant={variant}
         size={size}
         onClick={() => setOpen(true)}
-        aria-label={label}
+        aria-label={size === 'icon' ? `Delete ${title}` : label}
       >
         <TrashIcon data-icon="inline-start" aria-hidden="true" />
         {size !== 'icon' && label}

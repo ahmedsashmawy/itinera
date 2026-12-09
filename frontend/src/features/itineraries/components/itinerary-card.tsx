@@ -29,7 +29,7 @@ export function ItineraryCard({
   countries: CountryRow[];
 }) {
   const isPublic = itinerary.visibility === 'public';
-  const cityCount = itinerary.cityGroups?.length ?? 0;
+  const cityCount = new Set((itinerary.days ?? []).map((day) => day.cityId)).size;
   const updatedDate = itinerary.updatedAt?.slice(0, 10);
 
   return (

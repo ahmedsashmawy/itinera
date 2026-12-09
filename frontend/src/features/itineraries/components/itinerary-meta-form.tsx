@@ -264,7 +264,7 @@ export function ItineraryMetaForm({
             : (submitLabel ?? (mode === 'create' ? 'Create itinerary' : 'Save details'))}
         </Button>
         {onCancelHref && (
-          <Button asChild type="button" variant="ghost">
+          <Button asChild variant="ghost">
             <Link href={onCancelHref}>Cancel</Link>
           </Button>
         )}

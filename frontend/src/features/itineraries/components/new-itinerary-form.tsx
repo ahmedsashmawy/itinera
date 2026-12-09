@@ -1,10 +1,10 @@
 'use client';
 
-import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import type { CountryRow } from '@/lib/api/types';
 import { ApiRequestError } from '@/lib/api/types';
+import { useAuth } from '@/lib/auth/auth-context';
 import { createItinerary } from '../api';
 import type { ItineraryMetaValues } from '../validation';
 import { ItineraryMetaForm } from './itinerary-meta-form';
@@ -18,22 +18,19 @@ export function NewItineraryForm({
   defaultStartDate: string;
 }) {
   const router = useRouter();
-  const [creating, setCreating] = React.useState(false);
+  const { redirectToLogin } = useAuth();
 
   const submit = async (values: ItineraryMetaValues) => {
-    setCreating(true);
     try {
       const created = await createItinerary(values);
       toast.success('Itinerary created');
       router.push(`/itineraries/${created._id}`);
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 401) {
-        router.push('/login?next=%2Fitineraries%2Fnew');
+        redirectToLogin();
         return;
       }
       throw error;
-    } finally {
-      setCreating(false);
     }
   };
 
@@ -47,7 +44,7 @@ export function NewItineraryForm({
         startDate: defaultStartDate,
         visibility: 'private',
       }}
-      submitLabel={creating ? 'Creating…' : 'Create itinerary'}
+      submitLabel="Create itinerary"
       onSubmit={submit}
       onCancelHref="/itineraries"
     />

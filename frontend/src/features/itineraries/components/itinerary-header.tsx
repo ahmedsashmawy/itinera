@@ -29,6 +29,7 @@ export function ItineraryHeader({
   countries: CountryRow[];
 }) {
   const isPublic = itinerary.visibility === 'public';
+  const cityCount = new Set(itinerary.days.map((day) => day.cityId)).size;
 
   return (
     <header className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
@@ -57,8 +58,7 @@ export function ItineraryHeader({
             <span className="flex items-center gap-1">
               <UserCircleIcon className="size-3.5" aria-hidden="true" />
               {itinerary.days.length} {itinerary.days.length === 1 ? 'day' : 'days'} ·{' '}
-              {itinerary.cityGroups.length}{' '}
-              {itinerary.cityGroups.length === 1 ? 'city' : 'cities'}
+              {cityCount} {cityCount === 1 ? 'city' : 'cities'}
             </span>
             {itinerary.sourceAuthorName && (
               <span>Cloned from {itinerary.sourceAuthorName}</span>

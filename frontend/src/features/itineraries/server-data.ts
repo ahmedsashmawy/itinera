@@ -1,52 +1,24 @@
 import { redirect } from 'next/navigation';
-import { serverApiFetch } from '@/lib/api/server';
-import type {
-  CityRow,
-  CountryRow,
-  CurrencyRow,
-  PagedResponse,
-  UserProfile,
-} from '@/lib/api/types';
+import { publicIsrFetchAll, serverApiFetch } from '@/lib/api/server';
+import { roleHomePath } from '@/lib/auth/safe-next';
+import type { CityRow, CountryRow, CurrencyRow, UserProfile } from '@/lib/api/types';
 
 /**
- * P8 page data loaders. Authenticated itinerary routes forward the caller's
- * cookies through `serverApiFetch`; the cookie-free ISR readers land with the
- * public explore PR.
+ * P8 reference loaders. Reference collections are public and change rarely, so
+ * they use the cookie-free cached reader from `@/lib/api/server` instead of
+ * re-capturing and forwarding cookies on every itinerary page. Only the auth
+ * guard forwards the caller's cookies.
  */
-
-async function loadAllAuthenticated<T>(path: string): Promise<T[]> {
-  const first = await serverApiFetch<PagedResponse<T>>(
-    `${path}${path.includes('?') ? '&' : '?'}page=1`,
-  );
-  if (!first.ok || !first.data) return [];
-
-  const totalPages = Math.min(Math.max(first.data.meta.totalPages, 1), 25);
-  if (totalPages === 1) return first.data.data;
-
-  const rest = await Promise.all(
-    Array.from({ length: totalPages - 1 }, (_, index) =>
-      serverApiFetch<PagedResponse<T>>(
-        `${path}${path.includes('?') ? '&' : '?'}page=${index + 2}`,
-      ),
-    ),
-  );
-
-  return [
-    ...first.data.data,
-    ...rest.flatMap((page) => (page.ok && page.data ? page.data.data : [])),
-  ];
+export function loadCities(): Promise<CityRow[]> {
+  return publicIsrFetchAll<CityRow>('/api/reference/cities');
 }
 
-export async function loadCities(): Promise<CityRow[]> {
-  return loadAllAuthenticated<CityRow>('/api/reference/cities');
+export function loadCountries(): Promise<CountryRow[]> {
+  return publicIsrFetchAll<CountryRow>('/api/reference/countries');
 }
 
-export async function loadCountries(): Promise<CountryRow[]> {
-  return loadAllAuthenticated<CountryRow>('/api/reference/countries');
-}
-
-export async function loadCurrencies(): Promise<CurrencyRow[]> {
-  return loadAllAuthenticated<CurrencyRow>('/api/reference/currencies');
+export function loadCurrencies(): Promise<CurrencyRow[]> {
+  return publicIsrFetchAll<CurrencyRow>('/api/reference/currencies');
 }
 
 export interface PageReferenceData {
@@ -67,11 +39,20 @@ export async function loadPageReferences(): Promise<PageReferenceData> {
 /**
  * Auth guard for every `/itineraries/**` owner route: ACC-10 sign-in redirect,
  * forced password change, and the `user` role boundary from P8 §2.
+ *
+ * Backend outages (>= 500) throw so the route error boundary can retry instead
+ * of bouncing a signed-in traveller to `/login`.
  */
 export async function requireItineraryUser(nextPath: string): Promise<UserProfile> {
   const profile = await serverApiFetch<UserProfile>('/api/users/me');
 
   if (!profile.ok || !profile.data) {
+    if (profile.status >= 500) {
+      throw new Error(
+        profile.error?.message ?? 'The account service is temporarily unavailable.',
+      );
+    }
+
     // `mustChangePassword` locks every route except `/change-password`.
     if (profile.status === 403) {
       const session = await serverApiFetch<UserProfile>('/api/auth/me');
@@ -83,7 +64,7 @@ export async function requireItineraryUser(nextPath: string): Promise<UserProfil
   }
 
   if (profile.data.role !== 'user') {
-    redirect('/');
+    redirect(roleHomePath(profile.data.role, profile.data.providerType));
   }
 
   return profile.data;

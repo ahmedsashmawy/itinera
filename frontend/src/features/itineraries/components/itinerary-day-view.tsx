@@ -32,12 +32,21 @@ function dayCurrencyTotals(
   }));
 }
 
+function normalizeUploadUrl(src: string): string {
+  try {
+    const parsed = new URL(src, 'https://x.local');
+    return parsed.pathname.startsWith('/uploads/') ? parsed.pathname : src;
+  } catch {
+    return src;
+  }
+}
+
 function ActivityGallery({ activity }: { activity: Activity }) {
   const images = activity.images ?? [];
   if (images.length === 0) return null;
 
   const gallery: KiboGalleryImage[] = images.map((src, index) => ({
-    src,
+    src: normalizeUploadUrl(src),
     alt: `${activity.name} photo ${index + 1}`,
   }));
 
@@ -45,7 +54,7 @@ function ActivityGallery({ activity }: { activity: Activity }) {
     <span className="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-4">
       {gallery.map((image, index) => (
         <KiboImageZoom
-          key={image.src}
+          key={`${image.src}-${index}`}
           src={image.src}
           alt={image.alt}
           images={gallery}
