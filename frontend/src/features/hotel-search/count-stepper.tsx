@@ -60,7 +60,7 @@ export function CountStepper({
         <MinusIcon aria-hidden="true" className="size-3.5" />
       </Button>
       <span className="font-mono text-sm font-semibold text-foreground tabular-nums" aria-hidden="true">
-        <NumberFlow value={value} format={{ useGrouping: false }} />
+        <NumberFlow value={value} format={{ useGrouping: false }} respectMotionPreference />
       </span>
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {value} {noun}

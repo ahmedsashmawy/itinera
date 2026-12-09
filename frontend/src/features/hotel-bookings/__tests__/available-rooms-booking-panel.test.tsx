@@ -174,6 +174,29 @@ describe('AvailableRoomsBookingPanel', () => {
     await waitFor(() => expect(screen.queryByText('Please fix the following fields')).not.toBeInTheDocument());
   });
 
+  it('does not list rooms for a stay over 92 nights', async () => {
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async () =>
+      json(ROOMS),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <AvailableRoomsBookingPanel
+          hotelId="hotel-1"
+          hotelName="Nile View Hotel"
+          isActive
+          initialCheckIn="2099-01-10"
+          initialCheckOut="2099-04-13"
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Stays are limited to 92 nights')).toBeInTheDocument();
+    expect(screen.getByText(/A stay can be at most 92 nights/)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('refreshes availability and clears the selection on 409 ROOM_UNAVAILABLE (HTL-18)', async () => {
     let roomFetches = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

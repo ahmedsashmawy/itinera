@@ -33,6 +33,7 @@ import { CountStepper } from '@/features/hotel-search/count-stepper';
 import {
   DEFAULT_GUESTS,
   DEFAULT_ROOMS,
+  MAX_STAY_NIGHTS,
   PLATFORM_CURRENCY,
   isIsoDate,
   nightsBetween,
@@ -152,6 +153,8 @@ export function AvailableRoomsBookingPanel({
   const searchedRooms = initialRooms && initialRooms > 0 ? initialRooms : DEFAULT_ROOMS;
   const staySelected = isIsoDate(checkIn) && isIsoDate(checkOut) && checkOut > checkIn;
   const nights = nightsBetween(checkIn, checkOut);
+  /** The backend rejects stays over MAX_STAY_NIGHTS, so don't list rooms for one. */
+  const stayTooLong = staySelected && nights > MAX_STAY_NIGHTS;
 
   const roomsQuery = useQuery({
     queryKey: ['hotel-rooms-available', hotelId, checkIn, checkOut, page],
@@ -161,7 +164,7 @@ export function AvailableRoomsBookingPanel({
         `/api/hotels/${encodeURIComponent(hotelId)}/rooms/available?${params.toString()}`,
       );
     },
-    enabled: isActive && staySelected,
+    enabled: isActive && staySelected && !stayTooLong,
     placeholderData: keepPreviousData,
   });
 
@@ -297,7 +300,9 @@ export function AvailableRoomsBookingPanel({
     }
   };
 
-  const dateProblem = serverErrors.checkIn?.message
+  const dateProblem = stayTooLong
+    ? `A stay can be at most ${MAX_STAY_NIGHTS} nights. Choose an earlier check-out.`
+    : serverErrors.checkIn?.message
     ? `Check-in ${serverErrors.checkIn.message}`
     : serverErrors.checkOut?.message
       ? `Check-out ${serverErrors.checkOut.message}`
@@ -338,6 +343,13 @@ export function AvailableRoomsBookingPanel({
   const rooms = roomsQuery.data?.data ?? [];
   const offPageSelections = selections.filter((s) => !rooms.some((room) => room.id === s.room.id)).length;
   const roomProblemCount = selections.filter((s) => roomProblem(s.room)).length;
+  // A selected room on another page can't show its red border, so name it in the alert.
+  const offPageProblems = selections.flatMap((s) => {
+    const problem = rooms.some((room) => room.id === s.room.id) ? undefined : roomProblem(s.room);
+    if (!problem) return [];
+    return [problem.startsWith('Room ') ? problem : `Room ${s.room.roomNumber}: ${problem}`];
+  });
+  const onPageProblemCount = roomProblemCount - offPageProblems.length;
 
   const summaryErrors: FormErrorSummaryItem[] = [];
   if (dateProblem) summaryErrors.push({ fieldId: `${panelId}-dates`, label: 'stay dates' });
@@ -419,6 +431,15 @@ export function AvailableRoomsBookingPanel({
           title="Pick your stay dates"
           description="Choose check-in and check-out to see which rooms are free for every night."
           actionLabel="Choose dates"
+          onAction={() => setDatesOpen(true)}
+        />
+      ) : stayTooLong ? (
+        <EmptyState
+          headingAs="h3"
+          icon={<CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          title={`Stays are limited to ${MAX_STAY_NIGHTS} nights`}
+          description={`You picked ${nights} nights. Choose an earlier check-out to see free rooms.`}
+          actionLabel="Change dates"
           onAction={() => setDatesOpen(true)}
         />
       ) : roomsQuery.isError && !roomsQuery.data ? (
@@ -548,9 +569,21 @@ export function AvailableRoomsBookingPanel({
               </p>
             )}
             {!reservationProblem && roomProblemCount > 0 && (
-              <p role="alert" className="text-sm text-status-danger">
-                Fix the guest details on the highlighted {roomProblemCount === 1 ? 'room' : 'rooms'}.
-              </p>
+              <div role="alert" className="flex flex-col gap-1 text-sm text-status-danger">
+                {onPageProblemCount > 0 && (
+                  <p>Fix the guest details on the highlighted {onPageProblemCount === 1 ? 'room' : 'rooms'}.</p>
+                )}
+                {offPageProblems.length > 0 && (
+                  <>
+                    <p>{offPageProblems.length === 1 ? 'A selected room' : 'Selected rooms'} on another page of the list also need a fix:</p>
+                    <ul className="list-disc pl-4 text-xs">
+                      {offPageProblems.map((problem) => (
+                        <li key={problem}>{problem}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
             )}
 
             {notice?.kind === 'verify' && user && (

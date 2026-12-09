@@ -7,6 +7,8 @@ export const DEFAULT_GUESTS = 2;
 export const DEFAULT_ROOMS = 1;
 export const MAX_GUESTS = 40;
 export const MAX_ROOMS = 20;
+/** The backend rejects longer stays (`MAX_STAY_NIGHTS` in hotel-booking.constants.ts). */
+export const MAX_STAY_NIGHTS = 92;
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const COUNTRY_CODE = /^[A-Z]{2}$/;
@@ -137,6 +139,8 @@ export function validateHotelSearch(criteria: HotelSearchCriteria, today?: strin
     errors.checkOut = 'Choose a check-out date.';
   } else if (isIsoDate(criteria.checkIn) && criteria.checkOut <= criteria.checkIn) {
     errors.checkOut = 'Check-out must be after check-in.';
+  } else if (nightsBetween(criteria.checkIn, criteria.checkOut) > MAX_STAY_NIGHTS) {
+    errors.checkOut = `A stay can be at most ${MAX_STAY_NIGHTS} nights.`;
   }
 
   if (!Number.isInteger(criteria.guests) || criteria.guests < 1) {

@@ -62,6 +62,12 @@ describe('validateHotelSearch (HTL-11 / HTL-12)', () => {
     expect(validateHotelSearch(criteria({ checkOut: '2027-01-09' })).checkOut).toMatch(/after check-in/);
   });
 
+  it('caps a stay at 92 nights like the backend', () => {
+    // 2027-01-10 + 92 nights = 2027-04-12.
+    expect(validateHotelSearch(criteria({ checkOut: '2027-04-12' })).checkOut).toBeUndefined();
+    expect(validateHotelSearch(criteria({ checkOut: '2027-04-13' })).checkOut).toMatch(/at most 92 nights/);
+  });
+
   it('blocks a past check-in only when today is given', () => {
     expect(validateHotelSearch(criteria(), '2027-02-01').checkIn).toMatch(/past/);
     expect(validateHotelSearch(criteria()).checkIn).toBeUndefined();

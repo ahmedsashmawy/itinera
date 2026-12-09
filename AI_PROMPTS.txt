@@ -502,16 +502,6 @@ How the output was used:
 Fixed QuickSearchBar hotel range reset and stepper aria-labelledby/live announcements, upgraded focus rings and dropdown active contrast across ui/ and kibo/ primitives, added scrollable modal bounds, button semantics on KiboDropzone, id forwarding on KiboTagsInput, heading/legend options on EmptyState and MeridianBarChart, FormErrorSummary with >=24px links and server-alert focus management, and verified with unit tests and Playwright Axe WCAG 2.2 AA scans.
 
 Date: 2026-12-08
-Student: Fares
-Related Requirement: HTL-11, HTL-12, HTL-15, HTL-16, HTL-18
-
-Prompt:
-Following docs/plan-m2/P6.md and the backend hotel search/booking DTOs, help me build the /hotels SSR search page with nuqs URL state (city or country, date range, guests, rooms, inclusive price and minimum rating filters, sort) and the AvailableRoomsBookingPanel that lists rooms free for the stay, assigns adults and child ages per room, holds them with POST /api/hotel-bookings, and opens /checkout/hotel/{id}.
-
-How the output was used:
-Reviewed and kept the generated /hotels page, loading and error boundaries, search form, result cards, pagination, and the booking panel with its pure guest rules (childAges always sent, one adult per reservation, room occupancy) and ACC-10 / EMAIL_NOT_VERIFIED / ROOM_UNAVAILABLE handling. Checked contracts against the backend DTOs, added Vitest tests, ran typecheck, lint, tests and build, and checked 390/768/1280px in light and dark mode against a local mock of the documented responses.
-
-Date: 2026-12-08
 Student: Ghamry
 Related Requirement: GEN-01, GEN-08, GEN-09, ACC-10
 
@@ -532,14 +522,6 @@ How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
 
 Date: 2026-12-08
-Student: Fares Yasser
-Related Requirement: HTL-11, HTL-12, HTL-15, HTL-16, HTL-18, GEN-02
-
-Prompt:
-Fix the two gaps found when checking PR 1 against docs/plan-m2/P6.md: use FormErrorSummary with applyApiErrors in AvailableRoomsBookingPanel (section 5) while keeping the room highlighting, and pass today to validateHotelSearch in app/hotels/page.tsx so a past check-in in the URL is blocked before the request. Then merge the latest origin/develop and rerun typecheck, lint, test and build.
-
-How the output was used:
-Added a react-hook-form instance shaped like CreateHotelBookingDto that receives VALIDATION_FAILED details through applyApiErrors (checkIn, checkOut, rooms[i]) and a FormErrorSummary that links to the stay dates, each affected room and the reservation summary, alongside the existing live guest checks and red room borders; added earliestTodayAnywhere() (the date at UTC-12) so the SSR page never blocks a check-in that is still today in some hotel time zone; added Vitest cases for both. Merged origin/develop (PR #254) and repaired the AI_PROMPTS.txt entry boundary the auto-merge had joined. AI ran typecheck, lint, 82 tests and next build (all exit 0). I reviewed the code changes myself; the browser and live-backend checks were not repeated for this change.
 Student: Ghamry
 Related Requirement: GEN-01
 
@@ -638,3 +620,33 @@ How can a blog save or deletion retry after access-cookie expiry, invalidate the
 
 How the output was used:
 Reworked client mutations to use the shared refresh-aware API, separated authenticated cache invalidation from writes, and added regression coverage for editor state and partial saves.
+
+Date: 2026-12-08
+Student: Fares Yasser
+Related Requirement: HTL-11, HTL-12, HTL-15, HTL-16, HTL-18
+
+Prompt:
+How do I build a server-rendered /hotels search page in Next.js 16 whose URL state (city or country, stay dates, guests, rooms, price range, minimum rating, sort) maps directly onto GET /api/hotels/search, and a booking panel that lets a user pick several rooms, set adults and child ages per room, and send a hold the backend accepts?
+
+How the output was used:
+Used the nuqs parsers shared by the page and the search form, the validation helpers (city or country required, check-out after check-in, minimum price not above maximum), and the panel structure with per-room guest rules (childAges always sent, at least one adult, room occupancy) plus handling for the guest login redirect, EMAIL_NOT_VERIFIED and ROOM_UNAVAILABLE. I checked the request and response shapes against the backend DTOs and kept Vitest tests for the rules and the hold request.
+
+Date: 2026-12-08
+Student: Fares Yasser
+Related Requirement: HTL-11, HTL-16, GEN-02
+
+Prompt:
+How can I show backend VALIDATION_FAILED field errors such as rooms[0].adults on a booking panel whose selection lives in React state, using our FormErrorSummary and applyApiErrors, and how do I block a past check-in from the /hotels URL on the server without rejecting a date that is still today in the hotel's time zone?
+
+How the output was used:
+Added a react-hook-form instance shaped like the booking DTO that only receives server errors, linked them from FormErrorSummary while keeping the room highlighting, and compared the server-side check against the calendar date at UTC-12. Added a test for each case.
+
+Date: 2026-12-09
+Student: Fares Yasser
+Related Requirement: HTL-11, HTL-15, HTL-16
+
+Prompt:
+How should the search form and the booking panel handle a stay longer than the backend's 92-night limit, and how do I tell the user about a selected room with missing guest details when that room is on another page of the room list?
+
+How the output was used:
+Added a MAX_STAY_NIGHTS check to the search validation and to the panel (no room request for a stay that is too long), listed off-page rooms with their problem in the summary alert, and enabled the reduced-motion preference on the guest counter animation. Added tests for the night limit.
