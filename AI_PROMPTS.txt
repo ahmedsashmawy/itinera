@@ -768,3 +768,13 @@ Why does the date-range filter on the moderator reservations page never apply wh
 
 How the output was used:
 Kept the half-picked range in local state, synced from the URL when the picker opens, and wrote from and to to the URL only once both are chosen; one-sided ?from= or ?to= filters now show their own label. URL dates are checked as real calendar days before the backend request, the review form shows a toast before it closes on NOT_FOUND or FORBIDDEN, and the hotel's time-zone label is taken from the check-in date. Added Vitest tests for two-click range selection, the date check and the review toast.
+
+Date: 2026-12-09
+Student: Fares Yasser
+Related Requirement: HTL-26
+
+Prompt:
+How should a hotel moderator reply once to a guest review inside a client-side reviews list, using POST /api/reviews/:id/reply with a body of 1 to 500 characters, so that only the moderator of that hotel sees the form, and a 409 DUPLICATE, a 404 for a hidden review and a 403 are each explained clearly?
+
+How the output was used:
+Added a canReplyToReview rule (moderator, hotel provider, providerId equal to the review's hotelId, no reply yet) and a reply form that stays collapsed behind a button, trims the text and checks its length with zod before sending, and puts the returned review into the cached list so the reply shows at once. DUPLICATE and NOT_FOUND show a toast and reload the list; FORBIDDEN keeps the form open with a message. I reviewed the code; Vitest tests cover the rule, who sees the form, the request body, and the error cases.

@@ -1,6 +1,6 @@
 /**
  * Response shapes and pure rules for the P6 reservation screens (HTL-17, HTL-20,
- * HTL-21, HTL-22, HTL-23, HTL-24). `openapi.json` leaves these bodies untyped,
+ * HTL-21, HTL-22, HTL-23, HTL-24, HTL-26). `openapi.json` leaves these bodies untyped,
  * so they mirror the backend views (`booking-view.ts`, `reservations.service.ts`,
  * `reviews.service.ts`) and P6.md section 4. Every row is keyed by `id`.
  */
@@ -9,6 +9,8 @@
 export const PLATFORM_CURRENCY = 'USD';
 
 export const REVIEW_COMMENT_MAX = 1000;
+/** HTL-26: `ReplyToReviewDto.body` is trimmed, then must be 1 to 500 characters. */
+export const REVIEW_REPLY_MAX = 500;
 export const RATING_MIN = 1;
 export const RATING_MAX = 5;
 
@@ -243,4 +245,15 @@ export function isHotelModerator(
   user: { role: string; providerType: string | null; providerId: string | null } | null | undefined,
 ): user is { role: 'moderator'; providerType: 'hotel'; providerId: string } {
   return Boolean(user && user.role === 'moderator' && user.providerType === 'hotel' && user.providerId);
+}
+
+/**
+ * HTL-26 (bonus): only the moderator bound to the review's hotel can reply, and only once.
+ * Moderators never see hidden reviews, so every review they can see can be answered.
+ */
+export function canReplyToReview(
+  user: { role: string; providerType: string | null; providerId: string | null } | null | undefined,
+  review: Pick<HotelReview, 'hotelId' | 'reply'>,
+): boolean {
+  return isHotelModerator(user) && user.providerId === review.hotelId && !review.reply;
 }

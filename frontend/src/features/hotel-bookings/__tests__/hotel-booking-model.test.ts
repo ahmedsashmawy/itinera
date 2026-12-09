@@ -5,6 +5,7 @@ import {
   canReview,
   formatCalendarDate,
   holdSecondsLeft,
+  canReplyToReview,
   isHotelModerator,
   reservationsQuery,
   roomNumbers,
@@ -76,6 +77,16 @@ describe('moderator reservations (HTL-22)', () => {
     expect(isHotelModerator({ role: 'hotel_moderator', providerType: 'hotel', providerId: 'h1' })).toBe(false);
     expect(isHotelModerator({ role: 'moderator', providerType: 'hotel', providerId: null })).toBe(false);
     expect(isHotelModerator(null)).toBe(false);
+  });
+
+  it('lets only the moderator of the review hotel reply, once (HTL-26)', () => {
+    const own = { role: 'moderator', providerType: 'hotel', providerId: 'h1' };
+    expect(canReplyToReview(own, { hotelId: 'h1' })).toBe(true);
+    expect(canReplyToReview(own, { hotelId: 'h1', reply: { body: 'Thanks', at: '2099-01-01T00:00:00.000Z' } })).toBe(false);
+    expect(canReplyToReview({ ...own, providerId: 'h2' }, { hotelId: 'h1' })).toBe(false);
+    expect(canReplyToReview({ role: 'moderator', providerType: 'airline', providerId: 'h1' }, { hotelId: 'h1' })).toBe(false);
+    expect(canReplyToReview({ role: 'user', providerType: null, providerId: null }, { hotelId: 'h1' })).toBe(false);
+    expect(canReplyToReview(null, { hotelId: 'h1' })).toBe(false);
   });
 
   it('sends only the filters that are set', () => {
