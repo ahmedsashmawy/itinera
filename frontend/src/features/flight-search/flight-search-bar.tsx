@@ -262,6 +262,7 @@ export function FlightSearchBar({ airports, initial, className }: FlightSearchBa
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end lg:col-span-5">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <Label htmlFor={`${idPrefix}-from`}>From</Label>
+            {/* TODO(P3): swap both airport pickers to P3's <AirportCombobox /> once #265 merges. */}
             <KiboCombobox
               id={`${idPrefix}-from`}
               options={airportOptions}
