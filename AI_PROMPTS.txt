@@ -530,3 +530,101 @@ Following docs/plan-m2/P6.md section 3-4 and the backend hotel-bookings and revi
 
 How the output was used:
 Kept the generated route pages (SSR guard with login redirect, not-found and wrong-role notice, loading and error boundaries), the client islands, a pure model module for response types and rules (PATCH only changed fields with comment null to clear and no empty body, hold seconds left, room and guest labels, hotel-moderator check), and nuqs URL filters for the reservations table with stacked cards on phones. Response shapes were checked against booking-view.ts, reservations.service.ts and reviews.service.ts; the review of a booking is found by bookingId in the hotel review list because no direct endpoint exists. AI ran typecheck, lint, 76 tests and next build (all exit 0) and a 390/768/1280px light and dark check with zero horizontal overflow against a local mock of the documented responses. I reviewed the code myself; live E2E against the seeded backend is still to do.
+Student: Ghamry
+Related Requirement: GEN-01
+
+Prompt:
+Wire the already-merged NotificationBell into the AppShell header on a standalone refactor branch off develop, replacing the static /notifications bell link while preserving the sm visibility breakpoint and removing the now-unused BellIcon import.
+
+How the output was used:
+Updated only the header bell slot in frontend/src/components/shared/app-shell.tsx to mount <NotificationBell />, added its import and removed the unused BellIcon import, then verified typecheck, lint, 56 Vitest tests and next build all exit 0.
+
+Date: 2026-12-08
+Student: Mohannad
+Related Requirement: HTL-01, HTL-02, GEN-14, GEN-15, GEN-16, GEN-17
+
+Prompt:
+Help me build the P5 PR 1 frontend slice: a CreateHotelDialog for admins that posts to POST /api/hotels with the shared country and city selects, and the /hotels/[id] SSR host page with a multi-photo gallery normalizing /uploads URLs, star class, amenities, check-in/out times, a cancellation tier table, and mount slots for P6's booking panel, P6's reviews section and the favourite toggle, sending both checkIn and checkOut or neither to GET /api/hotels/:id.
+
+How the output was used:
+Added features/hotel-moderator/create-hotel-dialog.tsx, features/hotels (types, format helpers, gallery, detail shell, slot placeholders) and app/hotels/[id] page, loading, error and not-found files; reviewed the code against the backend hotel DTOs and views, added Vitest tests for the helpers and dialog, and verified typecheck, lint, tests, build and a live Playwright pass at 390, 768 and 1280px in light and dark themes against a locally seeded backend.
+
+Date: 2026-12-08
+Student: Omar Abd El Hady
+Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04
+
+Prompt:
+How should flight and hotel checkout use the existing booking, policy, payment and refund APIs to handle policy acceptance, payment retries and webhook status?
+
+How the output was used:
+Implemented the checkout route, versioned policy acceptance, test-mode Stripe Elements, retry and webhook-status handling, booking totals and refund display. Added regression coverage for the payment flow.
+
+Date: 2026-12-08
+Student: Tala
+Related Requirement: ITN-01, ITN-03, ITN-09, ITN-20
+
+Prompt:
+How should I build the itineraries list, create form, and read-only detail pages in Next.js 16 App Router using the merged Gate A primitives, paginated reference selects, cookie auth, display-currency refetching, and phosphor icons while keeping every route responsive?
+
+How the output was used:
+Implemented frontend/src/app/itineraries (list, new, and [id] pages with per-route loading.tsx and error.tsx) and frontend/src/features/itineraries (types, API client, date helpers, zod validation, server-side auth guard and paginated loaders, itinerary card/pagination/meta form/new form/visibility toggle/actions/header/budget panel/city timeline/day view/error state), split server shells from client islands, rendered the PDF export stub for the P5 feature, and verified typecheck, lint, unit tests, build, and 390/768/1280 light+dark captures with zero horizontal overflow.
+
+Date: 2026-12-09
+Student: Omar Abd El Hady
+Related Requirement: BLG-02, BLG-05, BLG-06, BLG-07, BLG-08, BLG-09, BLG-10, BLG-12, ACC-10, GEN-09
+
+Prompt:
+How can the public feed, tag search, post detail and author pages stay cacheable while likes, comments, reports and guest sign-in reflect the current viewer?
+
+How the output was used:
+Implemented the SSR feed and tag pages, on-demand ISR for posts and authors, and viewer-specific community controls. Verified the production build, 61 frontend tests, and Chromium journeys on a seeded local NestJS and MongoDB backend. Four public routes fit at 390, 768 and 1280 pixels in light and dark themes.
+
+Date: 2026-12-09
+Student: Omar Abd El Hady
+Related Requirement: BLG-01, BLG-03, BLG-04, BLG-08, BLG-10, GEN-03, GEN-08
+
+Prompt:
+How should the composer validate and persist plain-text drafts and published posts, enforce the five-tag and five-photo limits, and verify ownership for edits?
+
+How the output was used:
+Built the personal post list, validated composer and upload controls with ownership checks and confirmation before deletion. Verified type checking, lint, the production build, 60 frontend tests and real-browser create, edit, media, publish, unpublish and delete flows. The three routes passed 18 responsive light and dark layout checks.
+
+Date: 2026-12-09
+Student: Omar Abd El Hady
+Related Requirement: BLG-01, BLG-03, BLG-04, ACC-10
+
+Prompt:
+Which session, password-change and post-ownership checks should the authoring routes apply to travelers, moderators and admins?
+
+How the output was used:
+Removed the traveler-only role check from the authoring pages and preserved the session, password-change and post-ownership checks. Added role and redirect regressions. Type checking, lint, the production build and all 66 frontend tests passed.
+
+Date: 2026-12-09
+Student: Omar Abd El Hady
+Related Requirement: BLG-02, BLG-04, BLG-07, BLG-12
+
+Prompt:
+Which cached paths need invalidation after an author deletes a public post or comment, and how can anonymous HTML verify the result?
+
+How the output was used:
+Routed confirmed deletions through authenticated server actions and invalidated the affected public paths after the API succeeded. A separate anonymous client verified that a warmed story returned 404 after deletion, the warmed author page dropped its listing, and a deleted comment disappeared from the story HTML. Type checking, lint, all 67 frontend tests and the production build passed.
+
+Date: 2026-12-09
+Student: Omar Abd El Hady
+Related Requirement: BLG-13
+
+Prompt:
+How should the picker load paginated itineraries, update an attachment on a published post, and keep private trips out of the public preview?
+
+How the output was used:
+Added the paginated itinerary picker, create and edit mutations, and a cookie-free public preview. All 86 frontend tests, type checks, lint and production build passed. Chromium selected a trip on page two, verified attach, replace and detach on published posts, confirmed private trip names and identifiers were absent from anonymous HTML and React payloads, and passed 18 responsive light and dark checks.
+
+Date: 2026-12-09
+Student: Omar Abd El Hady
+Related Requirement: BLG-01, BLG-03, BLG-04, BLG-07, BLG-08, BLG-12, BLG-13
+
+Prompt:
+How can a blog save or deletion retry after access-cookie expiry, invalidate the right cached pages, and preserve pending itinerary and photo changes in the editor?
+
+How the output was used:
+Reworked client mutations to use the shared refresh-aware API, separated authenticated cache invalidation from writes, and added regression coverage for editor state and partial saves.
