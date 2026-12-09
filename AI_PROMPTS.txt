@@ -522,14 +522,6 @@ How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
 
 Date: 2026-12-08
-Student: Abd El Hady
-Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04
-
-Prompt:
-Help implement the shared flight and hotel checkout for the P7 lane using the existing booking, policy, payment and refund contracts. Verify the feature and submit the checkout PR for review.
-
-How the output was used:
-Implemented the checkout route, versioned policy acceptance, test-mode Stripe Elements, retry and webhook-status handling, booking totals and refund display. Added regression coverage for the payment flow.
 Student: Ghamry
 Related Requirement: GEN-01
 
@@ -548,3 +540,13 @@ Help me build the P5 PR 1 frontend slice: a CreateHotelDialog for admins that po
 
 How the output was used:
 Added features/hotel-moderator/create-hotel-dialog.tsx, features/hotels (types, format helpers, gallery, detail shell, slot placeholders) and app/hotels/[id] page, loading, error and not-found files; reviewed the code against the backend hotel DTOs and views, added Vitest tests for the helpers and dialog, and verified typecheck, lint, tests, build and a live Playwright pass at 390, 768 and 1280px in light and dark themes against a locally seeded backend.
+
+Date: 2026-12-08
+Student: Abd El Hady
+Related Requirement: PAY-01, PAY-02, PAY-03, PAY-04
+
+Prompt:
+Help implement the shared flight and hotel checkout for the P7 lane using the existing booking, policy, payment and refund contracts. Verify the feature and submit the checkout PR for review.
+
+How the output was used:
+Implemented the checkout route, versioned policy acceptance, test-mode Stripe Elements, retry and webhook-status handling, booking totals and refund display. Added regression coverage for the payment flow.
