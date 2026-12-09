@@ -171,6 +171,8 @@ export function StayReviewPanel({ bookingId, hotelId, hotelName }: StayReviewPan
           }}
           onKnownError={(error) => {
             if (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN') {
+              // The form unmounts when editing ends, so its inline message would be lost: toast it.
+              toast.error('This review can no longer be changed.');
               void reviewQuery.refetch();
               setEditing(false);
               return 'This review can no longer be changed.';

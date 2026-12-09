@@ -95,6 +95,26 @@ describe('StayReviewPanel (HTL-23)', () => {
     );
   });
 
+  it('toasts when the review can no longer be changed, since the form closes', async () => {
+    toastMock.error.mockReset();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+        init?.method === 'PATCH'
+          ? json({ statusCode: 404, error: 'NOT_FOUND', message: 'No such review', details: [] }, 404)
+          : json(reviewsPage([MY_REVIEW])),
+      ),
+    );
+
+    renderPanel();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit review' }));
+    fireEvent.click(screen.getByRole('radio', { name: '2 stars' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('This review can no longer be changed.'));
+    expect(await screen.findByRole('button', { name: 'Edit review' })).toBeInTheDocument();
+  });
+
   it('saving an unchanged review sends nothing (PATCH rejects {})', async () => {
     const fetchMock = vi.fn(async () => json(reviewsPage([MY_REVIEW])));
     vi.stubGlobal('fetch', fetchMock);

@@ -15,17 +15,26 @@ export const reservationParsers = {
 
 export const loadReservationParams = createLoader(reservationParsers);
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-/** Drops malformed dates, a reversed range and bad pages before they reach the backend. */
+/** `YYYY-MM-DD` that names a real day: `2027-02-30` and `2027-13-01` are rejected (the backend would 400). */
+export function isCalendarDate(value: string | null | undefined): value is string {
+  const match = value ? ISO_DATE.exec(value) : null;
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+/** Drops malformed or impossible dates, a reversed range and bad pages before they reach the backend. */
 export function normalizeReservationFilters(raw: {
   status: ReservationFilters['status'];
   from: string | null;
   to: string | null;
   page: number | null;
 }): ReservationFilters {
-  let from = raw.from && ISO_DATE.test(raw.from) ? raw.from : null;
-  let to = raw.to && ISO_DATE.test(raw.to) ? raw.to : null;
+  let from = isCalendarDate(raw.from) ? raw.from : null;
+  let to = isCalendarDate(raw.to) ? raw.to : null;
   if (from && to && from > to) [from, to] = [to, from];
   return {
     status: raw.status ?? null,

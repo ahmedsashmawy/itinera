@@ -95,6 +95,14 @@ const COLUMNS: ColumnDef<HotelReservationRow>[] = [
   },
 ];
 
+/** A one-sided `?from=` or `?to=` (e.g. a shared link) is still a filter, so say so. */
+export function rangeLabel(from: string | null, to: string | null): string {
+  if (from && to) return `${formatCalendarDate(from)} – ${formatCalendarDate(to)}`;
+  if (from) return `From ${formatCalendarDate(from)}`;
+  if (to) return `Until ${formatCalendarDate(to)}`;
+  return 'Any dates';
+}
+
 function ReservationCard({ row }: { row: HotelReservationRow }) {
   return (
     <article className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm">
@@ -134,12 +142,25 @@ export interface HotelReservationsTableProps {
 export function HotelReservationsTable({ filters, page }: HotelReservationsTableProps) {
   const [isPending, startTransition] = React.useTransition();
   const [datesOpen, setDatesOpen] = React.useState(false);
+  /**
+   * The range being picked. react-day-picker v9 (`mode="range"`, `resetOnSelect`)
+   * reports `{ from, to: undefined }` after the first click, so the half-picked
+   * range must live here until the second click; the URL only gets whole ranges.
+   */
+  const [draftRange, setDraftRange] = React.useState<DateRange | undefined>(undefined);
   const [, setParams] = useQueryStates(reservationParsers, { shallow: false, startTransition, history: 'push' });
 
-  const range: DateRange = { from: parseIsoDate(filters.from), to: parseIsoDate(filters.to) };
+  const urlRange: DateRange | undefined =
+    filters.from || filters.to ? { from: parseIsoDate(filters.from), to: parseIsoDate(filters.to) } : undefined;
   const hasFilters = Boolean(filters.status || filters.from || filters.to);
 
+  const openDates = (open: boolean) => {
+    if (open) setDraftRange(urlRange);
+    setDatesOpen(open);
+  };
+
   const changeRange = (next: DateRange | undefined) => {
+    setDraftRange(next);
     if (!next?.from) {
       void setParams({ from: null, to: null, page: null });
       return;
@@ -177,7 +198,7 @@ export function HotelReservationsTable({ filters, page }: HotelReservationsTable
 
         <div className="flex min-w-0 flex-col gap-1.5 sm:w-72">
           <Label htmlFor="reservation-dates">Stays overlapping</Label>
-          <Popover open={datesOpen} onOpenChange={setDatesOpen}>
+          <Popover open={datesOpen} onOpenChange={openDates}>
             <PopoverTrigger asChild>
               <Button
                 id="reservation-dates"
@@ -185,23 +206,19 @@ export function HotelReservationsTable({ filters, page }: HotelReservationsTable
                 variant="outline"
                 className={cn(
                   'w-full justify-start gap-2 border-input font-mono text-xs font-normal tabular-nums',
-                  !filters.from && 'text-muted-foreground',
+                  !filters.from && !filters.to && 'text-muted-foreground',
                 )}
               >
                 <CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-4 shrink-0 text-primary" />
-                <span className="truncate">
-                  {filters.from && filters.to
-                    ? `${formatCalendarDate(filters.from)} – ${formatCalendarDate(filters.to)}`
-                    : 'Any dates'}
-                </span>
+                <span className="truncate">{rangeLabel(filters.from, filters.to)}</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start" aria-label="Choose a date range">
               <KiboCalendar
                 mode="range"
                 resetOnSelect
-                selected={range}
-                defaultMonth={range.from}
+                selected={draftRange}
+                defaultMonth={draftRange?.from ?? draftRange?.to}
                 className="border-0 bg-transparent"
                 onSelect={changeRange}
               />

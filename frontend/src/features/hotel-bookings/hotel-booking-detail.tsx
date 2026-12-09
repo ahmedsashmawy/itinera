@@ -153,7 +153,7 @@ export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) 
               </div>
             </dl>
             <p className="text-xs text-muted-foreground">
-              Times are the hotel&apos;s local time ({formatInTimeZone(booking.createdAt, timeZone, 'shortTimeZone')}).
+              Times are the hotel&apos;s local time ({formatInTimeZone(new Date(`${booking.checkIn}T12:00:00Z`), timeZone, 'shortTimeZone')}).
             </p>
           </section>
 
