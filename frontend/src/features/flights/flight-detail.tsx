@@ -337,29 +337,35 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
               </div>
               <Separator />
               {baggagePolicy ? (
-                <dl className="flex flex-col gap-3 text-sm">
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="flex items-center gap-1.5 text-muted-foreground">
-                      <BriefcaseIcon aria-hidden="true" weight="duotone" className="size-4" />
-                      Extra bag
-                    </dt>
-                    <dd className="text-right font-mono font-semibold tabular-nums text-foreground">
-                      {formatMoney(baggagePolicy.extraBagPriceMinor, 'USD')}
-                    </dd>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="text-muted-foreground">Maximum extra bags</dt>
-                    <dd className="text-right font-mono tabular-nums text-foreground">
-                      {baggagePolicy.maxExtraBags}
-                    </dd>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="text-muted-foreground">Each bag weighs up to</dt>
-                    <dd className="text-right font-mono tabular-nums text-foreground">
-                      {baggagePolicy.maxBagKg} kg
-                    </dd>
-                  </div>
-                </dl>
+                <>
+                  <dl className="flex flex-col gap-3 text-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <dt className="flex items-center gap-1.5 text-muted-foreground">
+                        <BriefcaseIcon aria-hidden="true" weight="duotone" className="size-4" />
+                        Extra bag
+                      </dt>
+                      <dd className="text-right font-mono font-semibold tabular-nums text-foreground">
+                        {formatMoney(baggagePolicy.extraBagPriceMinor, 'USD')}
+                      </dd>
+                    </div>
+                    <div className="flex items-start justify-between gap-3">
+                      <dt className="text-muted-foreground">Maximum extra bags</dt>
+                      <dd className="text-right font-mono tabular-nums text-foreground">
+                        {baggagePolicy.maxExtraBags}
+                      </dd>
+                    </div>
+                    <div className="flex items-start justify-between gap-3">
+                      <dt className="text-muted-foreground">Default bag weight limit</dt>
+                      <dd className="text-right font-mono tabular-nums text-foreground">
+                        {baggagePolicy.maxBagKg} kg
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Extra bags follow the weight limit of the cabin you book, shown with each
+                    fare above.
+                  </p>
+                </>
               ) : (
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   This airline has not published its baggage policy yet.

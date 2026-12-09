@@ -56,11 +56,16 @@ const createAirlineSchema = z.object({
 
 type CreateAirlineValues = z.infer<typeof createAirlineSchema>;
 
-const FIELD_LABELS: Array<{ fieldId: string; label: string }> = [
-  { fieldId: 'create-airline-name', label: 'Airline name' },
-  { fieldId: 'create-airline-code', label: 'IATA code' },
-  { fieldId: 'create-airline-logo-url', label: 'Logo URL' },
-];
+const SUMMARY_FIELD_ORDER = ['name', 'code', 'logoUrl'] as const;
+
+const SUMMARY_FIELD_META: Record<
+  (typeof SUMMARY_FIELD_ORDER)[number],
+  { fieldId: string; label: string }
+> = {
+  name: { fieldId: 'create-airline-name', label: 'Airline name' },
+  code: { fieldId: 'create-airline-code', label: 'IATA code' },
+  logoUrl: { fieldId: 'create-airline-logo-url', label: 'Logo URL' },
+};
 
 /**
  * FLT-01: admin-only airline creation, mounted by P2 on `/admin/providers`.
@@ -116,6 +121,13 @@ export function CreateAirlineDialog({ onCreated }: CreateAirlineDialogProps) {
   const errors = form.formState.errors;
   const busy = form.formState.isSubmitting;
 
+  // Only list fields that actually failed, so a single invalid input or a
+  // server rejection (e.g. 409 duplicate code) never reports healthy fields.
+  const summaryErrors = SUMMARY_FIELD_ORDER.flatMap((field) => {
+    if (!errors[field]?.message) return [];
+    return [SUMMARY_FIELD_META[field]];
+  });
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
@@ -138,7 +150,7 @@ export function CreateAirlineDialog({ onCreated }: CreateAirlineDialogProps) {
           noValidate
           onSubmit={form.handleSubmit(onSubmit)}
         >
-          <FormErrorSummary errors={FIELD_LABELS} submitCount={form.formState.submitCount} />
+          <FormErrorSummary errors={summaryErrors} submitCount={form.formState.submitCount} />
 
           {bannerError && (
             <Alert ref={bannerRef} tabIndex={-1} variant="destructive">

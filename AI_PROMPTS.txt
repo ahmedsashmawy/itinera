@@ -522,14 +522,6 @@ How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
 
 Date: 2026-12-08
-Student: Deema
-Related Requirement: FLT-17, FLT-02, FLT-01, GEN-06, FLT-30
-
-Prompt:
-Help me ship the P3 Gate B PR 1 slice on a fresh branch off develop: an SSR /flights/[id] detail page with airport local clocks and a scheduled-only booking CTA, the shared AirportCombobox over every page of GET /api/airports, the shared FlightTimelineMeta formatter, and the admin CreateAirlineDialog posting to /api/airlines, with loading/error states, a Vitest test and no horizontal overflow at 390/768/1280px.
-
-How the output was used:
-Added frontend/src/app/flights/[id]/{page,loading,error}.tsx, frontend/src/features/flights/{airport-combobox,flight-timeline-meta,flight-detail}.tsx, frontend/src/features/airline-moderator/create-airline-dialog.tsx and Vitest specs for the timeline and dialog; reused serverApiFetch, fetchAllPages, KiboCombobox, formatInTimeZone/formatDuration/formatMoney, Breadcrumb, Progress, FormErrorSummary and applyApiErrors; gated the cabin CTA on status === 'scheduled', an active airline and available seats; verified typecheck, lint, 59 tests, next build, and light/dark layouts at 390/768/1280px with zero horizontal overflow.
 Student: Ghamry
 Related Requirement: GEN-01
 
@@ -628,3 +620,13 @@ How can a blog save or deletion retry after access-cookie expiry, invalidate the
 
 How the output was used:
 Reworked client mutations to use the shared refresh-aware API, separated authenticated cache invalidation from writes, and added regression coverage for editor state and partial saves.
+
+Date: 2026-12-09
+Student: Deema
+Related Requirement: FLT-17, FLT-02, FLT-01, GEN-06, FLT-30
+
+Prompt:
+How should I build an SSR flight detail page that renders each airport's wall clock from the stored UTC instant and offers the booking CTA only for a scheduled flight on an active airline with seats left, plus a paginated airport combobox that can forward an optional trigger id, allowClear and className, and an admin create-airline dialog that omits a blank logoUrl and summarizes only the fields that actually failed?
+
+How the output was used:
+Added the /flights/[id] route with loading and error boundaries, the shared AirportCombobox, FlightTimelineMeta and FlightDetailView, the admin CreateAirlineDialog, and Vitest coverage. Reused the Gate A server fetch, paginated reference loader, Kibo combobox, date/money formatters and form error helpers. Addressed review feedback by deriving the dialog error summary from live form errors instead of a static field list, rewording the default bag weight limit so extra bags follow the cabin allowance, and forwarding optional id, allowClear and className to the combobox trigger. Verified typecheck, lint, the full Vitest suite, the production build, and light and dark layouts at 390, 768 and 1280 pixels with no horizontal overflow.

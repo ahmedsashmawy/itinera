@@ -14,6 +14,9 @@ export interface AirportComboboxProps {
   placeholder?: string;
   ariaLabel?: string;
   disabled?: boolean;
+  id?: string;
+  allowClear?: boolean;
+  className?: string;
 }
 
 /**
@@ -27,6 +30,9 @@ export function AirportCombobox({
   placeholder = 'Select an airport...',
   ariaLabel = 'Airport',
   disabled = false,
+  id,
+  allowClear = false,
+  className,
 }: AirportComboboxProps) {
   const airportsQuery = useQuery({
     queryKey: ['reference', 'airports'],
@@ -82,6 +88,7 @@ export function AirportCombobox({
 
   return (
     <KiboCombobox
+      id={id}
       options={options}
       value={value}
       onChange={onChange}
@@ -89,6 +96,8 @@ export function AirportCombobox({
       searchPlaceholder="Search by IATA, airport, or city..."
       emptyLabel={resolvedEmptyLabel}
       disabled={disabled || isLoading}
+      allowClear={allowClear}
+      className={className}
       ariaLabel={ariaLabel}
     />
   );
