@@ -620,3 +620,13 @@ How can a blog save or deletion retry after access-cookie expiry, invalidate the
 
 How the output was used:
 Reworked client mutations to use the shared refresh-aware API, separated authenticated cache invalidation from writes, and added regression coverage for editor state and partial saves.
+
+Date: 2026-12-09
+Student: Deema
+Related Requirement: FLT-17, FLT-02, FLT-01, GEN-06, FLT-30
+
+Prompt:
+How should I build an SSR flight detail page that renders each airport's wall clock from the stored UTC instant and offers the booking CTA only for a scheduled flight on an active airline with seats left, plus a paginated airport combobox that can forward an optional trigger id, allowClear and className, and an admin create-airline dialog that omits a blank logoUrl and summarizes only the fields that actually failed?
+
+How the output was used:
+Added the /flights/[id] route with loading and error boundaries, the shared AirportCombobox, FlightTimelineMeta and FlightDetailView, the admin CreateAirlineDialog, and Vitest coverage. Reused the Gate A server fetch, paginated reference loader, Kibo combobox, date/money formatters and form error helpers. Addressed review feedback by deriving the dialog error summary from live form errors instead of a static field list, rewording the default bag weight limit so extra bags follow the cabin allowance, and forwarding optional id, allowClear and className to the combobox trigger. Verified typecheck, lint, the full Vitest suite, the production build, and light and dark layouts at 390, 768 and 1280 pixels with no horizontal overflow.
