@@ -117,6 +117,18 @@ describe('flight search params (FLT-11, FLT-12, FLT-15)', () => {
     expect(href).toContain('departureAirportId=CAI');
     expect(href).toContain('adults=2');
   });
+
+  it('keeps pagination independent of the nine-passenger cap', () => {
+    const input = readSearchInput({
+      ...ROUTE,
+      returnDate: '2026-12-05',
+      page: '42',
+      returnPage: '120',
+    });
+    expect(input.page).toBe(42);
+    expect(input.returnPage).toBe(120);
+    expect(readSearchInput({ ...ROUTE, page: '0' }).page).toBe(1);
+  });
 });
 
 describe('flight booking handoff params (FLT-22)', () => {
@@ -185,5 +197,20 @@ describe('flight booking handoff params (FLT-22)', () => {
     expect(params.get('adults')).toBe('2');
     expect(params.get('infants')).toBe('1');
     expect(params.get('returnTo')).toBe('/flights?departureAirportId=CAI');
+  });
+
+  it("accepts P3's /flights/[id] Select cabin deep link", () => {
+    expect(
+      readBookInput({ flightId: OUTBOUND_FLIGHT, cabinId: OUTBOUND_CABIN }),
+    ).toEqual({
+      outboundFlightId: OUTBOUND_FLIGHT,
+      outboundCabinId: OUTBOUND_CABIN,
+      returnFlightId: '',
+      returnCabinId: '',
+      adults: 1,
+      children: 0,
+      infants: 0,
+      returnTo: null,
+    });
   });
 });

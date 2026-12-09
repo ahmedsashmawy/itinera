@@ -424,7 +424,10 @@ export function FlightSearchBar({ airports, initial, className }: FlightSearchBa
               value={draft.adults}
               min={1}
               max={9 - draft.children - draft.infants}
-              onChange={(value) => update('adults', value)}
+              onChange={(value) => {
+                update('adults', value);
+                if (draft.infants > value) update('infants', value);
+              }}
             />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
@@ -437,7 +440,7 @@ export function FlightSearchBar({ airports, initial, className }: FlightSearchBa
               label="Children"
               value={draft.children}
               min={0}
-              max={Math.max(0, 9 - draft.adults)}
+              max={Math.max(0, 9 - draft.adults - draft.infants)}
               onChange={(value) => update('children', value)}
             />
           </div>
@@ -454,6 +457,9 @@ export function FlightSearchBar({ airports, initial, className }: FlightSearchBa
               max={Math.min(draft.adults, remainingSeats)}
               onChange={(value) => update('infants', value)}
             />
+            {errors.infants && (
+              <p className="text-xs text-status-danger">{errors.infants}</p>
+            )}
           </div>
         </div>
       </div>
@@ -496,7 +502,11 @@ export function FlightSearchBar({ airports, initial, className }: FlightSearchBa
       </div>
 
       <div className="sr-only" aria-live="polite">
-        {errors.arrivalAirportId || errors.departureDate || errors.returnDate || ''}
+        {errors.arrivalAirportId ||
+          errors.departureDate ||
+          errors.returnDate ||
+          errors.infants ||
+          ''}
       </div>
     </form>
   );

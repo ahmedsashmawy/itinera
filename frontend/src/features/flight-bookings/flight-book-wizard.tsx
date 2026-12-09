@@ -424,7 +424,7 @@ export function FlightBookWizard({
               </AlertDescription>
             </Alert>
           )}
-          <BookingSummary booking={completed} />
+          <BookingSummary booking={completed} expired={holdExpired} />
         </div>
       )}
     </div>

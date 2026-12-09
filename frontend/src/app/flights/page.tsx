@@ -66,7 +66,7 @@ export default async function FlightsPage({
   const searchKey = buildSearchQuery(input).toString();
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-2">
         <p className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           <AirplaneTiltIcon aria-hidden="true" weight="duotone" className="size-4 text-primary" />
@@ -117,7 +117,11 @@ export default async function FlightsPage({
       ) : result ? (
         <div className="grid gap-6 lg:grid-cols-12">
           <aside className="order-2 lg:order-1 lg:col-span-3">
-            <FlightFilters initial={input} className="lg:sticky lg:top-20" />
+            <FlightFilters
+              key={`filters-${input.minPriceMinor ?? 'any'}-${input.maxPriceMinor ?? 'any'}`}
+              initial={input}
+              className="lg:sticky lg:top-20"
+            />
           </aside>
           <div className="order-1 min-w-0 lg:order-2 lg:col-span-9">
             <FlightResults
@@ -132,6 +136,6 @@ export default async function FlightsPage({
           </div>
         </div>
       ) : null}
-    </main>
+    </div>
   );
 }

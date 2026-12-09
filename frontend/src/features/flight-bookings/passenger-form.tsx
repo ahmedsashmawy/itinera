@@ -16,7 +16,7 @@ import {
 } from '@/components/shared/form-error-summary';
 import { ResendVerificationButton } from '@/features/auth/resend-verification-button';
 import { PassengerFields } from './passenger-fields';
-import { bookingTotalMinor, expandCounts, maxBagKgFor, maxExtraBagsFor, freeBagsFor, extraBagPriceMinorFor } from './pricing';
+import { bookingTotalMinor, expandCounts, extraBagPricesFor, maxBagKgFor, maxExtraBagsFor, freeBagsFor } from './pricing';
 import type { CompletedBooking, HoldResult, PassengerCounts } from './types';
 import { buildPassengerSchema, type PassengerFormValues } from './validation';
 
@@ -48,8 +48,8 @@ export function PassengerForm({
   const maxBagKg = React.useMemo(() => maxBagKgFor(hold.segments), [hold.segments]);
   const maxExtraBags = React.useMemo(() => maxExtraBagsFor(hold.segments), [hold.segments]);
   const freeBags = React.useMemo(() => freeBagsFor(hold.segments), [hold.segments]);
-  const extraBagPriceMinor = React.useMemo(
-    () => extraBagPriceMinorFor(hold.segments),
+  const extraBagPrices = React.useMemo(
+    () => extraBagPricesFor(hold.segments),
     [hold.segments],
   );
   const segmentCount = hold.segments.length;
@@ -205,7 +205,7 @@ export function PassengerForm({
             maxExtraBags={maxExtraBags}
             maxBagKg={maxBagKg}
             freeBags={freeBags}
-            extraBagPriceMinor={extraBagPriceMinor}
+            extraBagPrices={extraBagPrices}
             segmentCount={segmentCount}
           />
         ))}

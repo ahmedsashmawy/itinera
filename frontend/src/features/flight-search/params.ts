@@ -12,6 +12,7 @@ export type RawSearchParams = Record<string, string | string[] | undefined>;
 const IATA = /^[A-Za-z]{3}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_PASSENGERS = 9;
+const MAX_PAGE = 1_000_000;
 
 function single(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
@@ -32,6 +33,16 @@ function readCount(value: string | undefined, fallback: number, min: number): nu
   const parsed = Number(value);
   if (!Number.isInteger(parsed) || parsed < min) return fallback;
   return Math.min(MAX_PASSENGERS, parsed);
+}
+
+/**
+ * Pagination is not capped by the passenger count: `page` only has to be a
+ * positive integer a result page could exist on.
+ */
+function readPage(value: string | undefined): number {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1) return 1;
+  return Math.min(MAX_PAGE, parsed);
 }
 
 function readPrice(value: string | undefined): number | null {
@@ -83,8 +94,8 @@ export function readSearchInput(raw: RawSearchParams): FlightSearchInput {
     minPriceMinor: readPrice(single(raw.minPriceMinor)),
     maxPriceMinor: readPrice(single(raw.maxPriceMinor)),
     sort: readSort(single(raw.sort)),
-    page: readCount(single(raw.page), 1, 1),
-    returnPage: readCount(single(raw.returnPage), 1, 1),
+    page: readPage(single(raw.page)),
+    returnPage: readPage(single(raw.returnPage)),
   };
 }
 
@@ -184,8 +195,12 @@ export function sanitizeReturnTo(value: string | undefined): string | null {
 }
 
 export function readBookInput(raw: RawSearchParams): BookInput | null {
-  const outboundFlightId = readId(single(raw.outboundFlightId));
-  const outboundCabinId = readId(single(raw.outboundCabinId));
+  // P3's `/flights/[id]` "Select cabin" deep link hands off `?flightId=&cabinId=`;
+  // the search results use the canonical `outbound*` names. Both are accepted.
+  const outboundFlightId =
+    readId(single(raw.outboundFlightId)) || readId(single(raw.flightId));
+  const outboundCabinId =
+    readId(single(raw.outboundCabinId)) || readId(single(raw.cabinId));
   const returnFlightId = readId(single(raw.returnFlightId));
   const returnCabinId = readId(single(raw.returnCabinId));
   const counts = clampComposition(

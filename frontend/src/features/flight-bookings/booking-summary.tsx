@@ -14,6 +14,8 @@ import type { CompletedBooking } from './types';
 
 export interface BookingSummaryProps {
   booking: CompletedBooking;
+  /** The hold ran out, so payment cannot start from this summary. */
+  expired?: boolean;
   className?: string;
 }
 
@@ -21,7 +23,7 @@ export interface BookingSummaryProps {
  * `FLT-21`: the pre-payment summary — flight, passengers, baggage and total —
  * shown once the backend has stored the passengers and priced the booking.
  */
-export function BookingSummary({ booking, className }: BookingSummaryProps) {
+export function BookingSummary({ booking, expired = false, className }: BookingSummaryProps) {
   const legLabel = booking.segments.length > 1 ? 'Outbound' : 'Flight';
   const returnLabel = 'Return';
 
@@ -136,13 +138,25 @@ export function BookingSummary({ booking, className }: BookingSummaryProps) {
             Fare plus extra baggage. Taxes are included in the cabin fare.
           </span>
         </div>
-        <Button asChild variant="accent" className="w-full sm:w-auto">
-          <Link href={`/checkout/flight/${booking.bookingId}`}>
-            <TicketIcon aria-hidden="true" data-icon="inline-start" />
-            Continue to payment
-            <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
-          </Link>
-        </Button>
+        {expired ? (
+          <div className="flex flex-col gap-1.5 sm:items-end">
+            <Button type="button" variant="accent" disabled className="w-full sm:w-auto">
+              <TicketIcon aria-hidden="true" data-icon="inline-start" />
+              Payment window closed
+            </Button>
+            <span className="text-[11px] text-status-danger">
+              The hold expired before payment. Search again to book these seats.
+            </span>
+          </div>
+        ) : (
+          <Button asChild variant="accent" className="w-full sm:w-auto">
+            <Link href={`/checkout/flight/${booking.bookingId}`}>
+              <TicketIcon aria-hidden="true" data-icon="inline-start" />
+              Continue to payment
+              <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
+            </Link>
+          </Button>
+        )}
       </div>
     </section>
   );

@@ -58,8 +58,19 @@ export function buildPassengerSchema(options: PassengerSchemaOptions) {
         .max(maxExtraBags, `At most ${maxExtraBags} extra bags per passenger.`),
     })
     .superRefine((value, ctx) => {
+      // The field-level checks already reject a malformed date; from here the
+      // only way to be ageless is a date after the departure itself.
+      if (parseCalendarDate(value.dob) === null) return;
       const expected = expectedPassengerType(value.dob, localDepartureDate);
-      if (expected && expected !== value.passengerType) {
+      if (expected === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['dob'],
+          message: 'Date of birth cannot be after the departure date.',
+        });
+        return;
+      }
+      if (expected !== value.passengerType) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['dob'],

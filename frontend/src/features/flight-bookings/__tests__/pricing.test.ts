@@ -3,6 +3,7 @@ import {
   bookingTotalMinor,
   estimateFareTotalMinor,
   expectedPassengerType,
+  extraBagPricesFor,
   fareMinorFor,
   maxBagKgFor,
   maxExtraBagsFor,
@@ -95,11 +96,12 @@ describe('flight pricing mirror (FLT-12, FLT-19)', () => {
   it('uses the tightest baggage terms across the legs', () => {
     const legs = [
       segment(),
-      segment({ maxBagKg: 20, freeBags: 0, maxExtraBags: 2 }),
+      segment({ maxBagKg: 20, freeBags: 0, maxExtraBags: 2, extraBagPriceMinor: 4_000 }),
     ];
     expect(maxBagKgFor(legs)).toBe(20);
     expect(maxExtraBagsFor(legs)).toBe(2);
     expect(maxBagKgFor([])).toBe(0);
     expect(maxExtraBagsFor([])).toBe(0);
+    expect(extraBagPricesFor(legs)).toEqual([5_000, 4_000]);
   });
 });

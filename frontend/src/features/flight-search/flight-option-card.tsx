@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircleIcon } from '@phosphor-icons/react';
+import Link from 'next/link';
 import { formatMoney } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -84,6 +85,16 @@ export function FlightOptionCard({
         airlineName={flight.airlineName}
         flightNumber={flight.flightNumber}
       />
+
+      {/* TODO(P3): #265 owns `/flights/[id]`; the link goes live with that route. */}
+      <div className="flex justify-end">
+        <Link
+          href={`/flights/${flight.flightId}`}
+          className="inline-flex min-h-9 items-center text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          View flight details
+        </Link>
+      </div>
 
       {flight.cabins.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">

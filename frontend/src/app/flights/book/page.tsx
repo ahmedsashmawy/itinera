@@ -30,7 +30,7 @@ export default async function BookFlightPage({
 
   if (!input) {
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
         <h1 className="sr-only">Book a flight</h1>
         <EmptyState
           title="Choose a flight first"
@@ -39,7 +39,7 @@ export default async function BookFlightPage({
           actionHref="/flights"
           headingAs="h2"
         />
-      </main>
+      </div>
     );
   }
 
@@ -59,7 +59,7 @@ export default async function BookFlightPage({
       returnResult?.error?.message ??
       'That flight is no longer available.';
     return (
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
         <h1 className="sr-only">Book a flight</h1>
         <Alert variant="destructive">
           <WarningCircleIcon aria-hidden="true" />
@@ -71,12 +71,12 @@ export default async function BookFlightPage({
             </Button>
           </AlertDescription>
         </Alert>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-2">
         <p className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
           <AirplaneTiltIcon aria-hidden="true" weight="duotone" className="size-4 text-primary" />
@@ -96,6 +96,6 @@ export default async function BookFlightPage({
         returnFlight={returnResult?.data ?? null}
         input={input}
       />
-    </main>
+    </div>
   );
 }

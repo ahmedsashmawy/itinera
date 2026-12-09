@@ -153,8 +153,9 @@ export function maxExtraBagsFor(segments: readonly HoldSegment[]): number {
     : Math.min(10, ...segments.map((segment) => segment.baggage.maxExtraBags));
 }
 
-export function extraBagPriceMinorFor(segments: readonly HoldSegment[]): number {
-  return segments[0]?.baggage.extraBagPriceMinor ?? 0;
+/** One fee per segment, in itinerary order; they may differ between airlines. */
+export function extraBagPricesFor(segments: readonly HoldSegment[]): number[] {
+  return segments.map((segment) => segment.baggage.extraBagPriceMinor);
 }
 
 export function freeBagsFor(segments: readonly HoldSegment[]): number {

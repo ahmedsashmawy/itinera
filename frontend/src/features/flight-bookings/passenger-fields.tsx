@@ -20,7 +20,7 @@ export interface PassengerFieldsProps {
   maxExtraBags: number;
   maxBagKg: number;
   freeBags: number;
-  extraBagPriceMinor: number;
+  extraBagPrices: number[];
   segmentCount: number;
 }
 
@@ -39,7 +39,7 @@ export function PassengerFields({
   maxExtraBags,
   maxBagKg,
   freeBags,
-  extraBagPriceMinor,
+  extraBagPrices,
   segmentCount,
 }: PassengerFieldsProps) {
   const { fields, append, remove } = useFieldArray({
@@ -49,7 +49,7 @@ export function PassengerFields({
   const passengerErrors = errors.passengers?.[index];
   const bagListErrors = passengerErrors?.extraBags;
   const bagArrayMessage = Array.isArray(bagListErrors) ? undefined : bagListErrors?.message;
-  const bagPrice = formatMoney(extraBagPriceMinor, 'USD');
+  const bagPriceLabel = describeExtraBagPrices(extraBagPrices);
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
@@ -106,14 +106,17 @@ export function PassengerFields({
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-xs font-semibold text-foreground">Extra baggage</span>
           <span className="text-[11px] text-muted-foreground">
-            {freeBags} free checked bag{freeBags === 1 ? '' : 's'} · {bagPrice} per extra bag
-            {segmentCount > 1 ? ' per segment' : ''} · max {maxBagKg} kg each
+            {freeBags} free checked bag{freeBags === 1 ? '' : 's'} · {bagPriceLabel} · max{' '}
+            {maxBagKg} kg each
           </span>
         </div>
 
         {fields.length === 0 && (
           <p className="text-xs text-muted-foreground">
-            No extra bags added. Each bag is charged on every segment.
+            No extra bags added.{' '}
+            {segmentCount > 1
+              ? 'Each bag is charged on every segment.'
+              : 'Bags are charged once per flight.'}
           </p>
         )}
 
@@ -175,4 +178,27 @@ export function PassengerFields({
       </div>
     </fieldset>
   );
+}
+
+/**
+ * The cabin snapshot prices extra bags per segment, and an outbound and return
+ * airline can charge different fees. Show the exact split instead of implying
+ * one fee covers the whole itinerary.
+ */
+function describeExtraBagPrices(prices: readonly number[]): string {
+  const unique = Array.from(new Set(prices));
+  if (unique.length <= 1) {
+    const suffix = prices.length > 1 ? ' per segment' : '';
+    return `${formatMoney(unique[0] ?? 0, 'USD')} per extra bag${suffix}`;
+  }
+  if (prices.length === 2) {
+    return `${formatMoney(prices[0] ?? 0, 'USD')} outbound · ${formatMoney(
+      prices[1] ?? 0,
+      'USD',
+    )} return per extra bag`;
+  }
+  return `${formatMoney(Math.min(...unique), 'USD')}–${formatMoney(
+    Math.max(...unique),
+    'USD',
+  )} per extra bag per segment`;
 }

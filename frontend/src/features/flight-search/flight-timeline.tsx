@@ -21,7 +21,13 @@ export interface FlightTimelineProps {
 
 /**
  * `GEN-06`: every clock is rendered inside the airport's IANA zone, never as a
- * raw UTC instant. The `+1d` marker compares the two local calendar dates.
+ * raw UTC instant, and each clock carries its zone abbreviation. The `+1d`
+ * marker compares the two local calendar dates.
+ *
+ * TODO(P3): #265 publishes `FlightTimelineMeta` (and `AirportCombobox`) from
+ * the P3 flight-detail lane. Once it is on `develop`, this local timeline is a
+ * stub to delete and `FlightOptionCard` / `FlightReviewCard` / `BookingSummary`
+ * should render P3's widget directly.
  */
 export function FlightTimeline({
   departureUtc,
@@ -52,8 +58,13 @@ export function FlightTimeline({
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
         <div className="flex min-w-0 flex-col">
-          <span className="font-mono text-lg font-semibold tabular-nums text-foreground">
-            {formatInTimeZone(departureUtc, departureTimeZone, 'time')}
+          <span className="flex items-baseline gap-1.5">
+            <span className="font-mono text-lg font-semibold tabular-nums text-foreground">
+              {formatInTimeZone(departureUtc, departureTimeZone, 'time')}
+            </span>
+            <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              {formatInTimeZone(departureUtc, departureTimeZone, 'shortTimeZone')}
+            </span>
           </span>
           <span className="font-mono text-sm font-semibold text-foreground">
             {departureAirportId}
@@ -81,6 +92,9 @@ export function FlightTimeline({
           <span className="flex items-baseline gap-1.5">
             <span className="font-mono text-lg font-semibold tabular-nums text-foreground">
               {formatInTimeZone(arrivalUtc, arrivalTimeZone, 'time')}
+            </span>
+            <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+              {formatInTimeZone(arrivalUtc, arrivalTimeZone, 'shortTimeZone')}
             </span>
             {dayOffset > 0 && (
               <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
