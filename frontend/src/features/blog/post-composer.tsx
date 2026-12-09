@@ -15,7 +15,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiRequestError } from '@/lib/api/types';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
-import { useAuth } from '@/lib/auth/auth-context';
 import type { ComposerPost } from './authoring-types';
 import { DeletePostButton } from './delete-post-button';
 import { ItineraryPicker } from './itinerary-picker';
@@ -38,7 +37,7 @@ const labels = { title: 'Title', body: 'Post text', tags: 'Tags', status: 'Visib
 export function PostComposer({ post }: { post?: ComposerPost }) {
   const id = useId();
   const router = useRouter();
-  const { redirectToLogin } = useAuth();
+  const [needsSignIn, setNeedsSignIn] = useState(false);
   const [formError, setFormError] = useState('');
   const [savedItineraryId, setSavedItineraryId] = useState(post?.itineraryId ?? null);
   const [itineraryId, setItineraryId] = useState(savedItineraryId);
@@ -79,7 +78,9 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
     if (busy.current || navigating) return;
     busy.current = true;
     setFormError('');
+    setNeedsSignIn(false);
     try {
+      if (post && itineraryId !== savedItineraryId) await persistItinerary(post.id);
       const result = await savePost(post?.id ?? null, values, post ? null : itineraryId);
       if (!result.ok) throw new ApiRequestError(result.error);
       toast.success(values.status === 'published' ? 'Published post saved.' : 'Draft saved.');
@@ -90,29 +91,35 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
         else router.refresh();
       });
     } catch (error) {
-      if (error instanceof ApiRequestError && error.status === 401) redirectToLogin();
+      if (error instanceof ApiRequestError && error.status === 401) setNeedsSignIn(true);
       else setFormError(applyApiErrors(form, error));
     } finally {
       busy.current = false;
     }
   }
 
+  async function persistItinerary(postId: string) {
+    setItineraryFeedback(null);
+    const result = await savePostItinerary(postId, itineraryId);
+    if (!result.ok) throw new ApiRequestError(result.error);
+    setSavedItineraryId(result.data.itineraryId);
+    setItineraryId(result.data.itineraryId);
+    return result.data.itineraryId;
+  }
+
   async function updateItinerary() {
     if (!post || busy.current || navigating || itineraryId === savedItineraryId) return;
     busy.current = true;
     setSavingItinerary(true);
-    setItineraryFeedback(null);
+    setNeedsSignIn(false);
     try {
-      const result = await savePostItinerary(post.id, itineraryId);
-      if (!result.ok) throw new ApiRequestError(result.error);
-      setSavedItineraryId(result.data.itineraryId);
-      setItineraryId(result.data.itineraryId);
+      const saved = await persistItinerary(post.id);
       setItineraryFeedback({
         role: 'status',
-        message: result.data.itineraryId ? 'Itinerary attached.' : 'Itinerary removed.',
+        message: saved ? 'Itinerary attached.' : 'Itinerary removed.',
       });
     } catch (error) {
-      if (error instanceof ApiRequestError && error.status === 401) redirectToLogin();
+      if (error instanceof ApiRequestError && error.status === 401) setNeedsSignIn(true);
       else {
         setItineraryFeedback({
           role: 'alert',
@@ -140,6 +147,15 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
       </header>
       <form noValidate onSubmit={(event) => void form.handleSubmit(submit)(event)} className="space-y-6">
         <FormErrorSummary errors={summary} submitCount={submitCount} />
+        {needsSignIn && (
+          <p role="alert" className="rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-sm">
+            Your session expired.{' '}
+            <Link href="/login" target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline">
+              Sign in in a new tab
+            </Link>{' '}
+            and try saving again here. Your edits are still in this tab.
+          </p>
+        )}
         {formError && (
           <p
             role="alert"

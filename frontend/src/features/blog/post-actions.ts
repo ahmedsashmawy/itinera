@@ -1,21 +1,31 @@
-'use server';
+'use client';
 
-import { revalidatePath } from 'next/cache';
-import { serverApiFetch } from '@/lib/api/server';
-import type { ApiErrorEnvelope } from '@/lib/api/types';
-import { requireBlogAuthor } from './author-session';
+import { apiFetch } from '@/lib/api/client';
+import { ApiRequestError, type ApiErrorEnvelope } from '@/lib/api/types';
 import type { EditablePost, PostFields } from './authoring-types';
+import { revalidateBlogPost } from './post-revalidation';
 
 type MutationResult<T> = { ok: true; data: T } | { ok: false; error: ApiErrorEnvelope };
 
-function invalidatePost(id: string, authorId: string) {
-  revalidatePath(`/blog/${id}`);
-  revalidatePath(`/authors/${authorId}`);
-  revalidatePath('/blog/mine');
+export async function blogRequest<T>(path: string, init: RequestInit): Promise<MutationResult<T>> {
+  try {
+    return { ok: true, data: await apiFetch<T>(path, init) };
+  } catch (error) {
+    if (!(error instanceof ApiRequestError)) throw error;
+    return {
+      ok: false,
+      error: {
+        statusCode: error.status,
+        error: error.code,
+        message: error.message,
+        details: error.details,
+      },
+    };
+  }
 }
 
 function validId(id: string, resource = 'post') {
-  if (!/^[0-9a-f]{24}$/.test(id)) throw new Error(`Invalid ${resource} identifier.`);
+  if (!/^[0-9a-f]{24}$/i.test(id)) throw new Error(`Invalid ${resource} identifier.`);
 }
 
 export async function savePost(
@@ -25,22 +35,24 @@ export async function savePost(
 ): Promise<MutationResult<{ id: string }>> {
   if (id !== null) validId(id);
   if (id === null && createItineraryId !== null) validId(createItineraryId, 'itinerary');
-  const author = await requireBlogAuthor(id ? `/blog/${id}/edit` : '/blog/new');
-  const response = await serverApiFetch<EditablePost>(id ? `/api/posts/${id}` : '/api/posts', {
-    method: id ? 'PATCH' : 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      title,
-      body,
-      tags,
-      status,
-      ...(id === null && createItineraryId !== null ? { itineraryId: createItineraryId } : {}),
-    }),
-  });
-  if (response.error) return { ok: false, error: response.error };
-  if (!response.data) throw new Error('Unable to save this post.');
-  invalidatePost(response.data.id, author.id);
-  return { ok: true, data: { id: response.data.id } };
+  const result = await blogRequest<Pick<EditablePost, 'id'>>(
+    id ? `/api/posts/${id}` : '/api/posts',
+    {
+      method: id ? 'PATCH' : 'POST',
+      body: JSON.stringify({
+        title,
+        body,
+        tags,
+        status,
+        ...(id === null && createItineraryId !== null ? { itineraryId: createItineraryId } : {}),
+      }),
+    },
+  );
+  if (!result.ok) return result;
+  const postId = result.data.id;
+  // The backend has committed the write. A delayed public cache refresh must not prompt a second create.
+  await revalidateBlogPost(postId, { kind: 'saved' }).catch(() => false);
+  return { ok: true, data: { id: postId } };
 }
 
 export async function savePostItinerary(
@@ -49,35 +61,29 @@ export async function savePostItinerary(
 ): Promise<MutationResult<{ itineraryId: string | null }>> {
   validId(id);
   if (itineraryId !== null) validId(itineraryId, 'itinerary');
-  const author = await requireBlogAuthor(`/blog/${id}/edit`);
-  const response = await serverApiFetch<Pick<EditablePost, 'itineraryId'>>(
+  const result = await blogRequest<Pick<EditablePost, 'itineraryId'>>(
     `/api/posts/${id}/itinerary`,
     {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ itineraryId }),
     },
   );
-  if (response.error) return { ok: false, error: response.error };
-  if (!response.data) throw new Error('Unable to save this itinerary.');
-  invalidatePost(id, author.id);
-  return { ok: true, data: { itineraryId: response.data.itineraryId } };
+  if (!result.ok) return result;
+  await revalidateBlogPost(id, { kind: 'saved' }).catch(() => false);
+  return { ok: true, data: { itineraryId: result.data.itineraryId } };
 }
 
 export async function deletePost(id: string): Promise<MutationResult<null>> {
   validId(id);
-  const author = await requireBlogAuthor('/blog/mine');
-  const response = await serverApiFetch(`/api/posts/${id}`, { method: 'DELETE' });
-  if (response.error) return { ok: false, error: response.error };
-  invalidatePost(id, author.id);
+  const result = await blogRequest(`/api/posts/${id}`, { method: 'DELETE' });
+  if (!result.ok) return result;
+  await revalidateBlogPost(id, { kind: 'deleted' }).catch(() => false);
   return { ok: true, data: null };
 }
 
-// Uploads are owned by the shared browser uploader. Invalidate public pages only
-// after verifying that the caller owns the edited post.
-export async function refreshPostPhotos(id: string) {
+export async function refreshPostPhotos(id: string): Promise<void> {
   validId(id);
-  const author = await requireBlogAuthor(`/blog/${id}/edit`);
-  const result = await serverApiFetch<EditablePost>(`/api/posts/${id}`);
-  if (result.ok && result.data?.author.id === author.id) invalidatePost(id, author.id);
+  if (!(await revalidateBlogPost(id, { kind: 'saved' }))) {
+    throw new Error('The public gallery could not be refreshed.');
+  }
 }

@@ -25,7 +25,7 @@ export function ItineraryPicker({ value, onChange, disabled }: ItineraryPickerPr
   const { user } = useAuth();
   const trips = useQuery({
     queryKey: ['blog-itinerary-options', user?.id],
-    queryFn: () => fetchAllPages<ItineraryOption>('/api/itineraries', Number.MAX_SAFE_INTEGER),
+    queryFn: () => fetchAllPages<ItineraryOption>('/api/itineraries'),
     enabled: Boolean(user),
     staleTime: 60_000,
     retry: false,

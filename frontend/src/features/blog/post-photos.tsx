@@ -19,6 +19,28 @@ function uploadPath(value: string) {
   }
 }
 
+async function removeStoredImage(endpoint: string, url: string, filename: string) {
+  let imageId = filename;
+  try {
+    imageId = decodeURIComponent(filename);
+  } catch {
+    // A legacy filename can contain a literal percent sign.
+  }
+
+  const removeById = (id: string) =>
+    apiFetch<{ images: string[] }>(`${endpoint}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+  try {
+    return await removeById(imageId);
+  } catch (error) {
+    if (imageId === filename || !(error instanceof ApiRequestError) || error.status !== 404 || error.code !== 'NOT_FOUND') {
+      throw error;
+    }
+    // Older stored URLs can retain encoded basenames. Nest also accepts the exact stored URL.
+    return removeById(url);
+  }
+}
+
 export function PostPhotos({ postId, initialImages }: { postId: string; initialImages: string[] }) {
   const [images, setImages] = useState(initialImages);
   const [selected, setSelected] = useState<string | null>(null);
@@ -34,17 +56,21 @@ export function PostPhotos({ postId, initialImages }: { postId: string; initialI
   }
   function uploaded(result: unknown) {
     if (
-      typeof result !== 'object' ||
-      result === null ||
-      !('url' in result) ||
-      typeof result.url !== 'string'
+      typeof result === 'object' &&
+      result !== null &&
+      'images' in result &&
+      Array.isArray(result.images) &&
+      result.images.every((url) => typeof url === 'string')
     ) {
+      setImages(result.images);
+      setError('');
+    } else if (typeof result === 'object' && result !== null && 'url' in result && typeof result.url === 'string') {
+      const url = result.url;
+      setImages((current) => (current.includes(url) ? current : [...current, url]));
+      setError('');
+    } else {
       setError('Reload the editor to see the uploaded photo.');
-      return;
     }
-    const url = result.url;
-    setImages((current) => (current.includes(url) ? current : [...current, url]));
-    setError('');
     refreshGallery();
   }
   async function remove() {
@@ -54,11 +80,8 @@ export function PostPhotos({ postId, initialImages }: { postId: string; initialI
     busy.current = true;
     setRemoving(true);
     try {
-      await apiFetch<{ images: string[] }>(
-        `${endpoint}/${encodeURIComponent(decodeURIComponent(filename))}`,
-        { method: 'DELETE' },
-      );
-      setImages((current) => current.filter((url) => url !== selected));
+      const result = await removeStoredImage(endpoint, selected, filename);
+      setImages(result.images);
       setSelected(null);
       setError('');
       refreshGallery();
@@ -119,7 +142,7 @@ export function PostPhotos({ postId, initialImages }: { postId: string; initialI
       <ConfirmDialog
         open={selected !== null}
         onOpenChange={(open) => {
-          if (!open) setSelected(null);
+          if (!open && !busy.current) setSelected(null);
         }}
         title="Remove this photo?"
         description="The photo will be removed from this post."

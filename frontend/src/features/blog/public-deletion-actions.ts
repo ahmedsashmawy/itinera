@@ -1,9 +1,9 @@
-'use server';
+'use client';
 
-import { revalidatePath } from 'next/cache';
-import { serverApiFetch } from '@/lib/api/server';
-import type { ApiErrorEnvelope, UserProfile } from '@/lib/api/types';
+import type { ApiErrorEnvelope } from '@/lib/api/types';
 import type { PostDetail } from './detail-types';
+import { blogRequest, deletePost } from './post-actions';
+import { revalidateBlogPost } from './post-revalidation';
 
 const objectId = /^[0-9a-f]{24}$/i;
 
@@ -13,33 +13,26 @@ function notFound(message: string): ApiErrorEnvelope {
 
 export async function deletePublishedPost(postId: string): Promise<ApiErrorEnvelope | null> {
   if (!objectId.test(postId)) return notFound('Post not found.');
-
-  const session = await serverApiFetch<Pick<UserProfile, 'id'>>('/api/auth/me');
-  if (session.error) return session.error;
-  if (!session.data?.id) throw new Error('Unable to identify the post owner.');
-
-  // Nest deletes only posts owned by the authenticated user.
-  const deletion = await serverApiFetch(`/api/posts/${postId}`, { method: 'DELETE' });
-  if (deletion.error) return deletion.error;
-
-  revalidatePath(`/blog/${postId}`);
-  revalidatePath(`/authors/${session.data.id}`);
-  revalidatePath('/blog/mine');
-  return null;
+  const result = await deletePost(postId);
+  return result.ok ? null : result.error;
 }
 
-export async function deletePublishedComment(postId: string, commentId: string): Promise<ApiErrorEnvelope | null> {
+export async function deletePublishedComment(
+  postId: string,
+  commentId: string,
+): Promise<ApiErrorEnvelope | null> {
   if (!objectId.test(postId) || !objectId.test(commentId)) return notFound('Comment not found.');
 
-  // The comment DELETE response omits its parent. Verify membership before using the
-  // supplied post ID for invalidation. Nest enforces comment ownership on DELETE.
-  const post = await serverApiFetch<Pick<PostDetail, 'comments'>>(`/api/posts/${postId}`);
-  if (post.error) return post.error;
-  if (!post.data?.comments.some((item) => item.id === commentId)) return notFound('Comment not found.');
+  // Nest enforces ownership. Its DELETE response omits the parent ID, so check membership first.
+  const post = await blogRequest<Pick<PostDetail, 'comments'>>(`/api/posts/${postId}`, {
+    cache: 'no-store',
+  });
+  if (!post.ok) return post.error;
+  if (!post.data.comments.some((item) => item.id === commentId.toLowerCase()))
+    return notFound('Comment not found.');
 
-  const deletion = await serverApiFetch(`/api/comments/${commentId}`, { method: 'DELETE' });
-  if (deletion.error) return deletion.error;
-
-  revalidatePath(`/blog/${postId}`);
+  const deletion = await blogRequest(`/api/comments/${commentId}`, { method: 'DELETE' });
+  if (!deletion.ok) return deletion.error;
+  await revalidateBlogPost(postId, { kind: 'comment-deleted', commentId }).catch(() => false);
   return null;
 }
