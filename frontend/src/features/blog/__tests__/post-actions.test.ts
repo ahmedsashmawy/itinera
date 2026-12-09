@@ -1,12 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { revalidatePath } from 'next/cache';
-import { serverApiFetch } from '@/lib/api/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deletePost, refreshPostPhotos, savePost, savePostItinerary } from '../post-actions';
+import { revalidateBlogPost } from '../post-revalidation';
 
-vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/lib/api/server', () => ({ serverApiFetch: vi.fn() }));
-vi.mock('../author-session', () => ({ requireBlogAuthor: vi.fn(async () => ({ id: 'author' })) }));
-
+vi.mock('../post-revalidation', () => ({ revalidateBlogPost: vi.fn() }));
+const fetchMock = vi.fn<typeof fetch>();
+const invalidate = vi.mocked(revalidateBlogPost);
 const id = 'a'.repeat(24);
 const itineraryId = 'b'.repeat(24);
 const input = {
@@ -15,93 +13,136 @@ const input = {
   tags: ['cairo'],
   status: 'draft' as const,
 };
+const expired = {
+  statusCode: 401,
+  error: 'AUTH_REQUIRED',
+  message: 'Please sign in.',
+  details: [],
+};
 
-describe('authoring mutations', () => {
-  beforeEach(() => vi.clearAllMocks());
+function json(data: unknown, status = 200) {
+  return Response.json(data, { status });
+}
 
-  it('creates drafts and refreshes the public detail and author page', async () => {
-    vi.mocked(serverApiFetch).mockResolvedValue({ ok: true, status: 201, data: { id }, error: null });
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.stubGlobal('fetch', fetchMock);
+  invalidate.mockResolvedValue(true);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('browser authoring mutations', () => {
+  it('refreshes an expired access cookie and retries the same draft once through the shared browser transport', async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(expired, 401))
+      .mockResolvedValueOnce(json({}))
+      .mockResolvedValueOnce(json({ id }, 201));
     await expect(savePost(null, input)).resolves.toEqual({ ok: true, data: { id } });
-    expect(serverApiFetch).toHaveBeenCalledWith(
-      '/api/posts',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify(input),
-      }),
-    );
-    expect(revalidatePath).toHaveBeenCalledWith(`/blog/${id}`);
-    expect(revalidatePath).toHaveBeenCalledWith('/authors/author');
+    const create = expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify(input),
+      credentials: 'include',
+    });
+    expect(fetchMock.mock.calls).toEqual([
+      ['/api/posts', create],
+      ['/api/auth/refresh', { method: 'POST', credentials: 'include' }],
+      ['/api/posts', create],
+    ]);
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(id, { kind: 'saved' });
   });
 
-  it('edits the same post and returns backend validation errors for inline display', async () => {
+  it('returns the exhausted 401 to the form when refresh cannot restore its session', async () => {
+    fetchMock.mockResolvedValueOnce(json(expired, 401)).mockResolvedValueOnce(json(expired, 401));
+    await expect(savePost(id, input)).resolves.toEqual({ ok: false, error: expired });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('keeps validation details for inline errors without cache invalidation', async () => {
     const error = {
       statusCode: 400,
       error: 'VALIDATION_FAILED',
       message: 'Validation failed.',
       details: [{ field: 'body', issue: 'Required' }],
     };
-    vi.mocked(serverApiFetch).mockResolvedValue({ ok: false, status: 400, data: null, error });
+    fetchMock.mockResolvedValueOnce(json(error, 400));
     await expect(savePost(id, input)).resolves.toEqual({ ok: false, error });
-    expect(serverApiFetch).toHaveBeenCalledWith(
+    expect(fetchMock).toHaveBeenCalledWith(
       `/api/posts/${id}`,
       expect.objectContaining({ method: 'PATCH' }),
     );
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it('includes the selected itinerary on create and keeps later text edits independent', async () => {
-    vi.mocked(serverApiFetch).mockResolvedValue({ ok: true, status: 200, data: { id }, error: null });
+  it('includes the chosen itinerary on create and keeps later text edits independent', async () => {
+    fetchMock.mockResolvedValueOnce(json({ id })).mockResolvedValueOnce(json({ id }));
     await savePost(null, input, itineraryId);
-    expect(serverApiFetch).toHaveBeenCalledWith(
+    await savePost(id, input, itineraryId);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
       '/api/posts',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ ...input, itineraryId }) }),
     );
-    await savePost(id, input, itineraryId);
-    expect(serverApiFetch).toHaveBeenCalledWith(
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
       `/api/posts/${id}`,
       expect.objectContaining({ method: 'PATCH', body: JSON.stringify(input) }),
     );
   });
 
-  it.each([itineraryId, null])('saves and revalidates a confirmed attachment change to %s', async (choice) => {
-    vi.mocked(serverApiFetch).mockResolvedValue({
-      ok: true, status: 200, data: { itineraryId: choice }, error: null,
+  it.each([itineraryId, null])('saves the attachment change to %s', async (choice) => {
+    fetchMock.mockResolvedValueOnce(json({ itineraryId: choice }));
+    await expect(savePostItinerary(id, choice)).resolves.toEqual({
+      ok: true,
+      data: { itineraryId: choice },
     });
-    await expect(savePostItinerary(id, choice)).resolves.toEqual({ ok: true, data: { itineraryId: choice } });
-    expect(serverApiFetch).toHaveBeenCalledWith(
+    expect(fetchMock).toHaveBeenCalledWith(
       `/api/posts/${id}/itinerary`,
       expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ itineraryId: choice }) }),
     );
-    expect(revalidatePath).toHaveBeenCalledWith(`/blog/${id}`);
-    expect(revalidatePath).toHaveBeenCalledWith('/authors/author');
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(id, { kind: 'saved' });
   });
 
-  it('returns inaccessible itinerary or post errors without refreshing the public detail', async () => {
-    const error = { statusCode: 404, error: 'NOT_FOUND', message: 'Itinerary not found.', details: [] };
-    vi.mocked(serverApiFetch).mockResolvedValue({ ok: false, status: 404, data: null, error });
+  it('returns a missing itinerary without invalidating the post', async () => {
+    const error = {
+      statusCode: 404,
+      error: 'NOT_FOUND',
+      message: 'Itinerary not found.',
+      details: [],
+    };
+    fetchMock.mockResolvedValueOnce(json(error, 404));
     await expect(savePostItinerary(id, itineraryId)).resolves.toEqual({ ok: false, error });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 
-  it('rejects invalid itinerary identifiers before creating or changing a post', async () => {
+  it('keeps committed creates, attachments and deletes successful when cache refresh fails', async () => {
+    invalidate.mockRejectedValue(new Error('Cache unavailable'));
+    fetchMock
+      .mockResolvedValueOnce(json({ id }, 201))
+      .mockResolvedValueOnce(json({ itineraryId }))
+      .mockResolvedValueOnce(json({ success: true }));
+    await expect(savePost(null, input)).resolves.toEqual({ ok: true, data: { id } });
+    await expect(savePostItinerary(id, itineraryId)).resolves.toEqual({
+      ok: true,
+      data: { itineraryId },
+    });
+    await expect(deletePost(id)).resolves.toEqual({ ok: true, data: null });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(invalidate).toHaveBeenLastCalledWith(id, { kind: 'deleted' });
+  });
+
+  it('lets an already-completed photo change report a delayed gallery refresh separately', async () => {
+    invalidate.mockResolvedValueOnce(false);
+    await expect(refreshPostPhotos(id)).rejects.toThrow('gallery could not be refreshed');
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith(id, { kind: 'saved' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid identifiers before dispatch', async () => {
     await expect(savePost(null, input, 'invalid')).rejects.toThrow('Invalid itinerary identifier');
     await expect(savePostItinerary(id, 'invalid')).rejects.toThrow('Invalid itinerary identifier');
-    expect(serverApiFetch).not.toHaveBeenCalled();
-  });
-
-  it('does not invalidate an unrelated public post on a photo callback', async () => {
-    vi.mocked(serverApiFetch).mockResolvedValue({
-      ok: true,
-      status: 200,
-      data: { author: { id: 'another-user' } },
-      error: null,
-    });
-    await refreshPostPhotos(id);
-    expect(revalidatePath).not.toHaveBeenCalled();
-  });
-
-  it('rejects invalid post identifiers before dispatching a deletion', async () => {
     await expect(deletePost('../mine')).rejects.toThrow('Invalid post identifier');
-    expect(serverApiFetch).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });
