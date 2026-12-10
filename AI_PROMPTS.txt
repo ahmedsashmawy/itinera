@@ -807,3 +807,13 @@ How should I build an airline-moderator desk whose server guard resolves the sig
 
 How the output was used:
 Added the three SSR routes under /moderator/airline with cached auth, a client profile workspace for the airline fields, logo upload and deletion, baggage policy and refund tiers, a fleet manager with flight and cabin dialogs, a two-step cancellation dialog, and a passenger manifest with occupancy bars and a credentialed CSV download. Wall-clock values are converted through each airport's IANA zone with Intl, the flight-time hint and duration are computed from the UTC instants rather than the local clocks, and cabin capacity errors are mapped onto the edited row. Verified with typecheck, lint, the frontend test suite and a production build, plus Playwright runs at 390, 768 and 1280 pixels in Light and Dark with zero horizontal overflow.
+
+Date: 2026-12-11
+Student: Ali
+Related Requirement: FLT-27, GEN-06, GEN-11
+
+Prompt:
+How should a confirmed flight booking be changed to another flight on the same route and cabin, covering same-fare swaps, lower-fare refunds and higher-fare Stripe settlement inline without leaving the booking detail page?
+
+How the output was used:
+Added a client flight-change drawer with a URL-locked route and passenger composition, airport-local replacement options, fare-delta previews and all three PATCH response branches; the higher-fare path mounts Stripe Elements inline, polls the server after confirmation, and never calls the checkout or payment-creation routes. Pure helpers cover payload shape, outcome classification, error mapping and payment polling, with unit tests and Playwright checks for every fare path at 390, 768 and 1280 pixels in light and dark.
