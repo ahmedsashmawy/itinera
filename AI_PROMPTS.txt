@@ -817,3 +817,13 @@ How should a confirmed flight booking be changed to another flight on the same r
 
 How the output was used:
 Added a client flight-change drawer with a URL-locked route and passenger composition, airport-local replacement options, fare-delta previews and all three PATCH response branches; the higher-fare path mounts Stripe Elements inline, polls the server after confirmation, and never calls the checkout or payment-creation routes. Pure helpers cover payload shape, outcome classification, error mapping and payment polling, with unit tests and Playwright checks for every fare path at 390, 768 and 1280 pixels in light and dark.
+
+Date: 2026-12-11
+Student: Deema
+Related Requirement: FLT-28
+
+Prompt:
+How should I add the FLT-28 seat-map picker for a traveller's flight booking, with a per-segment cabin map, infant exclusion, and a round-trip-safe seat-assignment payload?
+
+How the output was used:
+Added a client SeatMapPicker that loads each active segment's cabin seat map, marks assigned seats unavailable, excludes infants with a clear explanation, sends the active segment's cabinId on PATCH, handles 401, 409 DUPLICATE, 400 VALIDATION_FAILED and 409 FLIGHT_NOT_BOOKABLE, and refreshes the server-rendered passenger table through the SeatMapSlot wrapper. Added Vitest coverage for infant exclusion, round-trip payload accuracy, occupied-seat disabling and duplicate conflicts, and verified typecheck, lint, tests, build and responsive Light/Dark checks at 390, 768 and 1280px.
