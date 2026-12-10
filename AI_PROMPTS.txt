@@ -721,6 +721,26 @@ Added frontend/src/app/itineraries/[id]/edit (page, loading, error) and the edit
 
 Date: 2026-12-08
 Student: Fares Yasser
+Related Requirement: HTL-11, HTL-12, HTL-15, HTL-16, HTL-18
+
+Prompt:
+How do I build a server-rendered /hotels search page in Next.js 16 whose URL state (city or country, stay dates, guests, rooms, price range, minimum rating, sort) maps directly onto GET /api/hotels/search, and a booking panel that lets a user pick several rooms, set adults and child ages per room, and send a hold the backend accepts?
+
+How the output was used:
+Used the nuqs parsers shared by the page and the search form, the validation helpers (city or country required, check-out after check-in, minimum price not above maximum), and the panel structure with per-room guest rules (childAges always sent, at least one adult, room occupancy) plus handling for the guest login redirect, EMAIL_NOT_VERIFIED and ROOM_UNAVAILABLE. I checked the request and response shapes against the backend DTOs and kept Vitest tests for the rules and the hold request.
+
+Date: 2026-12-08
+Student: Fares Yasser
+Related Requirement: HTL-11, HTL-16, GEN-02
+
+Prompt:
+How can I show backend VALIDATION_FAILED field errors such as rooms[0].adults on a booking panel whose selection lives in React state, using our FormErrorSummary and applyApiErrors, and how do I block a past check-in from the /hotels URL on the server without rejecting a date that is still today in the hotel's time zone?
+
+How the output was used:
+Added a react-hook-form instance shaped like the booking DTO that only receives server errors, linked them from FormErrorSummary while keeping the room highlighting, and compared the server-side check against the calendar date at UTC-12. Added a test for each case.
+
+Date: 2026-12-08
+Student: Fares Yasser
 Related Requirement: HTL-17, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24
 
 Prompt:
@@ -728,6 +748,16 @@ How do I build the traveler's hotel reservation screens in Next.js 16: a booking
 
 How the output was used:
 Used the suggested split into SSR route pages (session guard, not found for other users' bookings, a notice for the wrong role) and client islands, a small model module for the response types and rules (PATCH sends only changed fields, comment null clears it, an unchanged form sends nothing, hold seconds left, hotel-moderator check), and nuqs URL filters for the reservation table with stacked cards on phones. I checked every response shape against the backend booking, reservation and review views, found the user's review by bookingId in the hotel review list because no direct endpoint exists, and kept Vitest tests for the rules, the tab, the cancel flow, review CRUD and the reviews section.
+
+Date: 2026-12-09
+Student: Fares Yasser
+Related Requirement: HTL-11, HTL-15, HTL-16
+
+Prompt:
+How should the search form and the booking panel handle a stay longer than the backend's 92-night limit, and how do I tell the user about a selected room with missing guest details when that room is on another page of the room list?
+
+How the output was used:
+Added a MAX_STAY_NIGHTS check to the search validation and to the panel (no room request for a stay that is too long), listed off-page rooms with their problem in the summary alert, and enabled the reduced-motion preference on the guest counter animation. Added tests for the night limit.
 
 Date: 2026-12-09
 Student: Fares Yasser
