@@ -41,7 +41,7 @@ import { formatMoney } from '@/lib/format/money';
 import { useAuth } from '@/lib/auth/auth-context';
 import { useTheme } from '@/lib/theme/theme-context';
 import { cn } from '@/lib/utils';
-import { cabinClassLabel, formatBookingTimestamp } from './booking-format';
+import { cabinClassLabel, formatBookingTimestamp, refundStatusLabel } from './booking-format';
 import {
   buildChangePayload,
   buildChangeSearchQuery,
@@ -74,9 +74,11 @@ function formatSignedMoney(amountMinor: number): string {
 function InlinePaymentForm({
   intent,
   onSucceeded,
+  busyRef,
 }: {
   intent: PaymentOutcome;
   onSucceeded: () => void;
+  busyRef: { current: boolean };
 }) {
   const { resolvedTheme } = useTheme();
   const [stripe, setStripe] = useState<Stripe | null | undefined>(undefined);
@@ -122,7 +124,7 @@ function InlinePaymentForm({
         appearance: { theme: resolvedTheme === 'dark' ? 'night' : 'stripe' },
       }}
     >
-      <FareDifferenceForm intent={intent} onSucceeded={onSucceeded} />
+      <FareDifferenceForm intent={intent} onSucceeded={onSucceeded} busyRef={busyRef} />
     </Elements>
   );
 }
@@ -130,21 +132,22 @@ function InlinePaymentForm({
 function FareDifferenceForm({
   intent,
   onSucceeded,
+  busyRef,
 }: {
   intent: PaymentOutcome;
   onSucceeded: () => void;
+  busyRef: { current: boolean };
 }) {
   const stripe = useStripe();
   const elements = useElements();
-  const confirming = useRef(false);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
 
   async function pay(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!stripe || !elements || !ready || confirming.current) return;
-    confirming.current = true;
+    if (!stripe || !elements || !ready || busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     setError('');
     try {
@@ -170,7 +173,7 @@ function FareDifferenceForm({
     } catch {
       setError('Could not confirm the payment. Check the booking shortly.');
     } finally {
-      confirming.current = false;
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -307,7 +310,13 @@ export function FlightChangeDrawer({
   const [departureDate, setDepartureDate] = useState(() =>
     localDateIso(first?.departureUtc ?? new Date().toISOString(), first?.departureTimeZone ?? 'UTC'),
   );
-  const [returnDate, setReturnDate] = useState('');
+  const [returnDate, setReturnDate] = useState(() => {
+    const second = booking.segments[1];
+    return roundTrip && second?.departureUtc
+      ? localDateIso(second.departureUtc, second.departureTimeZone ?? 'UTC')
+      : '';
+  });
+  const paymentBusyRef = useRef(false);
   const [results, setResults] = useState<FlightSearchResponse | null>(null);
   const [outbound, setOutbound] = useState<ChangeSelection | null>(null);
   const [inbound, setInbound] = useState<ChangeSelection | null>(null);
@@ -366,7 +375,7 @@ export function FlightChangeDrawer({
       } else if (outcome.kind === 'refund') {
         toast.success(
           `Flight changed. New total ${formatMoney(outcome.totalMinor, 'USD')}${
-            outcome.refundStatus ? ` · refund status ${outcome.refundStatus}` : ''
+            outcome.refundStatus ? ` · ${refundStatusLabel(outcome.refundStatus)}` : ''
           }.`,
         );
         setSettled(outcome);
@@ -401,7 +410,11 @@ export function FlightChangeDrawer({
     <Sheet
       open={open}
       onOpenChange={(next) => {
-        if (!submitting && !intent) setOpen(next);
+        if (submitting || paymentBusyRef.current) return;
+        // Closing an unpaid fare difference should reveal the server-rendered
+        // changePending banner instead of trapping the traveller in the sheet.
+        if (!next && intent) router.refresh();
+        setOpen(next);
       }}
     >
       <div className="flex flex-col gap-1">
@@ -455,7 +468,11 @@ export function FlightChangeDrawer({
           )}
         </div>
 
-        <Button type="button" onClick={search} disabled={searching || !departureDate}>
+        <Button
+          type="button"
+          onClick={search}
+          disabled={searching || !departureDate || (roundTrip && !returnDate)}
+        >
           <MagnifyingGlassIcon data-icon="inline-start" aria-hidden="true" />
           {searching ? 'Searching…' : 'Find replacement flights'}
         </Button>
@@ -536,7 +553,7 @@ export function FlightChangeDrawer({
                 <p>New total {formatMoney(settled.totalMinor, 'USD')}.</p>
                 {settled.kind === 'refund' && settled.refundId && (
                   <p>
-                    {settled.refundStatus ?? 'Refund pending'} · reference{' '}
+                    {refundStatusLabel(settled.refundStatus)} · reference{' '}
                     <span className="font-mono text-xs">{settled.refundId}</span>
                   </p>
                 )}
@@ -560,7 +577,11 @@ export function FlightChangeDrawer({
                   {formatMoney(intent.newTotalMinor ?? booking.totalMinor, 'USD')}. Seats are held
                   until {formatBookingTimestamp(intent.expiresAt)}.
                 </p>
-                <InlinePaymentForm intent={intent} onSucceeded={paymentSucceeded} />
+                <InlinePaymentForm
+                  intent={intent}
+                  onSucceeded={paymentSucceeded}
+                  busyRef={paymentBusyRef}
+                />
               </section>
             )}
           </div>
