@@ -523,6 +523,16 @@ Moved the ImageUploadField batch reset into finally, switched the bell query to 
 
 Date: 2026-12-08
 Student: Ghamry
+Related Requirement: ACC-17, GEN-03, GEN-04, GEN-07, GEN-09, GEN-10
+
+Prompt:
+How should I build read-only booking and audit-log tables with server-side filters and pagination, plus a report queue with status tabs, confirm-gated decisions and direct content moderation, each with loading and error boundaries?
+
+How the output was used:
+Added frontend/src/app/admin/{bookings,reports,audit-logs}/** and reusable features under frontend/src/features/admin. Kept report status tabs omitting status for open (never ?status=), validated actorId as 24-hex, used the _id key convention, formatMoney for totals and formatInTimeZone for dates, and reused ConfirmDialog, EmptyState, KiboDataTable, PaginationBar and the shadcn Table primitives. Verified typecheck, lint, 56 Vitest tests and next build all exit 0.
+
+Date: 2026-12-08
+Student: Ghamry
 Related Requirement: ACC-13, ACC-14, ACC-15, ACC-16, GEN-01, GEN-03, GEN-04, GEN-05
 
 Prompt:
@@ -650,3 +660,13 @@ How should I fix an admin guard that redirects signed-in users past the password
 
 How the output was used:
 Wrapped requireAdmin in React.cache with a configurable return path and mustChangePassword redirect, taught /notifications to distinguish 401, 403 and 5xx, restricted moderator provider loading to active providers with retry and reset-on-type-change, added Clear filters recovery and /admin/accounts loading and error boundaries, and added focused Vitest coverage while keeping typecheck, lint, tests and build green.
+
+Date: 2026-12-10
+Student: Ghamry
+Related Requirement: ACC-17, GEN-04, GEN-07, GEN-10
+
+Prompt:
+How should I remove duplicated admin helpers after the shared guard lands, surface every failed report decision, keep pagination controls from navigating at the boundaries, and preserve a content-type filter across report status tabs?
+
+How the output was used:
+Reused the shared requireAdmin guard, query helpers, AdminRouteError and PagedResponse; removed the duplicate guards and paged type; made Dismiss errors always toast and trimmed direct content IDs; added the targetType filter with status-link preservation, disabled boundary pagination buttons, datetime audit timestamps, stale-filter-form and Clear filters recovery, and Vitest coverage for the report table and pagination.
