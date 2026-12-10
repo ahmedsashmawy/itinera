@@ -69,17 +69,24 @@ export default async function AdminOverviewPage({
   const params = await searchParams;
   const from = firstParam(params.from);
   const to = firstParam(params.to);
-  const analyticsQuery = buildQuery({
-    from: isoBound(from, false),
-    to: isoBound(to, true),
-  });
+  // YYYY-MM-DD strings compare lexicographically. An inverted range would make
+  // the backend reject the request and used to unmount the period controls.
+  const rangeError = Boolean(from && to && from > to);
+  const analyticsQuery = rangeError
+    ? ''
+    : buildQuery({
+        from: isoBound(from, false),
+        to: isoBound(to, true),
+      });
 
   const [accounts, reports, bookings, audit, analytics] = await Promise.all([
     serverApiFetch<PagedRows<unknown>>('/api/admin/accounts?page=1'),
     serverApiFetch<PagedRows<unknown>>('/api/admin/reports?page=1'),
     serverApiFetch<PagedRows<unknown>>('/api/admin/bookings?page=1'),
     serverApiFetch<PagedRows<unknown>>('/api/admin/audit-logs?page=1'),
-    serverApiFetch<AnalyticsView>(`/api/admin/analytics${analyticsQuery}`),
+    rangeError
+      ? Promise.resolve(null)
+      : serverApiFetch<AnalyticsView>(`/api/admin/analytics${analyticsQuery}`),
   ]);
 
   const counts = {
@@ -126,13 +133,21 @@ export default async function AdminOverviewPage({
           );
         })}
       </div>
-      {analytics.ok && analytics.data ? (
-        <AdminAnalytics analytics={analytics.data} from={from} to={to} />
-      ) : (
-        <div role="status" className="rounded-xl border border-border bg-card p-5 text-sm text-muted-foreground">
-          Analytics are unavailable right now. The rest of the console is unaffected.
-        </div>
-      )}
+      <AdminAnalytics
+        key={`${from}:${to}`}
+        analytics={analytics?.ok && analytics.data ? analytics.data : null}
+        from={from}
+        to={to}
+        rangeError={
+          rangeError ? 'The start date must be on or before the end date.' : undefined
+        }
+        errorMessage={
+          analytics && !analytics.ok
+            ? (analytics.error?.message ??
+              'Analytics are unavailable right now. The rest of the console is unaffected.')
+            : undefined
+        }
+      />
       <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-subtle/60 px-4 py-3 text-sm text-muted-foreground">
         <BuildingsIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
         Provider creation dialogs are enabled as their moderator lanes merge.
