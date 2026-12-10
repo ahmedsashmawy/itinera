@@ -797,3 +797,13 @@ How should the shared /bookings hub and the flight-booking detail route render g
 
 How the output was used:
 Built both routes SSR-first with URL-backed tab, group and page state, standalone booking types so the branch compiles before the search-wave PR, explicit fallback slots for the unmerged partners, a blob-based PDF download and a ConfirmDialog that shows the { confirm: false } refund breakdown before sending { confirm: true }. Added param and display-label unit tests and verified the routes at 390/768/1280 px in light and dark.
+
+Date: 2026-12-10
+Student: Deema
+Related Requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-29, FLT-30, GEN-06
+
+Prompt:
+How should I build an airline-moderator desk whose server guard resolves the signed-in moderator's airline, where the profile page edits that airline plus its optional logo and baggage and cancellation policies, the fleet page creates and edits flights from each airport's IANA zone, manages cabin capacity and prices, and cancels a flight through a preview-then-confirm endpoint, and the manifest lists each booking with its passengers, seats and cabin availability and streams the CSV export?
+
+How the output was used:
+Added the three SSR routes under /moderator/airline with cached auth, a client profile workspace for the airline fields, logo upload and deletion, baggage policy and refund tiers, a fleet manager with flight and cabin dialogs, a two-step cancellation dialog, and a passenger manifest with occupancy bars and a credentialed CSV download. Wall-clock values are converted through each airport's IANA zone with Intl, the flight-time hint and duration are computed from the UTC instants rather than the local clocks, and cabin capacity errors are mapped onto the edited row. Verified with typecheck, lint, the frontend test suite and a production build, plus Playwright runs at 390, 768 and 1280 pixels in Light and Dark with zero horizontal overflow.
