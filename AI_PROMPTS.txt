@@ -710,15 +710,6 @@ How should I stop an inverted analytics date range from locking the period contr
 How the output was used:
 Validated start <= end on both the server page and in the form, skipped the analytics request for an inverted range, kept AdminAnalytics mounted with an inline error when data is unavailable, synced its inputs from the URL via a keyed remount, fixed the partial-period label to use from || to, and added Vitest coverage while keeping typecheck, lint, tests and build green.
 
-Date: 2026-12-10
-Student: Deema
-Related Requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-29, FLT-30, GEN-06
-
-Prompt:
-How should I build an airline-moderator desk whose server guard resolves the signed-in moderator's airline, where the profile page edits that airline plus its optional logo and baggage and cancellation policies, the fleet page creates and edits flights from each airport's IANA zone, manages cabin capacity and prices, and cancels a flight through a preview-then-confirm endpoint, and the manifest lists each booking with its passengers, seats and cabin availability and streams the CSV export?
-
-How the output was used:
-Added the three SSR routes under /moderator/airline with cached auth, a client profile workspace for the airline fields, logo upload and deletion, baggage policy and refund tiers, a fleet manager with flight and cabin dialogs, a two-step cancellation dialog, and a passenger manifest with occupancy bars and a credentialed CSV download. Wall-clock values are converted through each airport's IANA zone with Intl, the flight-time hint and duration are computed from the UTC instants rather than the local clocks, and cabin capacity errors are mapped onto the edited row. Verified with typecheck, lint, the frontend test suite and a production build, plus Playwright runs at 390, 768 and 1280 pixels in Light and Dark with zero horizontal overflow.
 Date: 2026-12-09
 Student: Tala
 Related Requirement: ITN-01, ITN-05, ITN-07, ITN-08, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-25, ITN-26
@@ -778,3 +769,13 @@ Why does the date-range filter on the moderator reservations page never apply wh
 
 How the output was used:
 Kept the half-picked range in local state, synced from the URL when the picker opens, and wrote from and to to the URL only once both are chosen; one-sided ?from= or ?to= filters now show their own label. URL dates are checked as real calendar days before the backend request, the review form shows a toast before it closes on NOT_FOUND or FORBIDDEN, and the hotel's time-zone label is taken from the check-in date. Added Vitest tests for two-click range selection, the date check and the review toast.
+
+Date: 2026-12-10
+Student: Deema
+Related Requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-29, FLT-30, GEN-06
+
+Prompt:
+How should I build an airline-moderator desk whose server guard resolves the signed-in moderator's airline, where the profile page edits that airline plus its optional logo and baggage and cancellation policies, the fleet page creates and edits flights from each airport's IANA zone, manages cabin capacity and prices, and cancels a flight through a preview-then-confirm endpoint, and the manifest lists each booking with its passengers, seats and cabin availability and streams the CSV export?
+
+How the output was used:
+Added the three SSR routes under /moderator/airline with cached auth, a client profile workspace for the airline fields, logo upload and deletion, baggage policy and refund tiers, a fleet manager with flight and cabin dialogs, a two-step cancellation dialog, and a passenger manifest with occupancy bars and a credentialed CSV download. Wall-clock values are converted through each airport's IANA zone with Intl, the flight-time hint and duration are computed from the UTC instants rather than the local clocks, and cabin capacity errors are mapped onto the edited row. Verified with typecheck, lint, the frontend test suite and a production build, plus Playwright runs at 390, 768 and 1280 pixels in Light and Dark with zero horizontal overflow.

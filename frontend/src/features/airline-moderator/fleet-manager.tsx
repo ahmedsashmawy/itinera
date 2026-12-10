@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useQueryStates } from 'nuqs';
 import {
   AirplaneTiltIcon,
   PencilSimpleIcon,
@@ -29,6 +30,7 @@ import { PaginationBar } from '@/components/shared/pagination-bar';
 import { CancelFlightDialog } from './cancel-flight-dialog';
 import { CabinManagerDialog } from './cabin-manager-dialog';
 import { FlightFormDialog } from './flight-form-dialog';
+import { fleetParsers, normalizeFleetStatus } from './fleet-search-params';
 import type {
   AirlineProfile,
   CabinClass,
@@ -65,7 +67,16 @@ export interface FleetManagerProps {
 /** FLT-03 / FLT-04 / FLT-05 / FLT-06: the moderator's own flight fleet. */
 export function FleetManager({ airline, initialFlights, initialStatus }: FleetManagerProps) {
   const [page, setPage] = React.useState(1);
-  const [status, setStatus] = React.useState<FlightStatus | ''>(initialStatus);
+  /**
+   * FLT-03: the status filter lives in `?status=`. Updates stay shallow so the
+   * loaded client table keeps its data and paging, while the address bar records
+   * the filter for reloads, shared links and Back/Forward navigation.
+   */
+  const [{ status: urlStatus }, setParams] = useQueryStates(fleetParsers, {
+    shallow: true,
+    history: 'push',
+  });
+  const status: FlightStatus | '' = normalizeFleetStatus(urlStatus);
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [cabinsId, setCabinsId] = React.useState<string | null>(null);
@@ -89,8 +100,9 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
   }, [query]);
 
   const handleStatusChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    setStatus(event.target.value as FlightStatus | '');
+    const next = normalizeFleetStatus(event.target.value);
     setPage(1);
+    void setParams({ status: next || null });
   };
 
   return (

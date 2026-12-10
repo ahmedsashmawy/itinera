@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
+import type { SearchParams } from 'nuqs/server';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
 import {
   Breadcrumb,
@@ -12,6 +13,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { serverApiFetch } from '@/lib/api/server';
 import { FleetManager } from '@/features/airline-moderator/fleet-manager';
+import { loadFleetParams, normalizeFleetStatus } from '@/features/airline-moderator/fleet-search-params';
 import { requireAirlineModerator } from '@/features/airline-moderator/server-auth';
 import type {
   AirlineProfile,
@@ -25,19 +27,16 @@ export const metadata: Metadata = {
   title: 'Flights & bookings',
 };
 
-const VALID_STATUSES = new Set<FlightStatus>(['scheduled', 'departed', 'cancelled']);
-
 export default async function AirlineFlightsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   const moderator = await requireAirlineModerator();
   if (!moderator) return null;
 
-  const { status: rawStatus } = await searchParams;
-  const status: FlightStatus | '' =
-    rawStatus && VALID_STATUSES.has(rawStatus as FlightStatus) ? (rawStatus as FlightStatus) : '';
+  const { status: rawStatus } = await loadFleetParams(searchParams);
+  const status: FlightStatus | '' = normalizeFleetStatus(rawStatus);
 
   const [airlineResult, flightsResult] = await Promise.all([
     serverApiFetch<AirlineProfile>(`/api/airlines/${encodeURIComponent(moderator.providerId)}`),

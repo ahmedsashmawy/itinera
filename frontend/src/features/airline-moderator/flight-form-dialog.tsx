@@ -126,6 +126,19 @@ export function FlightFormDialog({
     return map;
   }, [airportsQuery.data]);
 
+  /**
+   * A zone from the loaded airport list, or — in edit mode — the zone the
+   * backend already stored for this flight, so the duration hint and the UTC
+   * arrival check work before `/api/airports` finishes loading. The fallback
+   * only applies while the airport is still the flight's original one.
+   */
+  const zoneFor = React.useCallback(
+    (airportId: string, originalAirportId?: string, originalZone?: string): string | undefined =>
+      airportZones.get(airportId) ??
+      (mode === 'edit' && originalZone && airportId === originalAirportId ? originalZone : undefined),
+    [airportZones, mode],
+  );
+
   const defaults = React.useMemo<FlightValues>(
     () => ({
       flightNumber: flight?.flightNumber ?? '',
@@ -162,8 +175,12 @@ export function FlightFormDialog({
   const departureLocal = form.watch('departureLocal');
   const arrivalLocal = form.watch('arrivalLocal');
 
-  const departureZone = airportZones.get(departureAirportId);
-  const arrivalZone = airportZones.get(arrivalAirportId);
+  const departureZone = zoneFor(
+    departureAirportId,
+    flight?.departureAirportId,
+    flight?.departureTimeZone,
+  );
+  const arrivalZone = zoneFor(arrivalAirportId, flight?.arrivalAirportId, flight?.arrivalTimeZone);
   const localDuration = durationLabel(
     departureLocal,
     departureZone,
@@ -178,8 +195,16 @@ export function FlightFormDialog({
   const onSubmit = async (values: FlightValues) => {
     setBannerError(null);
 
-    const departureZoneValue = airportZones.get(values.departureAirportId);
-    const arrivalZoneValue = airportZones.get(values.arrivalAirportId);
+    const departureZoneValue = zoneFor(
+      values.departureAirportId,
+      flight?.departureAirportId,
+      flight?.departureTimeZone,
+    );
+    const arrivalZoneValue = zoneFor(
+      values.arrivalAirportId,
+      flight?.arrivalAirportId,
+      flight?.arrivalTimeZone,
+    );
     if (departureZoneValue && arrivalZoneValue) {
       if (
         !arrivalAfterDeparture(

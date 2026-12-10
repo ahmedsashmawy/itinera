@@ -32,6 +32,9 @@ export default async function FlightBookingsPage({
   if (!moderator) return null;
 
   const { id } = await params;
+  // The flights service validates the id as a Mongo ObjectId and answers 400
+  // for anything else; a malformed link is a missing page, not a server error.
+  if (!/^[0-9a-f]{24}$/i.test(id)) notFound();
   const encodedId = encodeURIComponent(id);
 
   const [bookingsResult, flightResult] = await Promise.all([
@@ -39,7 +42,7 @@ export default async function FlightBookingsPage({
     serverApiFetch<FlightDetail>(`/api/flights/${encodedId}`),
   ]);
 
-  if (bookingsResult.status === 404) notFound();
+  if (bookingsResult.status === 404 || bookingsResult.status === 400) notFound();
 
   const denied = bookingsResult.status === 403;
   const flight = flightResult.data;
