@@ -620,3 +620,13 @@ How can a blog save or deletion retry after access-cookie expiry, invalidate the
 
 How the output was used:
 Reworked client mutations to use the shared refresh-aware API, separated authenticated cache invalidation from writes, and added regression coverage for editor state and partial saves.
+
+Date: 2026-12-10
+Student: Ali
+Related Requirement: FLT-23, FLT-25, FLT-26, GEN-03, GEN-11
+
+Prompt:
+How should the shared /bookings hub and the flight-booking detail route render grouped trips, a downloadable e-ticket and a two-call tier-refund cancellation while P3's seat picker and P6's hotel tab are still unmerged?
+
+How the output was used:
+Built both routes SSR-first with URL-backed tab, group and page state, standalone booking types so the branch compiles before the search-wave PR, explicit TODO(P3)/TODO(P6) fallback slots, a blob-based PDF download and a ConfirmDialog that shows the { confirm: false } refund breakdown before sending { confirm: true }. Added param and display-label unit tests and verified the routes at 390/768/1280 px in light and dark.
