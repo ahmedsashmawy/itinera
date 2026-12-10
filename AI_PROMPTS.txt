@@ -739,6 +739,16 @@ How can I show backend VALIDATION_FAILED field errors such as rooms[0].adults on
 How the output was used:
 Added a react-hook-form instance shaped like the booking DTO that only receives server errors, linked them from FormErrorSummary while keeping the room highlighting, and compared the server-side check against the calendar date at UTC-12. Added a test for each case.
 
+Date: 2026-12-08
+Student: Fares Yasser
+Related Requirement: HTL-17, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24
+
+Prompt:
+How do I build the traveler's hotel reservation screens in Next.js 16: a bookings tab grouped as upcoming, past and cancelled, a reservation page that shows a pending hold countdown, previews the tier refund with { confirm: false } before cancelling the whole reservation, and lets the user create, edit and delete one review of a completed stay, plus a public reviews list and a hotel moderator's reservation table with status and date filters?
+
+How the output was used:
+Used the suggested split into SSR route pages (session guard, not found for other users' bookings, a notice for the wrong role) and client islands, a small model module for the response types and rules (PATCH sends only changed fields, comment null clears it, an unchanged form sends nothing, hold seconds left, hotel-moderator check), and nuqs URL filters for the reservation table with stacked cards on phones. I checked every response shape against the backend booking, reservation and review views, found the user's review by bookingId in the hotel review list because no direct endpoint exists, and kept Vitest tests for the rules, the tab, the cancel flow, review CRUD and the reviews section.
+
 Date: 2026-12-09
 Student: Fares Yasser
 Related Requirement: HTL-11, HTL-15, HTL-16
@@ -748,3 +758,13 @@ How should the search form and the booking panel handle a stay longer than the b
 
 How the output was used:
 Added a MAX_STAY_NIGHTS check to the search validation and to the panel (no room request for a stay that is too long), listed off-page rooms with their problem in the summary alert, and enabled the reduced-motion preference on the guest counter animation. Added tests for the night limit.
+
+Date: 2026-12-09
+Student: Fares Yasser
+Related Requirement: HTL-21, HTL-22, HTL-23
+
+Prompt:
+Why does the date-range filter on the moderator reservations page never apply when react-day-picker v9 runs with mode="range", resetOnSelect and a selected value controlled by the URL, and how should impossible URL dates like 2027-02-30 and a review that can no longer be edited be handled?
+
+How the output was used:
+Kept the half-picked range in local state, synced from the URL when the picker opens, and wrote from and to to the URL only once both are chosen; one-sided ?from= or ?to= filters now show their own label. URL dates are checked as real calendar days before the backend request, the review form shows a toast before it closes on NOT_FOUND or FORBIDDEN, and the hotel's time-zone label is taken from the check-in date. Added Vitest tests for two-click range selection, the date check and the review toast.
