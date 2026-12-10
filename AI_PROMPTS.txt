@@ -779,7 +779,6 @@ How should a hotel moderator reply once to a guest review inside a client-side r
 How the output was used:
 Added a canReplyToReview rule (moderator, hotel provider, providerId equal to the review's hotelId, no reply yet) and a reply form that stays collapsed behind a button, trims the text and checks its length with zod before sending, and puts the returned review into the cached list so the reply shows at once. DUPLICATE and NOT_FOUND show a toast and reload the list; FORBIDDEN keeps the form open with a message. I reviewed the code; Vitest tests cover the rule, who sees the form, the request body, and the error cases.
 
-Date: 2026-12-10
 Student: Mohannad
 Related Requirement: HTL-01, HTL-02, HTL-03, HTL-04, HTL-05, HTL-06, HTL-08, HTL-09, HTL-10, GEN-03, GEN-16
 
@@ -788,3 +787,13 @@ Help me build the hotel moderator workspace in Next.js 16: /moderator/hotel (pro
 
 How the output was used:
 Added a shared server guard (role moderator with providerType hotel), a workspace tab bar, client forms that PATCH only changed fields, PUT the full policy with unique tier thresholds, and track uploaded image ids so new photos can be removed while older ones are explained. Room actions refresh the server data; delete and deactivate go through ConfirmDialog, delete is disabled for rooms that were reserved before, and ROOM_UNAVAILABLE conflicts list the reserved nights and references. The grid reads the backend status report directly with a sticky room column. I checked every request and response shape against the backend hotel and room DTOs, added Vitest tests for the helpers, room actions, date ranges, policies and grid, and checked the pages against a locally seeded backend at 390, 768 and 1280px in light and dark themes.
+
+Date: 2026-12-10
+Student: Ali
+Related Requirement: FLT-23, FLT-25, FLT-26, GEN-03, GEN-11
+
+Prompt:
+How should the shared /bookings hub and the flight-booking detail route render grouped trips, a downloadable e-ticket and a two-call tier-refund cancellation while the seat-picker and hotel-tab partners were still landing?
+
+How the output was used:
+Built both routes SSR-first with URL-backed tab, group and page state, standalone booking types so the branch compiles before the search-wave PR, explicit fallback slots for the unmerged partners, a blob-based PDF download and a ConfirmDialog that shows the { confirm: false } refund breakdown before sending { confirm: true }. Added param and display-label unit tests and verified the routes at 390/768/1280 px in light and dark.
