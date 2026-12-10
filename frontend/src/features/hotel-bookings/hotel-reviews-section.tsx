@@ -13,7 +13,14 @@ import { ReportContentButton } from '@/features/reports/report-content-button';
 import { apiFetch } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/auth-context';
 import { cn } from '@/lib/utils';
-import { RATING_MAX, plural, type HotelReview, type HotelReviewsPage } from './hotel-booking-model';
+import {
+  RATING_MAX,
+  canReplyToReview,
+  plural,
+  type HotelReview,
+  type HotelReviewsPage,
+} from './hotel-booking-model';
+import { ReviewReplyForm } from './review-reply-form';
 
 export interface HotelReviewsSectionProps {
   hotelId: string;
@@ -26,7 +33,8 @@ const reviewDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'nume
 /**
  * HTL-24 island mounted by P5 on `/hotels/[id]`: the hotel's average rating,
  * number of ratings and its reviews, newest first, 10 per page. The summary
- * comes from `meta` so it follows every review change.
+ * comes from `meta` so it follows every review change. HTL-26 (bonus): the
+ * hotel's own moderator can reply once to each review that has no reply yet.
  */
 export function HotelReviewsSection({ hotelId, initialRatingAvg, initialRatingCount }: HotelReviewsSectionProps) {
   const { user } = useAuth();
@@ -94,7 +102,11 @@ export function HotelReviewsSection({ hotelId, initialRatingAvg, initialRatingCo
           <ul className={cn('flex flex-col gap-3 transition-opacity', reviewsQuery.isPlaceholderData && 'opacity-60')}>
             {reviews.map((review) => (
               <li key={review.id}>
-                <ReviewCard review={review} canReport={user?.id !== review.userId} />
+                <ReviewCard
+                  review={review}
+                  canReport={user?.id !== review.userId}
+                  canReply={canReplyToReview(user, review)}
+                />
               </li>
             ))}
           </ul>
@@ -105,7 +117,7 @@ export function HotelReviewsSection({ hotelId, initialRatingAvg, initialRatingCo
   );
 }
 
-function ReviewCard({ review, canReport }: { review: HotelReview; canReport: boolean }) {
+function ReviewCard({ review, canReport, canReply }: { review: HotelReview; canReport: boolean; canReply: boolean }) {
   return (
     <article className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -127,13 +139,18 @@ function ReviewCard({ review, canReport }: { review: HotelReview; canReport: boo
       {review.comment && <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{review.comment}</p>}
       {review.reply && (
         <div className="rounded-lg border-l-2 border-primary bg-surface-subtle p-3 text-sm">
-          <p className="mb-1 inline-flex items-center gap-1.5 font-medium text-foreground">
+          <p className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-foreground">
             <ChatCircleTextIcon aria-hidden="true" className="size-4 text-primary" />
             Reply from the hotel
+            <span aria-hidden="true" className="text-muted-foreground">·</span>
+            <time dateTime={review.reply.at} className="font-mono text-xs font-normal text-muted-foreground tabular-nums">
+              {reviewDate.format(new Date(review.reply.at))}
+            </time>
           </p>
           <p className="whitespace-pre-line text-muted-foreground">{review.reply.body}</p>
         </div>
       )}
+      {canReply && <ReviewReplyForm review={review} />}
     </article>
   );
 }
