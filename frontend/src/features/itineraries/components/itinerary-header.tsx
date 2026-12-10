@@ -4,6 +4,7 @@ import {
   CaretLeftIcon,
   GlobeHemisphereWestIcon,
   LockIcon,
+  PencilSimpleIcon,
   UserCircleIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import type { CountryRow } from '@/lib/api/types';
@@ -65,14 +66,22 @@ export function ItineraryHeader({
             )}
           </p>
         </div>
-        <Badge variant={isPublic ? 'confirmed' : 'secondary'}>
-          {isPublic ? (
-            <GlobeHemisphereWestIcon className="size-3" aria-hidden="true" />
-          ) : (
-            <LockIcon className="size-3" aria-hidden="true" />
-          )}
-          {isPublic ? 'Public' : 'Private'}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={isPublic ? 'confirmed' : 'secondary'}>
+            {isPublic ? (
+              <GlobeHemisphereWestIcon className="size-3" aria-hidden="true" />
+            ) : (
+              <LockIcon className="size-3" aria-hidden="true" />
+            )}
+            {isPublic ? 'Public' : 'Private'}
+          </Badge>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/itineraries/${itinerary._id}/edit`}>
+              <PencilSimpleIcon data-icon="inline-start" aria-hidden="true" />
+              Edit
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5">

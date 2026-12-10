@@ -143,3 +143,85 @@ export interface ItineraryListPage {
   data: Itinerary[];
   meta: PageMeta;
 }
+
+/* --------------------------------------------------- editor & finder views */
+
+export interface HotelSearchResult {
+  id: string;
+  name: string;
+  cityId: string;
+  countryCode: string;
+  priceMinor: number;
+  ratingAvg: number;
+  ratingCount: number;
+  freeRoomCount: number;
+  photo?: string;
+}
+
+export interface ItineraryHotelsView {
+  groupIndex: number;
+  cityId: string;
+  checkIn: string;
+  checkOut: string;
+  data: HotelSearchResult[];
+  meta: PageMeta;
+}
+
+export interface SearchCabin {
+  cabinId: string;
+  cabinClass: string;
+  priceMinor: number;
+  available: number;
+  freeBags: number;
+  maxBagKg: number;
+}
+
+export interface SearchFlight {
+  flightId: string;
+  airlineId: string;
+  airlineName: string;
+  flightNumber: string;
+  departureAirportId: string;
+  arrivalAirportId: string;
+  departureUtc: string;
+  arrivalUtc: string;
+  durationMin: number;
+  timeZone: string;
+  arrivalTimeZone: string;
+  cabins: SearchCabin[];
+}
+
+export interface ItineraryFlightsView {
+  data: SearchFlight[];
+  meta: PageMeta;
+  returnData?: SearchFlight[];
+  returnMeta?: PageMeta;
+}
+
+export interface DayInput {
+  cityId: string;
+  notes?: string;
+}
+
+export interface ActivityInput {
+  name: string;
+  description: string;
+  time?: string;
+  costMinor?: number;
+  currency?: string;
+}
+
+export interface BudgetInput {
+  category: BudgetCategory;
+  amountMinor: number;
+  currency: string;
+}
+
+export interface TransportCostInput {
+  mode: string;
+  fromCityId: string;
+  toCityId: string;
+  amountMinor: number;
+  currency: string;
+  dayId: string;
+}
