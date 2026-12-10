@@ -41,6 +41,8 @@ import {
 } from './booking-format';
 import { CancelBookingDialog } from './cancel-booking-dialog';
 import { ETicketButton } from './e-ticket-button';
+import { FlightChangeDrawer } from './flight-change-drawer';
+import { changeBlockReasonFor } from './flight-change-logic';
 import { FlightSegmentTimeline } from './flight-segment-timeline';
 import type { FlightBookingDetail } from './my-bookings-types';
 import { SeatMapSlot } from './seat-map-slot';
@@ -88,6 +90,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
   const canDownloadTicket =
     Boolean(booking.reference) && (booking.status === 'confirmed' || booking.status === 'completed');
   const canCancel = booking.status === 'confirmed';
+  const changeBlockedReason = changeBlockReasonFor(booking);
   const isPendingPayment = booking.status === 'pending_payment';
   const counts = booking.passengerCounts;
   const passengerTotal =
@@ -136,6 +139,13 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
           <div className="flex flex-wrap items-center gap-2">
             {canDownloadTicket && (
               <ETicketButton bookingId={booking.bookingId} reference={booking.reference} />
+            )}
+            {booking.status === 'confirmed' && (
+              <FlightChangeDrawer
+                booking={booking}
+                disabled={Boolean(changeBlockedReason)}
+                reason={changeBlockedReason}
+              />
             )}
             {canCancel && (
               <CancelBookingDialog
