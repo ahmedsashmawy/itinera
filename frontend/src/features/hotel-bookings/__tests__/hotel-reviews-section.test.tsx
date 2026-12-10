@@ -1,10 +1,13 @@
 import * as React from 'react';
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UserProfile } from '@/lib/api/types';
 import { HotelReviewsSection } from '../hotel-reviews-section';
 import { TRAVELER, json, renderWithQuery } from './test-utils';
+
+const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock('sonner', () => ({ toast: toastMock }));
 
 const authState = vi.hoisted(() => ({ user: null as UserProfile | null }));
 vi.mock('@/lib/auth/auth-context', () => ({
@@ -78,5 +81,116 @@ describe('HotelReviewsSection (HTL-24)', () => {
 
     expect(await screen.findByText('No reviews yet')).toBeInTheDocument();
     expect(screen.getByText('Not rated yet')).toBeInTheDocument();
+  });
+});
+
+const HOTEL_MODERATOR: UserProfile = {
+  ...TRAVELER,
+  id: 'mod-1',
+  name: 'Hotel Desk',
+  email: 'desk@example.com',
+  role: 'moderator',
+  providerType: 'hotel',
+  providerId: 'hotel-1',
+};
+
+type FetchMock = ReturnType<typeof vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>>;
+
+function replyCalls(fetchMock: FetchMock) {
+  return fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST');
+}
+
+describe('HotelReviewsSection reply (HTL-26)', () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    toastMock.success.mockReset();
+    toastMock.error.mockReset();
+  });
+
+  it('offers a reply only on unanswered reviews, and only to this hotel\'s moderator', async () => {
+    authState.user = { ...HOTEL_MODERATOR, providerId: 'hotel-2' };
+    vi.stubGlobal('fetch', vi.fn(async () => json(PAGE)));
+    const { unmount } = renderWithQuery(<HotelReviewsSection hotelId="hotel-1" initialRatingAvg={4} initialRatingCount={2} />);
+    expect(await screen.findByText('Best breakfast in Cairo')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reply as the hotel' })).not.toBeInTheDocument();
+    unmount();
+
+    authState.user = HOTEL_MODERATOR;
+    renderWithQuery(<HotelReviewsSection hotelId="hotel-1" initialRatingAvg={4} initialRatingCount={2} />);
+    expect(await screen.findByText('Best breakfast in Cairo')).toBeInTheDocument();
+    // rev-2 already has a reply; only rev-1 can be answered.
+    expect(screen.getAllByRole('button', { name: 'Reply as the hotel' })).toHaveLength(1);
+  });
+
+  it('posts the trimmed reply once and shows it in place of the form', async () => {
+    authState.user = HOTEL_MODERATOR;
+    const replied = { ...PAGE.data[1], reply: { body: 'Sorry about the noise, we fixed it.', at: '2099-04-05T09:00:00.000Z' } };
+    let saved = false;
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async (_input, init) => {
+      if (init?.method === 'POST') {
+        saved = true;
+        return json(replied, 201);
+      }
+      return json(saved ? { ...PAGE, data: [PAGE.data[0], replied] } : PAGE);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithQuery(<HotelReviewsSection hotelId="hotel-1" initialRatingAvg={4} initialRatingCount={2} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reply as the hotel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Post reply' }));
+    expect(await screen.findAllByText('Write a reply before posting.')).not.toHaveLength(0);
+    expect(replyCalls(fetchMock)).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText('Reply to Nour Hassan'), {
+      target: { value: '  Sorry about the noise, we fixed it.  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Post reply' }));
+
+    expect(await screen.findByText('Sorry about the noise, we fixed it.')).toBeInTheDocument();
+    const [[url, init]] = replyCalls(fetchMock);
+    expect(String(url)).toBe('/api/reviews/rev-1/reply');
+    expect(JSON.parse(String(init?.body))).toEqual({ body: 'Sorry about the noise, we fixed it.' });
+    expect(toastMock.success).toHaveBeenCalledWith('Your reply is posted.');
+    expect(screen.queryByRole('button', { name: 'Reply as the hotel' })).not.toBeInTheDocument();
+  });
+
+  it('explains a duplicate reply and reloads the reviews', async () => {
+    authState.user = HOTEL_MODERATOR;
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async (_input, init) =>
+      init?.method === 'POST'
+        ? json({ statusCode: 409, error: 'DUPLICATE', message: 'That review already has a reply.', details: [] }, 409)
+        : json(PAGE),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithQuery(<HotelReviewsSection hotelId="hotel-1" initialRatingAvg={4} initialRatingCount={2} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reply as the hotel' }));
+    fireEvent.change(screen.getByLabelText('Reply to Nour Hassan'), { target: { value: 'Thank you!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post reply' }));
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('This review already has a reply.'));
+    const listLoads = () => fetchMock.mock.calls.filter(([, init]) => init?.method !== 'POST').length;
+    await waitFor(() => expect(listLoads()).toBe(2));
+  });
+
+  it('keeps the form open with a message when the server refuses the moderator', async () => {
+    authState.user = HOTEL_MODERATOR;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(async (_input, init) =>
+        init?.method === 'POST'
+          ? json({ statusCode: 403, error: 'FORBIDDEN', message: 'Forbidden', details: [] }, 403)
+          : json(PAGE),
+      ),
+    );
+    renderWithQuery(<HotelReviewsSection hotelId="hotel-1" initialRatingAvg={4} initialRatingCount={2} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reply as the hotel' }));
+    fireEvent.change(screen.getByLabelText('Reply to Nour Hassan'), { target: { value: 'Thank you!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post reply' }));
+
+    expect(await screen.findByText("Only this hotel's moderator can reply to its reviews.")).toBeInTheDocument();
+    expect(screen.getByLabelText('Reply to Nour Hassan')).toHaveValue('Thank you!');
   });
 });
