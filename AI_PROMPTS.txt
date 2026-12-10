@@ -543,6 +543,16 @@ Added frontend/src/app/notifications/** and frontend/src/app/admin/** routes wit
 
 Date: 2026-12-08
 Student: Ghamry
+Related Requirement: BON-01, GEN-01-B
+
+Prompt:
+How can I add a bookings-and-revenue analytics dashboard to the admin overview and show the optional email delivery status of each notification in the inbox?
+
+How the output was used:
+Added frontend/src/features/admin/admin-analytics.tsx with KPI cards, bookings/revenue charts and a per-provider table using formatMoney, wired it into /admin/page.tsx with validated from/to bounds, and added a semantic emailStatus pill to the notifications inbox. Verified typecheck, lint, 56 Vitest tests and next build all exit 0.
+
+Date: 2026-12-08
+Student: Ghamry
 Related Requirement: GEN-01
 
 Prompt:
@@ -670,3 +680,13 @@ How should I remove duplicated admin helpers after the shared guard lands, surfa
 
 How the output was used:
 Reused the shared requireAdmin guard, query helpers, AdminRouteError and PagedResponse; removed the duplicate guards and paged type; made Dismiss errors always toast and trimmed direct content IDs; added the targetType filter with status-link preservation, disabled boundary pagination buttons, datetime audit timestamps, stale-filter-form and Clear filters recovery, and Vitest coverage for the report table and pagination.
+
+Date: 2026-12-10
+Student: Ghamry
+Related Requirement: BON-01
+
+Prompt:
+How should I stop an inverted analytics date range from locking the period controls away, and keep those controls usable when the analytics request fails?
+
+How the output was used:
+Validated start <= end on both the server page and in the form, skipped the analytics request for an inverted range, kept AdminAnalytics mounted with an inline error when data is unavailable, synced its inputs from the URL via a keyed remount, fixed the partial-period label to use from || to, and added Vitest coverage while keeping typecheck, lint, tests and build green.
