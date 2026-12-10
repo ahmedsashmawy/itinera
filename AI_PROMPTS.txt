@@ -788,3 +788,13 @@ Help me build the hotel moderator workspace in Next.js 16: /moderator/hotel (pro
 
 How the output was used:
 Added a shared server guard (role moderator with providerType hotel), a workspace tab bar, client forms that PATCH only changed fields, PUT the full policy with unique tier thresholds, and track uploaded image ids so new photos can be removed while older ones are explained. Room actions refresh the server data; delete and deactivate go through ConfirmDialog, delete is disabled for rooms that were reserved before, and ROOM_UNAVAILABLE conflicts list the reserved nights and references. The grid reads the backend status report directly with a sticky room column. I checked every request and response shape against the backend hotel and room DTOs, added Vitest tests for the helpers, room actions, date ranges, policies and grid, and checked the pages against a locally seeded backend at 390, 768 and 1280px in light and dark themes.
+
+Date: 2026-12-10
+Student: Mohannad
+Related Requirement: BON-02, ITN-28, GEN-03, GEN-16
+
+Prompt:
+Help me add favourites and itinerary PDF export to the Next.js 16 frontend: a FavouriteToggle for hotels and public itineraries that sends guests to sign in, saves with POST /api/favourites, treats 409 DUPLICATE as already saved and removes by the favourite record id rather than the target id; a server-rendered /favourites page for traveller accounts that lists GET /api/favourites and handles items whose hotel or itinerary is no longer available; and an Export PDF button that downloads GET /api/itineraries/:id/pdf with the session cookie, retries once after a token refresh and names the file from Content-Disposition.
+
+How the output was used:
+Added the toggle to the hotel page header; it looks up whether the hotel is already saved by reading the user's favourites of that type, updates at once and rolls back on error, and is disabled with a reason for moderators and admins. The /favourites page checks the session on the server (sign-in redirect with a return path, password-change redirect, notice for non-traveller roles), filters by hotels or itineraries, pages through results, shows a clear card with a Remove button when a saved item was deactivated or made private, and confirms every removal. The PDF button replaced the placeholder in the itinerary toolbar, keeps the chosen display currency, shows a loading state and turns backend errors into a toast. I checked the request and response shapes against the backend favourites and itinerary controllers, added Vitest tests for the toggle, the list, the API helpers and the download, and checked the flows against a locally seeded backend at 390, 768 and 1280px in light and dark themes.

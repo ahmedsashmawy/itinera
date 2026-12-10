@@ -2,6 +2,7 @@ import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { serverApiFetch, type ServerFetchResult } from '@/lib/api/server';
+import { FavouriteToggle } from '@/features/favourites/favourite-toggle';
 import { HotelDetailShell } from '@/features/hotels/hotel-detail-shell';
 import { parseStaySearchParams, type StaySearchParams } from '@/features/hotels/hotel-format';
 import { AvailableRoomsBookingPanel } from '@/features/hotel-bookings/available-rooms-booking-panel';
@@ -105,8 +106,7 @@ export default async function HotelDetailPage({ params, searchParams }: HotelPag
     <HotelDetailShell
       hotel={hotel}
       stayNotice={stayNotice}
-      // TODO(P5 BON-02): mount <FavouriteToggle targetType="hotel" targetId={hotel.id} /> once the bonus unlocks.
-      favouriteSlot={null}
+      favouriteSlot={<FavouriteToggle targetType="hotel" targetId={hotel.id} />}
       bookingSlot={
         <AvailableRoomsBookingPanel
           hotelId={hotel.id}
