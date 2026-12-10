@@ -8,6 +8,7 @@ import {
   formatBookingTimestamp,
   passengerTypeLabel,
   refundStatusLabel,
+  refundStatusLabelFor,
   routeLabel,
 } from '../booking-format';
 
@@ -33,6 +34,13 @@ describe('booking display labels', () => {
     expect(refundStatusLabel('failed')).toBe('Refund failed');
     expect(refundStatusLabel(undefined)).toBe('Refund pending');
     expect(refundStatusLabel('surprise')).toBe('surprise');
+  });
+
+  it('does not call a missing status on a zero-refund tier "pending"', () => {
+    expect(refundStatusLabelFor(0, undefined)).toBe('No refund');
+    expect(refundStatusLabelFor(0, null)).toBe('No refund');
+    expect(refundStatusLabelFor(0, 'refunded')).toBe('Refunded');
+    expect(refundStatusLabelFor(100, undefined)).toBe('Refund pending');
   });
 
   it('formats instants in the supplied zone with an em dash fallback', () => {

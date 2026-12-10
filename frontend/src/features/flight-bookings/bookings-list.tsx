@@ -59,17 +59,21 @@ function FlightBookingRowCard({ row }: { row: FlightBookingRow }) {
               </span>
             )}
           </div>
-          <h3 className="font-display text-lg font-semibold leading-snug text-foreground">
+          <h2 className="font-display text-lg font-semibold leading-snug text-foreground">
             <Link
               href={flightBookingDetailHref(row.bookingId)}
               className="underline-offset-4 hover:text-primary hover:underline"
             >
               {routeLabel(row.departureAirportId, row.arrivalAirportId)}
             </Link>
-          </h3>
+          </h2>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-            {flightLabel && <span>{flightLabel}</span>}
-            <span aria-hidden="true">·</span>
+            {Boolean(flightLabel) && (
+              <>
+                <span>{flightLabel}</span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             <span>{cabinClassLabel(row.cabinClass)}</span>
           </p>
         </div>

@@ -33,12 +33,10 @@ export function BookingsTabs({
         <TabsTrigger value="hotels">Hotels</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="flights" forceMount className="data-[state=inactive]:hidden">
-        {flights}
-      </TabsContent>
-      <TabsContent value="hotels" forceMount className="data-[state=inactive]:hidden">
-        {hotels}
-      </TabsContent>
+      {/* No forceMount: the inactive panel stays unmounted, so the hidden
+          Hotels tab never fires its own `/api/hotel-bookings` request. */}
+      <TabsContent value="flights">{flights}</TabsContent>
+      <TabsContent value="hotels">{hotels}</TabsContent>
     </Tabs>
   );
 }

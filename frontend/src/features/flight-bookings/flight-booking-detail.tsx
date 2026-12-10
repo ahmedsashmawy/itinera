@@ -36,7 +36,7 @@ import {
   formatBookingInstant,
   formatBookingTimestamp,
   passengerTypeLabel,
-  refundStatusLabel,
+  refundStatusLabelFor,
   routeLabel,
 } from './booking-format';
 import { CancelBookingDialog } from './cancel-booking-dialog';
@@ -269,7 +269,10 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                     Cancelled {formatBookingTimestamp(booking.cancellation.at)}
                   </p>
                   <Badge variant={refundTone(booking.cancellation.refundStatus)}>
-                    {refundStatusLabel(booking.cancellation.refundStatus)}
+                    {refundStatusLabelFor(
+                      booking.cancellation.refundMinor ?? 0,
+                      booking.cancellation.refundStatus,
+                    )}
                   </Badge>
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-status-danger-border/60 pt-3 text-sm">

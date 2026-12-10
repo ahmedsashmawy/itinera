@@ -62,7 +62,11 @@ export default async function BookingsPage(props: PageProps<'/bookings'>) {
         </Button>
       </header>
 
-      <BookingsTabs tab={params.tab} flights={flightsPanel} hotels={<HotelBookingsTab />} />
+      <BookingsTabs
+        tab={params.tab}
+        flights={flightsPanel}
+        hotels={params.tab === 'hotels' ? <HotelBookingsTab /> : null}
+      />
     </div>
   );
 }

@@ -68,6 +68,18 @@ export function refundStatusLabel(value: string | null | undefined): string {
   return REFUND_STATUS_LABELS[value as RefundStatus] ?? humanize(value);
 }
 
+/**
+ * A 0% tier records no refund row, so `refundStatus` is intentionally absent.
+ * That means "no refund", not "pending" (FLT-26 / GEN-11).
+ */
+export function refundStatusLabelFor(
+  refundMinor: number,
+  status: string | null | undefined,
+): string {
+  if (!status && refundMinor <= 0) return 'No refund';
+  return refundStatusLabel(status);
+}
+
 /** A missing instant renders an em dash, never an empty cell. */
 export function formatBookingInstant(
   utcIso: string | null | undefined,
