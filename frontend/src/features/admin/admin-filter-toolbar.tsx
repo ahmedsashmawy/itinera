@@ -28,6 +28,9 @@ export function AdminFilterToolbar({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  // `defaultValue` only applies on mount. Remount when the URL changes so
+  // back/forward navigation, pagination and cleared filters stay in sync.
+  const paramsKey = searchParams.toString();
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -43,6 +46,7 @@ export function AdminFilterToolbar({
 
   return (
     <form
+      key={paramsKey}
       onSubmit={handleSubmit}
       className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:flex-row sm:flex-wrap sm:items-end"
     >

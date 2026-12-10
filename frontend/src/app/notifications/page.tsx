@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { serverApiFetch } from '@/lib/api/server';
+import type { UserProfile } from '@/lib/api/types';
 import { NotificationsInbox } from '@/features/notifications/notifications-inbox';
 import type { NotificationListResponse } from '@/features/notifications/notification-bell';
 import { firstParam, pageNumber } from '@/features/admin/query';
@@ -25,8 +27,18 @@ export default async function NotificationsPage({
   );
 
   if (!result.ok || !result.data) {
-    // Auth is the only reason the inbox can fail here; keep the return path.
-    redirect('/login?next=%2Fnotifications');
+    // ACC-10: only a missing session owns the return path. A 403 can be the
+    // ACC-07a password-change gate, and backend outages must not look like a
+    // sign-out — both stay on this page with a recoverable alert.
+    if (result.status === 401) {
+      redirect('/login?next=%2Fnotifications');
+    }
+    if (result.status === 403) {
+      const authMe = await serverApiFetch<UserProfile>('/api/auth/me');
+      if (authMe.ok && authMe.data?.mustChangePassword === true) {
+        redirect('/change-password');
+      }
+    }
   }
 
   return (
@@ -37,11 +49,20 @@ export default async function NotificationsPage({
           Booking, refund, schedule and account updates, newest first.
         </p>
       </header>
-      <NotificationsInbox
-        initialData={result.data}
-        initialPage={page}
-        initialUnread={unread}
-      />
+      {!result.ok || !result.data ? (
+        <Alert variant="destructive">
+          <AlertTitle>Could not load notifications</AlertTitle>
+          <AlertDescription>
+            {result.error?.message ?? 'The notification service is unavailable. Try again shortly.'}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <NotificationsInbox
+          initialData={result.data}
+          initialPage={page}
+          initialUnread={unread}
+        />
+      )}
     </div>
   );
 }

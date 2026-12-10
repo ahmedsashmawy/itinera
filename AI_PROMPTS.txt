@@ -506,7 +506,7 @@ Student: Ghamry
 Related Requirement: GEN-01, GEN-08, GEN-09, ACC-10
 
 Prompt:
-Help me implement the three P2 Gate A cross-lane wrappers on a fresh branch off develop: ImageUploadField over KiboDropzone with sequential FormData('file') uploads and UPLOAD_REJECTED handling, ReportContentButton with ACC-10 guest redirect, a Zod reason form and graceful 409 DUPLICATE handling, and NotificationBell using React Query over GET /api/notifications?page=1 for meta.unreadCount, with unit tests for each.
+How can I build reusable upload, report and notification wrapper components that validate files client-side, post a reason with graceful duplicate handling, and expose a live unread count from a paginated endpoint, with unit tests for each?
 
 How the output was used:
 Added frontend/src/features/media/image-upload-field.tsx, frontend/src/features/reports/report-content-button.tsx, and frontend/src/features/notifications/notification-bell.tsx with matching Vitest tests; reused existing KiboDropzone, Popover, Alert, Dialog, EmptyState, Badge, apiFetch, applyApiErrors, useAuth and formatMoney helpers, and verified typecheck, lint, 52 tests and next build.
@@ -516,7 +516,7 @@ Student: Ghamry
 Related Requirement: GEN-01, GEN-08, GEN-09, ACC-10
 
 Prompt:
-Address the CHANGES_REQUESTED review on PR #254: reset KiboDropzone in finally after each upload attempt, format notification amounts in the platform USD currency, avoid the caught-up empty state while unreadCount is positive, announce the duplicate-report alert, and cover each fix with Vitest.
+How should I fix an upload reset that leaves the dropzone blocked after a failed attempt, notification amounts formatted in the wrong currency, a caught-up empty state shown while unread notifications remain, and a duplicate-report alert that is not announced?
 
 How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
@@ -526,14 +526,17 @@ Student: Ghamry
 Related Requirement: ACC-13, ACC-14, ACC-15, ACC-16, GEN-01, GEN-03, GEN-04, GEN-05
 
 Prompt:
-On a fresh branch off develop, build the P2 mandatory notifications inbox and admin core: /notifications (SSR+Client), an SSR admin layout with a strict role guard and responsive sub-nav, the admin overview with links to Accounts/Open Reports/Bookings, accounts with ResetUserPasswordButton plus confirm-gated suspend/reactivate, moderators with PasswordInput/FormErrorSummary/CopyButton and fetchAllPages over GET /api/admin/providers, and providers with confirm-gated deactivate/reactivate and clean TODO(P3)/TODO(P5) stubs until those dialogs merge.
+How should I build a notifications inbox and an admin workspace with a server-side role guard, paginated filters, confirm-gated account and provider actions, and a moderator creation form bound to an existing provider?
 
 How the output was used:
 Added frontend/src/app/notifications/** and frontend/src/app/admin/** routes with PageLoading and error boundaries, plus reusable features in frontend/src/features/notifications and frontend/src/features/admin. Reused ConfirmDialog, EmptyState, KiboDataTable, PaginationBar, CopyButton, PasswordInput, FormErrorSummary, ResetUserPasswordButton and fetchAllPages; omitted empty query params to avoid 400 VALIDATION_FAILED and kept the id/_id asymmetry explicit. Verified typecheck, lint, 56 Vitest tests and next build all exit 0.
+
+Date: 2026-12-08
+Student: Ghamry
 Related Requirement: GEN-01
 
 Prompt:
-Wire the already-merged NotificationBell into the AppShell header on a standalone refactor branch off develop, replacing the static /notifications bell link while preserving the sm visibility breakpoint and removing the now-unused BellIcon import.
+How can I replace a static header notification link with the shared NotificationBell while keeping the existing responsive breakpoint?
 
 How the output was used:
 Updated only the header bell slot in frontend/src/components/shared/app-shell.tsx to mount <NotificationBell />, added its import and removed the unused BellIcon import, then verified typecheck, lint, 56 Vitest tests and next build all exit 0.
@@ -637,3 +640,13 @@ How should I build an SSR flight detail page that renders each airport's wall cl
 
 How the output was used:
 Added the /flights/[id] route with loading and error boundaries, the shared AirportCombobox, FlightTimelineMeta and FlightDetailView, the admin CreateAirlineDialog, and Vitest coverage. Reused the Gate A server fetch, paginated reference loader, Kibo combobox, date/money formatters and form error helpers. Addressed review feedback by deriving the dialog error summary from live form errors instead of a static field list, rewording the default bag weight limit so extra bags follow the cabin allowance, and forwarding optional id, allowClear and className to the combobox trigger. Verified typecheck, lint, the full Vitest suite, the production build, and light and dark layouts at 390, 768 and 1280 pixels with no horizontal overflow.
+
+Date: 2026-12-10
+Student: Ghamry
+Related Requirement: ACC-07a, ACC-13, ACC-14, GEN-04, GEN-05
+
+Prompt:
+How should I fix an admin guard that redirects signed-in users past the password-change gate, a notifications page that treats backend outages as sign-outs, filter inputs that go stale after navigation, and destructive confirmation styling shown for safe actions?
+
+How the output was used:
+Wrapped requireAdmin in React.cache with a configurable return path and mustChangePassword redirect, taught /notifications to distinguish 401, 403 and 5xx, restricted moderator provider loading to active providers with retry and reset-on-type-change, added Clear filters recovery and /admin/accounts loading and error boundaries, and added focused Vitest coverage while keeping typecheck, lint, tests and build green.

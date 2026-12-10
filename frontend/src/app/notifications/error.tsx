@@ -9,5 +9,5 @@ export default function NotificationsError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return <AdminRouteError error={error} reset={reset} backHref="/" />;
+  return <AdminRouteError error={error} reset={reset} backHref="/" backLabel="Return home" />;
 }

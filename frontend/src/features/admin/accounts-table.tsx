@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError, type PageMeta } from '@/lib/api/types';
@@ -75,6 +76,15 @@ export function AccountsTable({ rows, meta, filters }: AccountsTableProps) {
     const query = params.toString();
     router.push(query ? `${pathname}?${query}` : pathname);
   };
+
+  const clearFilters = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const key of ['search', 'role', 'status', 'page']) params.delete(key);
+    const query = params.toString();
+    router.push(query ? `${pathname}?${query}` : pathname);
+  };
+
+  const hasFilters = Boolean(filters.search || filters.role || filters.status);
 
   const confirmAction = async () => {
     if (!target) return;
@@ -160,7 +170,11 @@ export function AccountsTable({ rows, meta, filters }: AccountsTableProps) {
           const isAdmin = account.role === 'admin';
           return (
             <div className="flex min-w-40 flex-wrap items-center justify-end gap-1.5">
-              <ResetUserPasswordButton userId={account._id} userName={account.name} />
+              <ResetUserPasswordButton
+                userId={account._id}
+                userName={account.name}
+                disabled={isPending || isAdmin || account.status === 'deactivated'}
+              />
               {isAdmin ? (
                 <span
                   className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground"
@@ -212,14 +226,23 @@ export function AccountsTable({ rows, meta, filters }: AccountsTableProps) {
         Showing {rows.length} of {meta.total} accounts
         {filters.search || filters.role || filters.status ? ' (filtered)' : ''}
       </p>
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
-        <KiboDataTable
-          columns={columns}
-          data={rows}
-          emptyTitle="No accounts found"
-          emptyDescription="Try a different name, role or status to find an account."
+      {rows.length === 0 && hasFilters ? (
+        <EmptyState
+          title="No accounts found"
+          description="No account matches these filters. Clear them to see everyone."
+          actionLabel="Clear filters"
+          onAction={clearFilters}
         />
-      </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
+          <KiboDataTable
+            columns={columns}
+            data={rows}
+            emptyTitle="No accounts found"
+            emptyDescription="Try a different name, role or status to find an account."
+          />
+        </div>
+      )}
       <PaginationBar meta={meta} onPageChange={goToPage} />
 
       <ConfirmDialog
@@ -239,6 +262,7 @@ export function AccountsTable({ rows, meta, filters }: AccountsTableProps) {
         }
         confirmLabel={target?.action === 'suspend' ? 'Suspend account' : 'Reactivate account'}
         cancelLabel="Cancel"
+        variant={target?.action === 'suspend' ? 'destructive' : 'default'}
         isPending={isPending}
         onConfirm={confirmAction}
       />
