@@ -44,6 +44,28 @@ describe('editorValidation', () => {
     ).toBe(false);
   });
 
+  it('rejects amount text that Number() would turn into NaN or a negative', () => {
+    for (const cost of ['.', 'abc', '-5', '12.345', '12.']) {
+      expect(
+        activitySchema.safeParse({
+          name: 'Museum',
+          description: '',
+          cost,
+          currency: 'USD',
+        }).success,
+        cost,
+      ).toBe(false);
+    }
+    expect(
+      activitySchema.safeParse({
+        name: 'Museum',
+        description: '',
+        cost: '12.5',
+        currency: 'USD',
+      }).success,
+    ).toBe(true);
+  });
+
   it('accepts only positive integer-or-two-decimal budget amounts', () => {
     expect(budgetSchema.safeParse({ category: 'food', amount: '0', currency: 'USD' }).success).toBe(
       true,

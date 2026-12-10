@@ -12,9 +12,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { CurrencySelect } from '@/components/shared/reference-selects';
 import type { CurrencyRow } from '@/lib/api/types';
 import { formatMoney, toMinorUnits, currencyExponent } from '@/lib/format/money';
+import { budgetSchema } from '../editor-validation';
 import { BUDGET_CATEGORIES, BUDGET_CATEGORY_LABELS, type BudgetEntry } from '../types';
 
 /**
@@ -43,6 +45,8 @@ export function EditorBudgetRow({
   const [amount, setAmount] = React.useState('');
   const [currency, setCurrency] = React.useState(budget.currency);
   const [saving, setSaving] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
 
   const beginEdit = () => {
     setCategory(budget.category);
@@ -52,28 +56,46 @@ export function EditorBudgetRow({
   };
 
   const save = async () => {
-    if (!amount.trim()) {
-      toast.error('Enter an amount before saving.');
+    const parsed = budgetSchema.safeParse({ category, amount, currency });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? 'Enter a valid amount.');
       return;
     }
-    const amountMinor = toMinorUnits(Number(amount), currency);
+    const amountMinor = toMinorUnits(Number(parsed.data.amount), parsed.data.currency);
     if (
-      category === budget.category &&
+      parsed.data.category === budget.category &&
       amountMinor === budget.amountMinor &&
-      currency === budget.currency
+      parsed.data.currency === budget.currency
     ) {
       setEditing(false);
       return;
     }
     setSaving(true);
     try {
-      await onUpdate({ category, amountMinor, currency });
+      await onUpdate({
+        category: parsed.data.category,
+        amountMinor,
+        currency: parsed.data.currency,
+      });
       toast.success('Budget line saved');
       setEditing(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not save the budget line.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await onDelete();
+      toast.success('Budget line deleted');
+      setConfirmDelete(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not delete the budget line.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -150,13 +172,22 @@ export function EditorBudgetRow({
           type="button"
           variant="ghost"
           size="icon"
-          onClick={() => void onDelete()}
-          disabled={busy}
+          onClick={() => setConfirmDelete(true)}
+          disabled={busy || deleting}
           aria-label={`Delete ${BUDGET_CATEGORY_LABELS[budget.category]} budget line`}
         >
           <TrashIcon className="size-4" aria-hidden="true" />
         </Button>
       </span>
+      <ConfirmDialog
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title={`Delete the ${BUDGET_CATEGORY_LABELS[budget.category]} budget line?`}
+        description="The line is removed from this day and the day total is recalculated. This cannot be undone."
+        confirmLabel="Delete budget line"
+        isPending={busy || deleting}
+        onConfirm={remove}
+      />
     </li>
   );
 }

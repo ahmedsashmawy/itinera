@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +15,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { CurrencySelect } from '@/components/shared/reference-selects';
+import type { CurrencyRow } from '@/lib/api/types';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { currencyExponent } from '@/lib/format/money';
 import type { Activity } from '../types';
@@ -37,12 +39,14 @@ export function EditorActivityDialog({
   open,
   onOpenChange,
   activity,
+  currencies,
   isPending,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   activity?: Activity | null;
+  currencies: CurrencyRow[];
   isPending: boolean;
   onSubmit: (values: ActivityValues) => Promise<void>;
 }) {
@@ -145,13 +149,20 @@ export function EditorActivityDialog({
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="activity-currency">Currency</Label>
-              <Input
-                id="activity-currency"
-                maxLength={3}
-                placeholder="USD"
-                className="uppercase"
-                aria-invalid={Boolean(errors.currency)}
-                {...register('currency')}
+              <Controller
+                control={form.control}
+                name="currency"
+                render={({ field }) => (
+                  <CurrencySelect
+                    value={field.value ?? ''}
+                    onChange={field.onChange}
+                    initialCurrencies={currencies}
+                    allowClear
+                    ariaLabel="Activity cost currency"
+                    className="w-full"
+                    disabled={busy}
+                  />
+                )}
               />
               {errors.currency && (
                 <p className="text-xs text-destructive">{errors.currency.message}</p>

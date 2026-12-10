@@ -59,7 +59,7 @@ export function HotelFinder({
       const view = await getItineraryHotels(itineraryId, {
         groupIndex: Number(effectiveGroupIndex),
         guests: Math.max(1, Number(guests) || 1),
-        rooms: Math.max(1, Number(rooms) || 1),
+        rooms: Math.min(9, Math.max(1, Number(rooms) || 1)),
       });
       setResult(view);
     } catch (error) {
@@ -111,6 +111,7 @@ export function HotelFinder({
             id="hotel-rooms"
             type="number"
             min={1}
+            max={9}
             value={rooms}
             onChange={(event) => setRooms(event.target.value)}
           />

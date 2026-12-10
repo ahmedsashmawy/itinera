@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { publicIsrFetch, publicIsrFetchAll, serverApiFetch } from '@/lib/api/server';
+import { publicIsrFetchAll, serverApiFetch } from '@/lib/api/server';
 import { roleHomePath } from '@/lib/auth/safe-next';
 import type {
   AirportRow,
@@ -43,12 +43,11 @@ export async function loadPageReferences(): Promise<PageReferenceData> {
 }
 
 /**
- * `GET /api/airports` returns the whole seeded collection (not paginated), so
- * the editor's flight finder reads it once through the cookie-free cache.
+ * `GET /api/airports` answers with the standard `{ data, meta }` page envelope,
+ * so the editor's flight finder reads every page through the cookie-free cache.
  */
-export async function loadAirports(): Promise<AirportRow[]> {
-  const airports = await publicIsrFetch<AirportRow[]>('/api/airports');
-  return Array.isArray(airports) ? airports : [];
+export function loadAirports(): Promise<AirportRow[]> {
+  return publicIsrFetchAll<AirportRow>('/api/airports');
 }
 
 /**

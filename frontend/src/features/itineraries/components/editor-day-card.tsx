@@ -34,7 +34,7 @@ import type { Activity, ActivityInput, BudgetInput, BudgetEntry, ItineraryDay } 
 import { BUDGET_CATEGORIES, BUDGET_CATEGORY_LABELS } from '../types';
 import { EditorActivityDialog } from './editor-activity-dialog';
 import { EditorBudgetRow } from './editor-budget-row';
-import type { ActivityValues } from '../editor-validation';
+import { budgetSchema, type ActivityValues } from '../editor-validation';
 
 function toActivityInput(values: ActivityValues): ActivityInput {
   const input: ActivityInput = {
@@ -141,9 +141,9 @@ export function EditorDayCard({
     setSavingDay(true);
     try {
       const trimmed = notes.trim();
-      await onSaveDay(
-        trimmed ? { cityId, notes: trimmed } : { cityId },
-      );
+      // Send `notes` even when empty: the backend only clears the stored note
+      // when the field is present, so omitting it made clearing impossible.
+      await onSaveDay({ cityId, notes: trimmed });
       toast.success(`Day ${day.order} saved`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not save the day.');
@@ -167,16 +167,21 @@ export function EditorDayCard({
 
   const submitBudget = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!budgetAmount.trim()) {
-      toast.error('Enter an amount before adding a budget line.');
+    const parsed = budgetSchema.safeParse({
+      category: budgetCategory,
+      amount: budgetAmount,
+      currency: budgetCurrency,
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? 'Enter a valid budget amount.');
       return;
     }
     setSavingBudget(true);
     try {
       await onAddBudget({
-        category: budgetCategory as BudgetInput['category'],
-        amountMinor: toMinorUnits(Number(budgetAmount), budgetCurrency),
-        currency: budgetCurrency,
+        category: parsed.data.category,
+        amountMinor: toMinorUnits(Number(parsed.data.amount), parsed.data.currency),
+        currency: parsed.data.currency,
       });
       toast.success('Budget line added');
       setBudgetAmount('');
@@ -465,6 +470,7 @@ export function EditorDayCard({
           if (!next) setEditingActivity(null);
         }}
         activity={editingActivity}
+        currencies={currencies}
         isPending={busy}
         onSubmit={submitActivity}
       />

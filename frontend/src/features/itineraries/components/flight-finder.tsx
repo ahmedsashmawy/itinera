@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { AirplaneTiltIcon, ArrowsLeftRightIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -27,9 +28,32 @@ const CABIN_CLASSES = [
   { value: 'first', label: 'First' },
 ] as const;
 
+const MAX_ADULTS_AND_CHILDREN = 9;
+
 function flightCabinPrice(flight: SearchFlight, cabinClass: string): number | undefined {
   const cabin = flight.cabins.find((entry) => entry.cabinClass === cabinClass) ?? flight.cabins[0];
   return cabin?.priceMinor;
+}
+
+/** Local clock time at the airport, using the schedule's own timezone. */
+function formatLocalTime(iso: string, timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone,
+    }).format(new Date(iso));
+  } catch {
+    return iso.slice(11, 16);
+  }
+}
+
+/** 155 -> "2h 35m", 40 -> "40m". */
+function formatDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours > 0 ? `${hours}h ${String(rest).padStart(2, '0')}m` : `${rest}m`;
 }
 
 function FlightRow({ flight, cabinClass }: { flight: SearchFlight; cabinClass: string }) {
@@ -40,17 +64,28 @@ function FlightRow({ flight, cabinClass }: { flight: SearchFlight; cabinClass: s
         <p className="text-sm font-medium text-foreground">
           {flight.airlineName} · {flight.flightNumber}
         </p>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-xs tabular-nums text-foreground">
+          <span>{formatLocalTime(flight.departureUtc, flight.timeZone)}</span>
+          <ArrowsLeftRightIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+          <span>{formatLocalTime(flight.arrivalUtc, flight.arrivalTimeZone)}</span>
+          <span className="text-muted-foreground">· {formatDuration(flight.durationMin)}</span>
+        </p>
         <p className="flex items-center gap-1 text-xs text-muted-foreground">
           {flight.departureAirportId}
           <ArrowsLeftRightIcon className="size-3.5" aria-hidden="true" />
           {flight.arrivalAirportId}
         </p>
       </div>
-      {price !== undefined && (
-        <span className="font-mono text-sm tabular-nums text-foreground">
-          {formatMoney(price, 'USD')}
-        </span>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {price !== undefined && (
+          <span className="font-mono text-sm tabular-nums text-foreground">
+            {formatMoney(price, 'USD')}
+          </span>
+        )}
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/flights/${flight.flightId}`}>View flight</Link>
+        </Button>
+      </div>
     </li>
   );
 }
@@ -63,10 +98,12 @@ function FlightRow({ flight, cabinClass }: { flight: SearchFlight; cabinClass: s
 export function FlightFinder({
   itineraryId,
   airports,
+  hasDays,
   defaultDate,
 }: {
   itineraryId: string;
   airports: AirportRow[];
+  hasDays: boolean;
   defaultDate: string;
 }) {
   const [originAirportId, setOriginAirportId] = React.useState('');
@@ -81,8 +118,23 @@ export function FlightFinder({
   const [loading, setLoading] = React.useState(false);
 
   const search = async () => {
+    if (!hasDays) {
+      toast.error('Add at least one day so the route has a destination.');
+      return;
+    }
     if (!originAirportId) {
       toast.error('Choose the airport you fly from.');
+      return;
+    }
+    const adultCount = Math.max(1, Number(adults) || 1);
+    const childCount = Math.max(0, Number(children) || 0);
+    const infantCount = Math.max(0, Number(infants) || 0);
+    if (adultCount + childCount > MAX_ADULTS_AND_CHILDREN) {
+      toast.error('A search supports at most 9 adults and children together.');
+      return;
+    }
+    if (infantCount > adultCount) {
+      toast.error('There can be at most one infant per adult.');
       return;
     }
     setLoading(true);
@@ -92,9 +144,9 @@ export function FlightFinder({
         direction,
         outboundDate: outboundDate || undefined,
         returnDate: direction === 'one_way' ? undefined : returnDate || undefined,
-        adults: Math.max(1, Number(adults) || 1),
-        children: Number(children) || 0,
-        infants: Number(infants) || 0,
+        adults: adultCount,
+        children: childCount,
+        infants: infantCount,
         cabinClass,
       });
       setResult(view);
@@ -111,6 +163,7 @@ export function FlightFinder({
         <h2 className="font-display text-lg font-semibold text-foreground">Flights to your route</h2>
         <p className="text-xs text-muted-foreground">
           Search live inventory for the cities on this itinerary.
+          {!hasDays && ' Add a day first so the destination is known.'}
         </p>
       </div>
 
@@ -194,6 +247,7 @@ export function FlightFinder({
               id="flight-adults"
               type="number"
               min={1}
+              max={MAX_ADULTS_AND_CHILDREN}
               value={adults}
               onChange={(event) => setAdults(event.target.value)}
             />
@@ -204,6 +258,7 @@ export function FlightFinder({
               id="flight-children"
               type="number"
               min={0}
+              max={MAX_ADULTS_AND_CHILDREN}
               value={children}
               onChange={(event) => setChildren(event.target.value)}
             />
@@ -214,6 +269,7 @@ export function FlightFinder({
               id="flight-infants"
               type="number"
               min={0}
+              max={MAX_ADULTS_AND_CHILDREN}
               value={infants}
               onChange={(event) => setInfants(event.target.value)}
             />
@@ -221,7 +277,7 @@ export function FlightFinder({
         </div>
 
         <div className="sm:col-span-2 lg:col-span-3">
-          <Button type="button" size="sm" onClick={search} disabled={loading}>
+          <Button type="button" size="sm" onClick={search} disabled={loading || !hasDays}>
             {loading ? 'Searching…' : 'Find flights'}
           </Button>
         </div>

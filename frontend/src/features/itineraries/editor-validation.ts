@@ -35,7 +35,7 @@ export const activitySchema = z
     cost: z
       .string()
       .trim()
-      .regex(/^\d*(\.\d{0,2})?$/, 'Enter an amount with at most two decimals.')
+      .regex(/^\d+(\.\d{1,2})?$/, 'Enter a positive amount with at most two decimals.')
       .optional()
       .or(z.literal('')),
     currency: z

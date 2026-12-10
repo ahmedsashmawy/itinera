@@ -126,16 +126,9 @@ export function ItineraryEditor({
   );
 
   const saveDetails = async (values: ItineraryMetaValues) => {
-    try {
-      await runMutation(() => updateItinerary(itinerary._id, values));
-      toast.success('Itinerary details saved');
-    } catch (error) {
-      if (error instanceof ApiRequestError && error.status === 401) {
-        redirectToLogin();
-        return;
-      }
-      throw error;
-    }
+    const updated = await runMutation(() => updateItinerary(itinerary._id, values));
+    if (!updated) return;
+    toast.success('Itinerary details saved');
   };
 
   const addDayWithCity = async () => {
@@ -149,7 +142,10 @@ export function ItineraryEditor({
     }
     setAddingDay(true);
     try {
-      await runMutation(() => addDay(itinerary._id, { cityId: effectiveNewDayCity }));
+      const updated = await runMutation(() =>
+        addDay(itinerary._id, { cityId: effectiveNewDayCity }),
+      );
+      if (!updated) return;
       toast.success('Day added');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not add the day.');
@@ -163,13 +159,14 @@ export function ItineraryEditor({
       return;
     }
     try {
-      await runMutation(() =>
+      const updated = await runMutation(() =>
         reorderDays(itinerary._id, {
           dayId: event.activeId,
           newOrder: event.newOrder,
           version: itinerary.version,
         }),
       );
+      if (!updated) return;
       toast.success('Days reordered');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not reorder the days.');
@@ -179,6 +176,9 @@ export function ItineraryEditor({
   const patchActivityImages = (activityId: string, images: string[]) => {
     setItinerary((current) => ({
       ...current,
+      // Image upload/delete bumps the stored version on the backend; keep the
+      // local copy in step so the next reorder is not a false 409.
+      version: current.version + 1,
       days: current.days.map((day) => ({
         ...day,
         activities: day.activities.map((activity) =>
@@ -421,6 +421,7 @@ export function ItineraryEditor({
       <FlightFinder
         itineraryId={itinerary._id}
         airports={airports}
+        hasDays={itinerary.days.length > 0}
         defaultDate={itinerary.startDate}
       />
     </div>

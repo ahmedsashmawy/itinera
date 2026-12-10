@@ -14,10 +14,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { CitySelect, CurrencySelect } from '@/components/shared/reference-selects';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import type { CityRow, CurrencyRow } from '@/lib/api/types';
 import { formatMoney, toMinorUnits } from '@/lib/format/money';
 import type { ItineraryDay, TransportCost, TransportCostInput } from '../types';
-import { TRANSPORT_MODES } from '../editor-validation';
+import { TRANSPORT_MODES, transportSchema } from '../editor-validation';
 
 /**
  * ITN-16: intercity transport adds to the grand total, never to a category.
@@ -49,6 +50,8 @@ export function EditorTransportPanel({
   const [currency, setCurrency] = React.useState('USD');
   const [dayId, setDayId] = React.useState(days[0]?._id ?? '');
   const [saving, setSaving] = React.useState(false);
+  const [deleteTransportId, setDeleteTransportId] = React.useState<string | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   const effectiveDayId = days.some((day) => day._id === dayId)
     ? dayId
@@ -56,32 +59,28 @@ export function EditorTransportPanel({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!fromCityId || !toCityId) {
-      toast.error('Choose both the departure and arrival city.');
-      return;
-    }
-    if (fromCityId === toCityId) {
-      toast.error('The arrival city must differ from the departure city.');
-      return;
-    }
-    if (!amount.trim()) {
-      toast.error('Enter the transport cost.');
-      return;
-    }
-    if (!effectiveDayId) {
-      toast.error('Add a day before recording intercity transport.');
+    const parsed = transportSchema.safeParse({
+      mode,
+      fromCityId,
+      toCityId,
+      amount,
+      currency,
+      dayId: effectiveDayId,
+    });
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? 'Check the transport details.');
       return;
     }
 
     setSaving(true);
     try {
       await onAdd({
-        mode,
-        fromCityId,
-        toCityId,
-        amountMinor: toMinorUnits(Number(amount), currency),
-        currency,
-        dayId: effectiveDayId,
+        mode: parsed.data.mode,
+        fromCityId: parsed.data.fromCityId,
+        toCityId: parsed.data.toCityId,
+        amountMinor: toMinorUnits(Number(parsed.data.amount), parsed.data.currency),
+        currency: parsed.data.currency,
+        dayId: parsed.data.dayId,
       });
       toast.success('Transport cost added');
       setAmount('');
@@ -89,6 +88,22 @@ export function EditorTransportPanel({
       toast.error(error instanceof Error ? error.message : 'Could not add transport.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const pendingTransport = transports.find((transport) => transport._id === deleteTransportId);
+
+  const remove = async () => {
+    if (!pendingTransport) return;
+    setDeleting(true);
+    try {
+      await onDelete(pendingTransport._id);
+      toast.success('Transport cost deleted');
+      setDeleteTransportId(null);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not delete transport.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -125,8 +140,8 @@ export function EditorTransportPanel({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => onDelete(transport._id)}
-                  disabled={busy}
+                  onClick={() => setDeleteTransportId(transport._id)}
+                  disabled={busy || deleting}
                   aria-label={`Delete ${transport.mode} from ${cityName(transport.fromCityId)} to ${cityName(transport.toCityId)}`}
                 >
                   <TrashIcon className="size-4" aria-hidden="true" />
@@ -227,6 +242,22 @@ export function EditorTransportPanel({
           </Button>
         </div>
       </form>
+
+      <ConfirmDialog
+        open={deleteTransportId !== null}
+        onOpenChange={(next) => {
+          if (!next) setDeleteTransportId(null);
+        }}
+        title={
+          pendingTransport
+            ? `Delete ${pendingTransport.mode} from ${cityName(pendingTransport.fromCityId)} to ${cityName(pendingTransport.toCityId)}?`
+            : 'Delete this transport cost?'
+        }
+        description="The leg is removed from the itinerary and the grand total is recalculated. This cannot be undone."
+        confirmLabel="Delete transport cost"
+        isPending={busy || deleting}
+        onConfirm={remove}
+      />
     </section>
   );
 }
