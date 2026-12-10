@@ -651,6 +651,25 @@ How can a blog save or deletion retry after access-cookie expiry, invalidate the
 How the output was used:
 Reworked client mutations to use the shared refresh-aware API, separated authenticated cache invalidation from writes, and added regression coverage for editor state and partial saves.
 
+Date: 2026-12-08
+Student: Ali
+Related Requirement: FLT-11, FLT-12, FLT-15, GEN-06
+
+Prompt:
+How should I build the public /flights route on the Next.js 16 App Router: SSR results over GET /api/flights/search with nuqs-synced criteria, one-way and round-trip legs, canonical airport params with ?from=/?to= bookmark aliasing, cabin/sort/price filters, local IANA-zone times, and a cabin selection that preserves the whole search when the traveler continues to booking?
+
+How the output was used:
+Added frontend/src/features/flight-search with URL parsing and alias rewriting, the search bar with passenger steppers, sort/price filters, result cards with outbound/return selection, a booking handoff href carrying the selected flight, cabin and search criteria, a flight timeline rendering each clock in its airport zone with the zone abbreviation, and the /flights page/loading/error routes. Guests continuing to booking are handed to /login with the full selection preserved. Verified with Vitest tests for params, aliasing, pagination and the price guard, plus typecheck, lint, build and Playwright checks at 390/768/1280 px in Light and Dark with zero horizontal overflow.
+
+Date: 2026-12-08
+Student: Ali
+Related Requirement: FLT-19, FLT-21, FLT-22, ACC-10
+
+Prompt:
+How should the /flights/book two-step hold flow work over GET /api/flights/:id, POST /api/flight-bookings/hold and POST /api/flight-bookings: a traveler-only wizard with cabin review, an atomic ten-minute hold, a live countdown that disables completion at 00:00, React Hook Form and Zod passenger and extra-baggage fields mapped onto backend validation errors, backend-mirrored fare pricing, and a pre-payment summary handing off to /checkout/flight/:id?
+
+How the output was used:
+Added frontend/src/features/flight-bookings with the wizard phases, cabin review cards, hold countdown banner with expiry recovery, passenger fields and extra bags, API error mapping through applyApiErrors and FormErrorSummary, pricing that mirrors the infant 10% rule and per-segment baggage fees, and the booking summary whose payment action closes when the hold expires. Unverified email, insufficient seats, hold expiry and provider or version failures each get a targeted recovery action, and a guest deep link round-trips through login. Verified with Vitest tests for pricing, countdown and passenger validation, plus typecheck, lint, build and Playwright checks at 390/768/1280 px in Light and Dark with zero horizontal overflow.
 Date: 2026-12-09
 Student: Deema
 Related Requirement: FLT-17, FLT-02, FLT-01, GEN-06, FLT-30
