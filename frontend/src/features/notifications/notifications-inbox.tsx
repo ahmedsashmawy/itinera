@@ -1,0 +1,268 @@
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ColumnDef } from '@tanstack/react-table';
+import { CheckIcon, CheckCircleIcon } from '@phosphor-icons/react';
+import { toast } from 'sonner';
+import { KiboDataTable } from '@/components/kibo/data-table';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/shared/empty-state';
+import { PaginationBar } from '@/components/shared/pagination-bar';
+import { apiFetch } from '@/lib/api/client';
+import { ApiRequestError } from '@/lib/api/types';
+import { useAuth } from '@/lib/auth/auth-context';
+import { formatMoney } from '@/lib/format/money';
+import type { NotificationListResponse, NotificationRow } from './notification-bell';
+
+export interface NotificationsInboxProps {
+  initialData: NotificationListResponse;
+  initialPage: number;
+  initialUnread: boolean;
+}
+
+const NOTIFICATION_LABELS: Record<NotificationRow['type'], string> = {
+  booking_confirmed: 'Booking confirmed',
+  booking_cancelled: 'Booking cancelled',
+  refund_issued: 'Refund issued',
+  schedule_changed: 'Schedule changed',
+  account_suspended: 'Account suspended',
+  provider_deactivated: 'Provider deactivated',
+};
+
+function payloadSummary(row: NotificationRow): string {
+  const parts: string[] = [];
+  const payload = row.payload;
+  if (typeof payload.reference === 'string') parts.push(payload.reference);
+  if (payload.bookingType === 'flight' || payload.bookingType === 'hotel') {
+    parts.push(payload.bookingType);
+  }
+  if (typeof payload.amountMinor === 'number') {
+    parts.push(formatMoney(payload.amountMinor, 'USD'));
+  }
+  if (typeof payload.status === 'string') parts.push(payload.status);
+  if (typeof payload.effectiveDate === 'string') parts.push(payload.effectiveDate);
+  return parts.length > 0 ? parts.join(' · ') : 'Open the related item for details.';
+}
+
+function displayDate(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(parsed);
+}
+
+/** GEN-01: interactive notification inbox with mark-one and mark-all actions. */
+export function NotificationsInbox({
+  initialData,
+  initialPage,
+  initialUnread,
+}: NotificationsInboxProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
+  const { redirectToLogin } = useAuth();
+  // The URL is the source of truth: browser back/forward and shared links must
+  // update the inbox without relying on one-time useState initializers.
+  const pageParam = Number.parseInt(searchParams.get('page') ?? '', 10);
+  const page = Number.isFinite(pageParam) && pageParam >= 1 ? pageParam : 1;
+  const unread = searchParams.get('unread') === 'true';
+
+  const { data, isFetching, isError } = useQuery<NotificationListResponse>({
+    queryKey: ['notifications', 'inbox', page, unread],
+    queryFn: () =>
+      apiFetch<NotificationListResponse>(
+        `/api/notifications?page=${page}${unread ? '&unread=true' : ''}`,
+      ),
+    initialData:
+      page === initialPage && unread === initialUnread ? initialData : undefined,
+    staleTime: 10_000,
+  });
+
+  const markRead = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch(`/api/notifications/${encodeURIComponent(id)}/read`, { method: 'PATCH' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        redirectToLogin('/notifications');
+        return;
+      }
+      toast.error('Could not mark that notification as read. Please try again.');
+    },
+  });
+
+  const markAllRead = useMutation({
+    mutationFn: () => apiFetch('/api/notifications/read-all', { method: 'PATCH' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      toast.success('All notifications are now marked as read.');
+    },
+    onError: (error) => {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        redirectToLogin('/notifications');
+        return;
+      }
+      toast.error('Could not update your notifications. Please try again.');
+    },
+  });
+
+  const rows = data?.data ?? [];
+  const unreadCount = data?.meta.unreadCount ?? 0;
+
+  const columns = React.useMemo<ColumnDef<NotificationRow>[]>(
+    () => [
+      {
+        accessorKey: 'type',
+        header: 'Update',
+        cell: ({ row }) => (
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="font-medium text-foreground">
+              {NOTIFICATION_LABELS[row.original.type]}
+            </span>
+            <span className="truncate text-xs text-muted-foreground">
+              {payloadSummary(row.original)}
+            </span>
+          </div>
+        ),
+      },
+      {
+        accessorKey: 'createdAt',
+        header: 'Received',
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
+            {displayDate(row.original.createdAt)}
+          </span>
+        ),
+      },
+      {
+        id: 'state',
+        header: 'State',
+        cell: ({ row }) =>
+          row.original.readAt ? (
+            <span className="text-xs text-muted-foreground">Read</span>
+          ) : (
+            <span className="rounded-full bg-accent/12 px-2 py-0.5 text-xs font-medium text-accent">
+              Unread
+            </span>
+          ),
+      },
+      {
+        id: 'actions',
+        header: 'Action',
+        cell: ({ row }) =>
+          row.original.readAt ? null : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-9"
+              disabled={markRead.isPending}
+              aria-label={`Mark ${NOTIFICATION_LABELS[row.original.type]} as read`}
+              onClick={() => markRead.mutate(row.original._id)}
+            >
+              <CheckIcon aria-hidden="true" className="size-4" />
+            </Button>
+          ),
+      },
+    ],
+    [markRead],
+  );
+
+  const goToPage = (nextPage: number) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextPage === 1) params.delete('page');
+    else params.set('page', String(nextPage));
+    if (unread) params.set('unread', 'true');
+    const query = params.toString();
+    router.replace(query ? `/notifications?${query}` : '/notifications');
+  };
+
+  const toggleUnread = (nextUnread: boolean) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextUnread) params.set('unread', 'true');
+    else params.delete('unread');
+    params.delete('page');
+    const query = params.toString();
+    router.replace(query ? `/notifications?${query}` : '/notifications');
+  };
+
+  return (
+    <section className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Filter notifications" className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant={unread ? 'outline' : 'default'}
+            size="sm"
+            aria-pressed={!unread}
+            onClick={() => toggleUnread(false)}
+          >
+            All notifications
+          </Button>
+          <Button
+            type="button"
+            variant={unread ? 'default' : 'outline'}
+            size="sm"
+            aria-pressed={unread}
+            onClick={() => toggleUnread(true)}
+          >
+            Unread
+          </Button>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={unreadCount === 0 || markAllRead.isPending}
+          onClick={() => markAllRead.mutate()}
+        >
+          <CheckCircleIcon aria-hidden="true" data-icon="inline-start" />
+          Mark all as read
+        </Button>
+      </div>
+
+      {isError ? (
+        <div role="alert" className="rounded-xl border border-status-danger-border bg-status-danger-bg p-5 text-sm text-status-danger">
+          We could not load your notifications. Try refreshing the page.
+        </div>
+      ) : rows.length === 0 ? (
+        <EmptyState
+          title={unread ? 'No unread notifications' : 'Your inbox is empty'}
+          description={
+            unread
+              ? 'You are all caught up. Switch to all notifications to see earlier updates.'
+              : 'Booking, refund and account updates will appear here.'
+          }
+          actionLabel={unread ? 'Show all notifications' : undefined}
+          onAction={unread ? () => toggleUnread(false) : undefined}
+        />
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
+          <KiboDataTable
+            columns={columns}
+            data={rows}
+            emptyTitle="Nothing here yet"
+            emptyDescription="No notifications matched this filter."
+          />
+        </div>
+      )}
+
+      {isFetching ? <p role="status" className="text-xs text-muted-foreground">Refreshing…</p> : null}
+
+      {data ? (
+        <PaginationBar meta={data.meta} onPageChange={goToPage} />
+      ) : null}
+
+      <p className="text-xs text-muted-foreground">
+        Need something else? <Link href="/profile" className="underline underline-offset-2">Manage your profile</Link>.
+      </p>
+    </section>
+  );
+}
