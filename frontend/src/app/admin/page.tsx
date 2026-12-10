@@ -9,6 +9,8 @@ import {
 } from '@phosphor-icons/react/dist/ssr';
 import { serverApiFetch } from '@/lib/api/server';
 import { requireAdmin } from '@/features/admin/server-auth';
+import { AdminAnalytics, type AnalyticsView } from '@/features/admin/admin-analytics';
+import { buildQuery, firstParam } from '@/features/admin/query';
 import type { PagedRows } from '@/features/admin/types';
 
 export const dynamic = 'force-dynamic';
@@ -48,15 +50,43 @@ const OVERVIEW_CARDS = [
   },
 ];
 
-export default async function AdminOverviewPage() {
+function isoBound(value: string, endOfDay: boolean): string | undefined {
+  if (!value) return undefined;
+  const candidate = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? `${value}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`
+    : value;
+  return Number.isNaN(Date.parse(candidate)) ? undefined : candidate;
+}
+
+export default async function AdminOverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const admin = await requireAdmin();
   if (!admin) return null;
 
-  const [accounts, reports, bookings, audit] = await Promise.all([
+  const params = await searchParams;
+  const from = firstParam(params.from);
+  const to = firstParam(params.to);
+  // YYYY-MM-DD strings compare lexicographically. An inverted range would make
+  // the backend reject the request and used to unmount the period controls.
+  const rangeError = Boolean(from && to && from > to);
+  const analyticsQuery = rangeError
+    ? ''
+    : buildQuery({
+        from: isoBound(from, false),
+        to: isoBound(to, true),
+      });
+
+  const [accounts, reports, bookings, audit, analytics] = await Promise.all([
     serverApiFetch<PagedRows<unknown>>('/api/admin/accounts?page=1'),
     serverApiFetch<PagedRows<unknown>>('/api/admin/reports?page=1'),
     serverApiFetch<PagedRows<unknown>>('/api/admin/bookings?page=1'),
     serverApiFetch<PagedRows<unknown>>('/api/admin/audit-logs?page=1'),
+    rangeError
+      ? Promise.resolve(null)
+      : serverApiFetch<AnalyticsView>(`/api/admin/analytics${analyticsQuery}`),
   ]);
 
   const counts = {
@@ -103,6 +133,21 @@ export default async function AdminOverviewPage() {
           );
         })}
       </div>
+      <AdminAnalytics
+        key={`${from}:${to}`}
+        analytics={analytics?.ok && analytics.data ? analytics.data : null}
+        from={from}
+        to={to}
+        rangeError={
+          rangeError ? 'The start date must be on or before the end date.' : undefined
+        }
+        errorMessage={
+          analytics && !analytics.ok
+            ? (analytics.error?.message ??
+              'Analytics are unavailable right now. The rest of the console is unaffected.')
+            : undefined
+        }
+      />
       <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-subtle/60 px-4 py-3 text-sm text-muted-foreground">
         <BuildingsIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
         Provider creation dialogs are enabled as their moderator lanes merge.

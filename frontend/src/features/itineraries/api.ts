@@ -1,5 +1,15 @@
 import { apiFetch } from '@/lib/api/client';
-import type { Itinerary, ItineraryListPage, ItineraryVisibility } from './types';
+import type {
+  ActivityInput,
+  BudgetInput,
+  DayInput,
+  Itinerary,
+  ItineraryFlightsView,
+  ItineraryHotelsView,
+  ItineraryListPage,
+  ItineraryVisibility,
+  TransportCostInput,
+} from './types';
 
 /** Every P8 browser request goes through same-origin `/api/...` (ADR-0008). */
 
@@ -55,4 +65,190 @@ export function updateItinerary(id: string, input: Partial<ItineraryInput>): Pro
 
 export function deleteItinerary(id: string): Promise<{ deleted: true }> {
   return apiFetch<{ deleted: true }>(itineraryPath(id), { method: 'DELETE' });
+}
+
+/* ---------------------------------------------------------- editor mutations */
+
+export interface DayReorderInput {
+  dayId: string;
+  /** 1-based target order. */
+  newOrder: number;
+  version: number;
+}
+
+export function addDay(id: string, input: DayInput): Promise<Itinerary> {
+  return apiFetch<Itinerary>(itineraryPath(id, '/days'), {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateDay(
+  id: string,
+  dayId: string,
+  input: Partial<DayInput>,
+): Promise<Itinerary> {
+  return apiFetch<Itinerary>(
+    itineraryPath(id, `/days/${encodeURIComponent(dayId)}`),
+    { method: 'PATCH', body: JSON.stringify(input) },
+  );
+}
+
+export function deleteDay(id: string, dayId: string): Promise<Itinerary> {
+  return apiFetch<Itinerary>(itineraryPath(id, `/days/${encodeURIComponent(dayId)}`), {
+    method: 'DELETE',
+  });
+}
+
+export function reorderDays(id: string, input: DayReorderInput): Promise<Itinerary> {
+  return apiFetch<Itinerary>(itineraryPath(id, '/days/reorder'), {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function addActivity(
+  id: string,
+  dayId: string,
+  input: ActivityInput,
+): Promise<Itinerary> {
+  return apiFetch<Itinerary>(
+    itineraryPath(id, `/days/${encodeURIComponent(dayId)}/activities`),
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+}
+
+export function updateActivity(
+  activityId: string,
+  input: Partial<ActivityInput>,
+): Promise<Itinerary> {
+  return apiFetch<Itinerary>(`/api/activities/${encodeURIComponent(activityId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteActivity(activityId: string): Promise<Itinerary> {
+  return apiFetch<Itinerary>(`/api/activities/${encodeURIComponent(activityId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export interface ActivityImageResult {
+  image: { _id: string; url: string };
+  images: string[];
+}
+
+export function removeActivityImage(
+  activityId: string,
+  imageId: string,
+): Promise<{ deleted: true; images: string[] }> {
+  return apiFetch<{ deleted: true; images: string[] }>(
+    `/api/activities/${encodeURIComponent(activityId)}/images/${encodeURIComponent(imageId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function addBudget(
+  id: string,
+  dayId: string,
+  input: BudgetInput,
+): Promise<Itinerary> {
+  return apiFetch<Itinerary>(
+    itineraryPath(id, `/days/${encodeURIComponent(dayId)}/budgets`),
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+}
+
+export function updateBudget(
+  budgetId: string,
+  input: Partial<BudgetInput>,
+): Promise<Itinerary> {
+  return apiFetch<Itinerary>(`/api/budgets/${encodeURIComponent(budgetId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function deleteBudget(budgetId: string): Promise<Itinerary> {
+  return apiFetch<Itinerary>(`/api/budgets/${encodeURIComponent(budgetId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function addTransportCost(
+  id: string,
+  input: TransportCostInput,
+): Promise<Itinerary> {
+  return apiFetch<Itinerary>(itineraryPath(id, '/transport-costs'), {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateTransportCost(
+  transportId: string,
+  input: Partial<TransportCostInput>,
+): Promise<Itinerary> {
+  return apiFetch<Itinerary>(
+    `/api/transport-costs/${encodeURIComponent(transportId)}`,
+    { method: 'PATCH', body: JSON.stringify(input) },
+  );
+}
+
+export function deleteTransportCost(transportId: string): Promise<Itinerary> {
+  return apiFetch<Itinerary>(`/api/transport-costs/${encodeURIComponent(transportId)}`, {
+    method: 'DELETE',
+  });
+}
+
+/* ------------------------------------------------------------- finder reads */
+
+export function getItineraryHotels(
+  id: string,
+  query: { groupIndex: number; guests: number; rooms: number; page?: number },
+): Promise<ItineraryHotelsView> {
+  return apiFetch<ItineraryHotelsView>(withQuery(itineraryPath(id, '/hotels'), query));
+}
+
+export interface ItineraryFlightQuery {
+  originAirportId: string;
+  direction?: 'one_way' | 'round_trip';
+  outboundDate?: string;
+  returnDate?: string;
+  adults?: number;
+  children?: number;
+  infants?: number;
+  cabinClass?: string;
+  page?: number;
+  returnPage?: number;
+}
+
+export function getItineraryFlights(
+  id: string,
+  query: ItineraryFlightQuery,
+): Promise<ItineraryFlightsView> {
+  const oneWay = query.direction === 'one_way';
+  // FLT-11: `passengers` overrides adults + children, so derive it whenever
+  // either count is supplied and never send empty query params.
+  const passengers =
+    query.adults !== undefined || query.children !== undefined
+      ? (query.adults ?? 0) + (query.children ?? 0)
+      : undefined;
+
+  return apiFetch<ItineraryFlightsView>(
+    withQuery(itineraryPath(id, '/flights'), {
+      originAirportId: query.originAirportId,
+      direction: query.direction,
+      outboundDate: query.outboundDate,
+      returnDate: oneWay ? undefined : query.returnDate,
+      passengers,
+      adults: query.adults,
+      children: query.children,
+      infants: query.infants,
+      cabinClass: query.cabinClass,
+      page: query.page,
+      returnPage: oneWay ? undefined : query.returnPage,
+    }),
+  );
 }

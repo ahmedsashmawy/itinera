@@ -1,7 +1,13 @@
 import { redirect } from 'next/navigation';
 import { publicIsrFetchAll, serverApiFetch } from '@/lib/api/server';
 import { roleHomePath } from '@/lib/auth/safe-next';
-import type { CityRow, CountryRow, CurrencyRow, UserProfile } from '@/lib/api/types';
+import type {
+  AirportRow,
+  CityRow,
+  CountryRow,
+  CurrencyRow,
+  UserProfile,
+} from '@/lib/api/types';
 
 /**
  * P8 reference loaders. Reference collections are public and change rarely, so
@@ -34,6 +40,14 @@ export async function loadPageReferences(): Promise<PageReferenceData> {
     loadCurrencies(),
   ]);
   return { cities, countries, currencies };
+}
+
+/**
+ * `GET /api/airports` answers with the standard `{ data, meta }` page envelope,
+ * so the editor's flight finder reads every page through the cookie-free cache.
+ */
+export function loadAirports(): Promise<AirportRow[]> {
+  return publicIsrFetchAll<AirportRow>('/api/airports');
 }
 
 /**
