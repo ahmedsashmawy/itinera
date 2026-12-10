@@ -506,7 +506,7 @@ Student: Ghamry
 Related Requirement: GEN-01, GEN-08, GEN-09, ACC-10
 
 Prompt:
-Help me implement the three P2 Gate A cross-lane wrappers on a fresh branch off develop: ImageUploadField over KiboDropzone with sequential FormData('file') uploads and UPLOAD_REJECTED handling, ReportContentButton with ACC-10 guest redirect, a Zod reason form and graceful 409 DUPLICATE handling, and NotificationBell using React Query over GET /api/notifications?page=1 for meta.unreadCount, with unit tests for each.
+How can I build reusable upload, report and notification wrapper components that validate files client-side, post a reason with graceful duplicate handling, and expose a live unread count from a paginated endpoint, with unit tests for each?
 
 How the output was used:
 Added frontend/src/features/media/image-upload-field.tsx, frontend/src/features/reports/report-content-button.tsx, and frontend/src/features/notifications/notification-bell.tsx with matching Vitest tests; reused existing KiboDropzone, Popover, Alert, Dialog, EmptyState, Badge, apiFetch, applyApiErrors, useAuth and formatMoney helpers, and verified typecheck, lint, 52 tests and next build.
@@ -516,17 +516,37 @@ Student: Ghamry
 Related Requirement: GEN-01, GEN-08, GEN-09, ACC-10
 
 Prompt:
-Address the CHANGES_REQUESTED review on PR #254: reset KiboDropzone in finally after each upload attempt, format notification amounts in the platform USD currency, avoid the caught-up empty state while unreadCount is positive, announce the duplicate-report alert, and cover each fix with Vitest.
+How should I fix an upload reset that leaves the dropzone blocked after a failed attempt, notification amounts formatted in the wrong currency, a caught-up empty state shown while unread notifications remain, and a duplicate-report alert that is not announced?
 
 How the output was used:
 Moved the ImageUploadField batch reset into finally, switched the bell query to ?page=1&unread=true with an explicit later-page message and USD amount formatting, added role="status" to the duplicate-report alert, extended the three wrapper test files with regression cases, and re-ran typecheck, lint, tests and build before pushing to the PR branch.
 
 Date: 2026-12-08
 Student: Ghamry
+Related Requirement: ACC-17, GEN-03, GEN-04, GEN-07, GEN-09, GEN-10
+
+Prompt:
+How should I build read-only booking and audit-log tables with server-side filters and pagination, plus a report queue with status tabs, confirm-gated decisions and direct content moderation, each with loading and error boundaries?
+
+How the output was used:
+Added frontend/src/app/admin/{bookings,reports,audit-logs}/** and reusable features under frontend/src/features/admin. Kept report status tabs omitting status for open (never ?status=), validated actorId as 24-hex, used the _id key convention, formatMoney for totals and formatInTimeZone for dates, and reused ConfirmDialog, EmptyState, KiboDataTable, PaginationBar and the shadcn Table primitives. Verified typecheck, lint, 56 Vitest tests and next build all exit 0.
+
+Date: 2026-12-08
+Student: Ghamry
+Related Requirement: ACC-13, ACC-14, ACC-15, ACC-16, GEN-01, GEN-03, GEN-04, GEN-05
+
+Prompt:
+How should I build a notifications inbox and an admin workspace with a server-side role guard, paginated filters, confirm-gated account and provider actions, and a moderator creation form bound to an existing provider?
+
+How the output was used:
+Added frontend/src/app/notifications/** and frontend/src/app/admin/** routes with PageLoading and error boundaries, plus reusable features in frontend/src/features/notifications and frontend/src/features/admin. Reused ConfirmDialog, EmptyState, KiboDataTable, PaginationBar, CopyButton, PasswordInput, FormErrorSummary, ResetUserPasswordButton and fetchAllPages; omitted empty query params to avoid 400 VALIDATION_FAILED and kept the id/_id asymmetry explicit. Verified typecheck, lint, 56 Vitest tests and next build all exit 0.
+
+Date: 2026-12-08
+Student: Ghamry
 Related Requirement: GEN-01
 
 Prompt:
-Wire the already-merged NotificationBell into the AppShell header on a standalone refactor branch off develop, replacing the static /notifications bell link while preserving the sm visibility breakpoint and removing the now-unused BellIcon import.
+How can I replace a static header notification link with the shared NotificationBell while keeping the existing responsive breakpoint?
 
 How the output was used:
 Updated only the header bell slot in frontend/src/components/shared/app-shell.tsx to mount <NotificationBell />, added its import and removed the unused BellIcon import, then verified typecheck, lint, 56 Vitest tests and next build all exit 0.
@@ -640,3 +660,32 @@ How should the /flights/book two-step hold flow work over GET /api/flights/:id, 
 
 How the output was used:
 Added frontend/src/features/flight-bookings with the wizard phases, cabin review cards, hold countdown banner with expiry recovery, passenger fields and extra bags, API error mapping through applyApiErrors and FormErrorSummary, pricing that mirrors the infant 10% rule and per-segment baggage fees, and the booking summary whose payment action closes when the hold expires. Unverified email, insufficient seats, hold expiry and provider or version failures each get a targeted recovery action, and a guest deep link round-trips through login. Verified with Vitest tests for pricing, countdown and passenger validation, plus typecheck, lint, build and Playwright checks at 390/768/1280 px in Light and Dark with zero horizontal overflow.
+Date: 2026-12-09
+Student: Deema
+Related Requirement: FLT-17, FLT-02, FLT-01, GEN-06, FLT-30
+
+Prompt:
+How should I build an SSR flight detail page that renders each airport's wall clock from the stored UTC instant and offers the booking CTA only for a scheduled flight on an active airline with seats left, plus a paginated airport combobox that can forward an optional trigger id, allowClear and className, and an admin create-airline dialog that omits a blank logoUrl and summarizes only the fields that actually failed?
+
+How the output was used:
+Added the /flights/[id] route with loading and error boundaries, the shared AirportCombobox, FlightTimelineMeta and FlightDetailView, the admin CreateAirlineDialog, and Vitest coverage. Reused the Gate A server fetch, paginated reference loader, Kibo combobox, date/money formatters and form error helpers. Addressed review feedback by deriving the dialog error summary from live form errors instead of a static field list, rewording the default bag weight limit so extra bags follow the cabin allowance, and forwarding optional id, allowClear and className to the combobox trigger. Verified typecheck, lint, the full Vitest suite, the production build, and light and dark layouts at 390, 768 and 1280 pixels with no horizontal overflow.
+
+Date: 2026-12-10
+Student: Ghamry
+Related Requirement: ACC-07a, ACC-13, ACC-14, GEN-04, GEN-05
+
+Prompt:
+How should I fix an admin guard that redirects signed-in users past the password-change gate, a notifications page that treats backend outages as sign-outs, filter inputs that go stale after navigation, and destructive confirmation styling shown for safe actions?
+
+How the output was used:
+Wrapped requireAdmin in React.cache with a configurable return path and mustChangePassword redirect, taught /notifications to distinguish 401, 403 and 5xx, restricted moderator provider loading to active providers with retry and reset-on-type-change, added Clear filters recovery and /admin/accounts loading and error boundaries, and added focused Vitest coverage while keeping typecheck, lint, tests and build green.
+
+Date: 2026-12-10
+Student: Ghamry
+Related Requirement: ACC-17, GEN-04, GEN-07, GEN-10
+
+Prompt:
+How should I remove duplicated admin helpers after the shared guard lands, surface every failed report decision, keep pagination controls from navigating at the boundaries, and preserve a content-type filter across report status tabs?
+
+How the output was used:
+Reused the shared requireAdmin guard, query helpers, AdminRouteError and PagedResponse; removed the duplicate guards and paged type; made Dismiss errors always toast and trimmed direct content IDs; added the targetType filter with status-link preservation, disabled boundary pagination buttons, datetime audit timestamps, stale-filter-form and Clear filters recovery, and Vitest coverage for the report table and pagination.
