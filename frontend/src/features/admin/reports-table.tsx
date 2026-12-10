@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import { apiFetch } from '@/lib/api/client';
 import type { PageMeta } from '@/lib/api/types';
@@ -19,6 +20,7 @@ export interface ReportsTableProps {
   rows: ReportView[];
   meta: PageMeta;
   status: ReportStatus;
+  hasFilters?: boolean;
 }
 
 interface PendingDecision {
@@ -39,7 +41,7 @@ function displayDate(iso: string): string {
 }
 
 /** GEN-10: resolve reports and moderate content directly, with GEN-03 confirmations. */
-export function ReportsTable({ rows, meta, status }: ReportsTableProps) {
+export function ReportsTable({ rows, meta, status, hasFilters = false }: ReportsTableProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -60,7 +62,6 @@ export function ReportsTable({ rows, meta, status }: ReportsTableProps) {
   const runDecision = React.useCallback(async (
     report: ReportView,
     action: ReportDecision,
-    skipConfirm: boolean,
   ) => {
     setIsPending(true);
     try {
@@ -79,9 +80,8 @@ export function ReportsTable({ rows, meta, status }: ReportsTableProps) {
       router.refresh();
     } catch (error) {
       setDecision(null);
-      if (!skipConfirm) {
-        toast.error(error instanceof Error ? error.message : 'Could not resolve this report.');
-      }
+      // Every failed decision is visible — including a one-click Dismiss.
+      toast.error(error instanceof Error ? error.message : 'Could not resolve this report.');
     } finally {
       setIsPending(false);
     }
@@ -163,7 +163,7 @@ export function ReportsTable({ rows, meta, status }: ReportsTableProps) {
                 variant="outline"
                 size="sm"
                 disabled={isPending}
-                onClick={() => void runDecision(report, 'dismiss', true)}
+                onClick={() => void runDecision(report, 'dismiss')}
               >
                 Dismiss
               </Button>
@@ -197,24 +197,34 @@ export function ReportsTable({ rows, meta, status }: ReportsTableProps) {
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
-        <KiboDataTable
-          columns={columns}
-          data={rows}
-          emptyTitle={status === 'open' ? 'No open reports' : `No ${status} reports`}
-          emptyDescription="Reports move between tabs as they are resolved."
+      {rows.length === 0 && hasFilters ? (
+        <EmptyState
+          title={status === 'open' ? 'No open reports' : `No ${status} reports`}
+          description="No report matches these filters. Clear them to see more reports."
+          actionLabel="Clear filters"
+          actionHref="/admin/reports"
         />
-      </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
+          <KiboDataTable
+            columns={columns}
+            data={rows}
+            emptyTitle={status === 'open' ? 'No open reports' : `No ${status} reports`}
+            emptyDescription="Reports move between tabs as they are resolved."
+          />
+        </div>
+      )}
       <PaginationBar meta={meta} onPageChange={goToPage} />
 
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (!/^[0-9a-fA-F]{24}$/.test(directId)) {
+          const targetId = directId.trim();
+          if (!/^[0-9a-fA-F]{24}$/.test(targetId)) {
             toast.error('Enter a 24-character content ID.');
             return;
           }
-          setDirect({ targetType: directType, targetId: directId, action: 'delete' });
+          setDirect({ targetType: directType, targetId, action: 'delete' });
         }}
         className="flex flex-col gap-3 rounded-xl border border-border bg-surface-subtle/50 p-4 sm:flex-row sm:flex-wrap sm:items-end"
       >
@@ -249,8 +259,10 @@ export function ReportsTable({ rows, meta, status }: ReportsTableProps) {
         <Button
           type="button"
           variant="outline"
-          disabled={isPending || !/^[0-9a-fA-F]{24}$/.test(directId)}
-          onClick={() => setDirect({ targetType: directType, targetId: directId, action: 'hide' })}
+          disabled={isPending || !/^[0-9a-fA-F]{24}$/.test(directId.trim())}
+          onClick={() =>
+            setDirect({ targetType: directType, targetId: directId.trim(), action: 'hide' })
+          }
         >
           <EyeSlashIcon aria-hidden="true" data-icon="inline-start" />
           Hide content directly
@@ -285,7 +297,7 @@ export function ReportsTable({ rows, meta, status }: ReportsTableProps) {
         cancelLabel="Cancel"
         isPending={isPending}
         onConfirm={() => {
-          if (decision) void runDecision(decision.report, decision.action, false);
+          if (decision) void runDecision(decision.report, decision.action);
         }}
       />
 

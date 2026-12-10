@@ -11,13 +11,14 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { serverApiFetch } from '@/lib/api/server';
+import type { PagedResponse } from '@/lib/api/types';
 import { formatInTimeZone } from '@/lib/format/dates';
 import { formatMoney } from '@/lib/format/money';
-import { requireAdminUser } from '@/features/admin/admin-ssr-guard';
+import { requireAdmin } from '@/features/admin/server-auth';
 import { ServerFilterForm } from '@/features/admin/server-filter-form';
 import { ServerPagination } from '@/features/admin/server-pagination';
-import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/query-params';
-import type { AdminBookingView, PagedRows } from '@/features/admin/admin-data-types';
+import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/query';
+import type { AdminBookingView } from '@/features/admin/admin-data-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,7 +68,7 @@ export default async function AdminBookingsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!(await requireAdminUser('/admin/bookings'))) return null;
+  if (!(await requireAdmin('/admin/bookings'))) return null;
 
   const params = await searchParams;
   const page = pageNumber(firstParam(params.page));
@@ -84,11 +85,12 @@ export default async function AdminBookingsPage({
   const values = { type: type ?? '', status: status ?? '', from, to };
   const query = buildQuery({ page, type, status, from, to });
 
-  const result = await serverApiFetch<PagedRows<AdminBookingView>>(
+  const result = await serverApiFetch<PagedResponse<AdminBookingView>>(
     `/api/admin/bookings${query}`,
   );
   const rows = result.data?.data ?? [];
   const meta = result.data?.meta ?? { page, limit: 10, total: 0, totalPages: 1 };
+  const hasFilters = Boolean(type || status || from || to);
 
   return (
     <section className="flex flex-col gap-5">
@@ -113,6 +115,8 @@ export default async function AdminBookingsPage({
           title="No bookings found"
           description="Try a different type, status or date range."
           icon={<CalendarIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          actionLabel={hasFilters ? 'Clear filters' : undefined}
+          actionHref={hasFilters ? '/admin/bookings' : undefined}
         />
       ) : (
         <Table>

@@ -1,10 +1,13 @@
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { serverApiFetch } from '@/lib/api/server';
-import { requireAdminUser } from '@/features/admin/admin-ssr-guard';
+import type { PagedResponse } from '@/lib/api/types';
+import { requireAdmin } from '@/features/admin/server-auth';
 import { ReportsTable } from '@/features/admin/reports-table';
-import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/query-params';
-import type { PagedRows, ReportStatus, ReportView } from '@/features/admin/admin-data-types';
+import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/query';
+import type { ReportStatus, ReportTargetType, ReportView } from '@/features/admin/admin-data-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,9 +18,16 @@ const STATUS_TABS: Array<{ value: ReportStatus; label: string }> = [
   { value: 'deleted', label: 'Deleted' },
 ];
 
-function tabHref(status: ReportStatus): string {
+const STATUSES = STATUS_TABS.map((tab) => tab.value);
+const TARGET_TYPES: ReportTargetType[] = ['post', 'comment', 'review', 'itinerary'];
+
+function tabHref(status: ReportStatus, targetType?: ReportTargetType): string {
+  const params = new URLSearchParams();
   // "open" is the backend default: omit `status` entirely, never send an empty value.
-  return status === 'open' ? '/admin/reports' : `/admin/reports?status=${status}`;
+  if (status !== 'open') params.set('status', status);
+  if (targetType) params.set('targetType', targetType);
+  const query = params.toString();
+  return query ? `/admin/reports?${query}` : '/admin/reports';
 }
 
 export default async function AdminReportsPage({
@@ -25,27 +35,16 @@ export default async function AdminReportsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!(await requireAdminUser('/admin/reports'))) return null;
+  if (!(await requireAdmin('/admin/reports'))) return null;
 
   const params = await searchParams;
   const page = pageNumber(firstParam(params.page));
-  const status = oneOf(firstParam(params.status), [
-    'open',
-    'dismissed',
-    'hidden',
-    'deleted',
-  ] as const) ?? 'open';
-  const targetType = oneOf(firstParam(params.targetType), [
-    'post',
-    'comment',
-    'review',
-    'itinerary',
-  ] as const);
+  const status = oneOf(firstParam(params.status), STATUSES) ?? 'open';
+  const targetType = oneOf(firstParam(params.targetType), TARGET_TYPES);
   const query = buildQuery({ page, status: status === 'open' ? undefined : status, targetType });
 
-  const result = await serverApiFetch<PagedRows<ReportView>>(
-    `/api/admin/reports${query}`,
-  );
+  const result = await serverApiFetch<PagedResponse<ReportView>>(`/api/admin/reports${query}`);
+  const hasFilters = status !== 'open' || targetType !== undefined;
 
   return (
     <section className="flex flex-col gap-5">
@@ -64,7 +63,7 @@ export default async function AdminReportsPage({
             return (
               <li key={tab.value}>
                 <Link
-                  href={tabHref(tab.value)}
+                  href={tabHref(tab.value, targetType)}
                   aria-current={active ? 'page' : undefined}
                   className={`inline-flex min-h-11 items-center rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
                     active
@@ -80,10 +79,38 @@ export default async function AdminReportsPage({
         </ul>
       </nav>
 
+      <form
+        method="get"
+        action="/admin/reports"
+        className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)]"
+      >
+        {status !== 'open' ? <input type="hidden" name="status" value={status} /> : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-56">
+          <Label htmlFor="filter-targetType">Content type</Label>
+          <select
+            id="filter-targetType"
+            name="targetType"
+            defaultValue={targetType ?? ''}
+            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <option value="">All content types</option>
+            {TARGET_TYPES.map((value) => (
+              <option key={value} value={value}>
+                {value.charAt(0).toUpperCase() + value.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Button type="submit" className="sm:min-h-10">
+          Apply filter
+        </Button>
+      </form>
+
       <ReportsTable
         rows={result.data?.data ?? []}
         meta={result.data?.meta ?? { page, limit: 10, total: 0, totalPages: 1 }}
         status={status}
+        hasFilters={hasFilters}
       />
 
       {!result.ok ? (

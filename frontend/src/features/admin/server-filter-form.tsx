@@ -23,8 +23,12 @@ export function ServerFilterForm({
   submitLabel?: string;
   action?: string;
 }) {
+  // `defaultValue` only applies on mount; remount when the URL values change so
+  // back/forward navigation and cleared filters do not leave stale inputs.
+  const valuesKey = JSON.stringify(values);
   return (
     <form
+      key={valuesKey}
       method="get"
       action={action}
       className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:flex-row sm:flex-wrap sm:items-end"

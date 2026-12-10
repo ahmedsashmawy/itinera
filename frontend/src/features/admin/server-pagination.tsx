@@ -32,39 +32,41 @@ export function ServerPagination({
     );
   }
 
+  const previousHref = hrefFor(pathname, values, meta.page - 1);
+  const nextHref = hrefFor(pathname, values, meta.page + 1);
+
   return (
-    <nav
-      aria-label="Pagination"
-      className="flex flex-wrap items-center justify-between gap-3"
-    >
+    <nav aria-label="Pagination" className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-xs text-muted-foreground tabular-nums">
         Page {meta.page} of {meta.totalPages} · {meta.total} total
       </p>
       <div className="flex items-center gap-2">
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          aria-disabled={meta.page <= 1}
-          className={meta.page <= 1 ? 'pointer-events-none opacity-50' : undefined}
-        >
-          <Link href={hrefFor(pathname, values, meta.page - 1)}>
+        {meta.page <= 1 ? (
+          <Button type="button" variant="outline" size="sm" disabled>
             <CaretLeftIcon aria-hidden="true" data-icon="inline-start" />
             Previous
-          </Link>
-        </Button>
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          aria-disabled={meta.page >= meta.totalPages}
-          className={meta.page >= meta.totalPages ? 'pointer-events-none opacity-50' : undefined}
-        >
-          <Link href={hrefFor(pathname, values, meta.page + 1)}>
+          </Button>
+        ) : (
+          <Button asChild variant="outline" size="sm">
+            <Link href={previousHref}>
+              <CaretLeftIcon aria-hidden="true" data-icon="inline-start" />
+              Previous
+            </Link>
+          </Button>
+        )}
+        {meta.page >= meta.totalPages ? (
+          <Button type="button" variant="outline" size="sm" disabled>
             Next
             <CaretRightIcon aria-hidden="true" data-icon="inline-end" />
-          </Link>
-        </Button>
+          </Button>
+        ) : (
+          <Button asChild variant="outline" size="sm">
+            <Link href={nextHref}>
+              Next
+              <CaretRightIcon aria-hidden="true" data-icon="inline-end" />
+            </Link>
+          </Button>
+        )}
       </div>
     </nav>
   );

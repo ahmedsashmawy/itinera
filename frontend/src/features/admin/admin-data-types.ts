@@ -1,5 +1,3 @@
-import type { PageMeta } from '@/lib/api/types';
-
 export type BookingKind = 'flight' | 'hotel';
 export type BookingStatus =
   | 'pending_payment'
@@ -58,9 +56,4 @@ export interface AuditLogRow {
   targetId: string;
   metadata: Record<string, string | number | boolean | null>;
   createdAt: string;
-}
-
-export interface PagedRows<T> {
-  data: T[];
-  meta: PageMeta;
 }

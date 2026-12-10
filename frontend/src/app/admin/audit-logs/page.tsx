@@ -11,12 +11,13 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { serverApiFetch } from '@/lib/api/server';
+import type { PagedResponse } from '@/lib/api/types';
 import { formatInTimeZone } from '@/lib/format/dates';
-import { requireAdminUser } from '@/features/admin/admin-ssr-guard';
+import { requireAdmin } from '@/features/admin/server-auth';
 import { ServerFilterForm } from '@/features/admin/server-filter-form';
 import { ServerPagination } from '@/features/admin/server-pagination';
-import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/query-params';
-import type { AuditLogRow, PagedRows } from '@/features/admin/admin-data-types';
+import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/query';
+import type { AuditLogRow } from '@/features/admin/admin-data-types';
 
 export const dynamic = 'force-dynamic';
 
@@ -54,7 +55,7 @@ export default async function AdminAuditLogsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if (!(await requireAdminUser('/admin/audit-logs'))) return null;
+  if (!(await requireAdmin('/admin/audit-logs'))) return null;
 
   const params = await searchParams;
   const page = pageNumber(firstParam(params.page));
@@ -73,11 +74,12 @@ export default async function AdminAuditLogsPage({
   };
   const query = buildQuery({ page, actorId, action, targetType, from, to });
 
-  const result = await serverApiFetch<PagedRows<AuditLogRow>>(
+  const result = await serverApiFetch<PagedResponse<AuditLogRow>>(
     `/api/admin/audit-logs${query}`,
   );
   const rows = result.data?.data ?? [];
   const meta = result.data?.meta ?? { page, limit: 10, total: 0, totalPages: 1 };
+  const hasFilters = Boolean(rawActorId || action || targetType || from || to);
 
   return (
     <section className="flex flex-col gap-5">
@@ -107,6 +109,8 @@ export default async function AdminAuditLogsPage({
           title="No audit entries found"
           description="Try a different action, actor or date range."
           icon={<ListIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          actionLabel={hasFilters ? 'Clear filters' : undefined}
+          actionHref={hasFilters ? '/admin/audit-logs' : undefined}
         />
       ) : (
         <Table>
@@ -140,7 +144,7 @@ export default async function AdminAuditLogsPage({
                     .join(' · ') || '—'}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-xs tabular-nums">
-                  {formatInTimeZone(row.createdAt, 'UTC', 'date')}
+                  {formatInTimeZone(row.createdAt, 'UTC', 'datetime')}
                 </TableCell>
               </TableRow>
             ))}
