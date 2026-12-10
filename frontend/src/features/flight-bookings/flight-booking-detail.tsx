@@ -410,7 +410,13 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
             </CardContent>
           </Card>
 
-          {booking.status === 'confirmed' && <SeatMapSlot bookingId={booking.bookingId} />}
+          {booking.status === 'confirmed' && (
+            <SeatMapSlot
+              bookingId={booking.bookingId}
+              segments={booking.segments}
+              passengers={booking.passengers}
+            />
+          )}
 
           <Card>
             <CardContent className="flex flex-col gap-2 p-5">

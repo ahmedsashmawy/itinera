@@ -1,13 +1,23 @@
-import { ArmchairIcon } from '@phosphor-icons/react/dist/ssr';
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { ArmchairIcon } from '@phosphor-icons/react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { SeatMapPicker } from '@/features/flights/seat-map-picker';
+import type { SeatMapPickerProps } from '@/features/flights/seat-map-picker';
 
 /**
- * FLT-28 slot. TODO(P3): mount P3's `<SeatMapPicker bookingId={bookingId}
- * segments={segments} passengers={passengers} onAssigned={refresh} />` here once
- * the bonus seat-map widget merges; until then the card tells the traveller
- * where seat selection will live instead of rendering a broken control.
+ * FLT-28 client island mounted by the server-rendered booking detail. Keeping
+ * `refresh()` here means the detail page stays a Server Component and its
+ * passenger table re-renders with the newly assigned seat after each PATCH.
  */
-export function SeatMapSlot({ bookingId }: { bookingId: string }) {
+export function SeatMapSlot({
+  bookingId,
+  segments,
+  passengers,
+}: Pick<SeatMapPickerProps, 'bookingId' | 'segments' | 'passengers'>) {
+  const router = useRouter();
+
   return (
     <Card>
       <CardHeader className="p-5 pb-2">
@@ -16,12 +26,13 @@ export function SeatMapSlot({ bookingId }: { bookingId: string }) {
           Seat selection
         </CardTitle>
       </CardHeader>
-      <CardContent className="p-5 pt-2">
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Interactive seat maps arrive with the flight seat widget. Your cabin and passenger count
-          are already confirmed for this booking; check-in opens before departure.
-        </p>
-        <p className="mt-2 font-mono text-[11px] text-muted-foreground">Booking {bookingId}</p>
+      <CardContent className="min-w-0 p-5 pt-2">
+        <SeatMapPicker
+          bookingId={bookingId}
+          segments={segments}
+          passengers={passengers}
+          onAssigned={() => router.refresh()}
+        />
       </CardContent>
     </Card>
   );
