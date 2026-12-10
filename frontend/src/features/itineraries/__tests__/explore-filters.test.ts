@@ -45,7 +45,7 @@ describe('exploreFilters', () => {
     expect(durationError).toMatch(/minimum days/i);
   });
 
-  it('ignores out-of-range and non-integer day counts', () => {
+  it('ignores out-of-range, zero and non-integer day counts', () => {
     const { filters, durationError } = parseExploreFilters({
       minDays: '2.5',
       maxDays: '90',
@@ -53,6 +53,11 @@ describe('exploreFilters', () => {
     expect(filters.minDays).toBeUndefined();
     expect(filters.maxDays).toBeUndefined();
     expect(durationError).toBeUndefined();
+
+    const zero = parseExploreFilters({ minDays: '0', maxDays: '0' });
+    expect(zero.filters.minDays).toBeUndefined();
+    expect(zero.filters.maxDays).toBeUndefined();
+    expect(zero.durationError).toBeUndefined();
   });
 
   it('omits empty values and page 1 from the canonical query', () => {

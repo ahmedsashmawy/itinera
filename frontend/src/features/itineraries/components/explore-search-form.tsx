@@ -51,10 +51,10 @@ export function ExploreSearchForm({
     const invalid = [parsedMin, parsedMax].some(
       (value) =>
         value !== undefined &&
-        (!Number.isInteger(value) || value < 0 || value > MAX_DAY_FILTER),
+        (!Number.isInteger(value) || value < 1 || value > MAX_DAY_FILTER),
     );
     if (invalid) {
-      setFormError(`Enter whole day counts between 0 and ${MAX_DAY_FILTER}.`);
+      setFormError(`Enter whole day counts between 1 and ${MAX_DAY_FILTER}.`);
       return;
     }
     if (parsedMin !== undefined && parsedMax !== undefined && parsedMin > parsedMax) {
@@ -108,7 +108,7 @@ export function ExploreSearchForm({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="explore-country">Country</Label>
+          <Label>Country</Label>
           <CountrySelect
             value={country}
             onChange={(value) => {
@@ -124,7 +124,7 @@ export function ExploreSearchForm({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="explore-city">City</Label>
+          <Label>City</Label>
           <CitySelect
             value={city}
             onChange={setCity}
@@ -143,11 +143,11 @@ export function ExploreSearchForm({
               id="explore-min-days"
               type="number"
               inputMode="numeric"
-              min={0}
+              min={1}
               max={MAX_DAY_FILTER}
               value={minDays}
               onChange={(event) => setMinDays(event.target.value)}
-              placeholder="0"
+              placeholder="1"
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -156,7 +156,7 @@ export function ExploreSearchForm({
               id="explore-max-days"
               type="number"
               inputMode="numeric"
-              min={0}
+              min={1}
               max={MAX_DAY_FILTER}
               value={maxDays}
               onChange={(event) => setMaxDays(event.target.value)}

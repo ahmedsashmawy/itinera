@@ -77,6 +77,7 @@ export default async function ExploreItinerariesPage({
       </div>
 
       <ExploreSearchForm
+        key={publicSearchPath(filters)}
         initial={filters}
         countries={countries}
         cities={cities}

@@ -27,7 +27,7 @@ function firstValue(value: string | string[] | undefined): string | undefined {
 function parseDayCount(value: string | undefined): number | undefined {
   if (!value) return undefined;
   const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 0 || parsed > MAX_DAY_FILTER) return undefined;
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_DAY_FILTER) return undefined;
   return parsed;
 }
 

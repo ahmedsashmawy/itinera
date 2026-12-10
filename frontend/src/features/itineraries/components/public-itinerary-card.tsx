@@ -35,12 +35,14 @@ export function PublicItineraryCard({
     <article className="flex h-full flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-primary/40 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <Link
-            href={href}
-            className="font-display text-lg font-semibold leading-snug text-foreground underline-offset-4 hover:text-primary hover:underline"
-          >
-            {itinerary.title}
-          </Link>
+          <h2 className="font-display text-lg font-semibold leading-snug">
+            <Link
+              href={href}
+              className="text-foreground underline-offset-4 hover:text-primary hover:underline"
+            >
+              {itinerary.title}
+            </Link>
+          </h2>
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <UserCircleIcon className="size-3.5" aria-hidden="true" />
