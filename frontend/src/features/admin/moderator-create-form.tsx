@@ -83,11 +83,13 @@ export function ModeratorCreateForm() {
     refetch,
   } = useQuery<ProviderListItem[]>({
     queryKey: ['admin', 'providers', 'all'],
-    queryFn: () => fetchAllPages<ProviderListItem>('/api/admin/providers'),
+    // ACC-13 / P2 §8: a moderator may only bind to an active provider.
+    queryFn: () => fetchAllPages<ProviderListItem>('/api/admin/providers?isActive=true'),
     staleTime: 60_000,
   });
 
   const providerType = useWatch({ control: form.control, name: 'providerType' });
+  const providerTypeField = form.register('providerType');
   const matchingProviders = React.useMemo(
     () => providers.filter((provider) => provider.type === providerType),
     [providers, providerType],
@@ -203,7 +205,12 @@ export function ModeratorCreateForm() {
               id="moderator-providerType"
               className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               aria-invalid={Boolean(form.formState.errors.providerType)}
-              {...form.register('providerType')}
+              {...providerTypeField}
+              onChange={(event) => {
+                providerTypeField.onChange(event);
+                // A provider from the old type is never valid for the new one.
+                form.setValue('providerId', '');
+              }}
             >
               <option value="airline">Airline</option>
               <option value="hotel">Hotel</option>
@@ -246,6 +253,26 @@ export function ModeratorCreateForm() {
           ) : null}
         </div>
 
+        {providersError ? (
+          <Alert variant="destructive">
+            <WarningCircleIcon aria-hidden="true" weight="duotone" />
+            <AlertTitle>Providers unavailable</AlertTitle>
+            <AlertDescription>
+              We could not load the active providers. Retry before creating a moderator.
+            </AlertDescription>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                void refetch();
+              }}
+            >
+              Retry
+            </Button>
+          </Alert>
+        ) : null}
+
         {formError ? (
           <Alert variant="destructive">
             <WarningCircleIcon aria-hidden="true" weight="duotone" />
@@ -279,6 +306,16 @@ export function ModeratorCreateForm() {
               password is shown once and must be changed on first sign-in.
             </DialogDescription>
           </DialogHeader>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="moderator-created-email">Email</Label>
+            <Input
+              id="moderator-created-email"
+              readOnly
+              value={created?.email ?? ''}
+              className="text-muted-foreground"
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="moderator-created-password">Password</Label>
             <div className="flex items-center gap-2">

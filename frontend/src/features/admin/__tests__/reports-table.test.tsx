@@ -1,0 +1,111 @@
+import * as React from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ReportsTable } from '../reports-table';
+import type { ReportView } from '../admin-data-types';
+import type { PageMeta } from '@/lib/api/types';
+
+interface ConfirmProps {
+  title: string;
+  onConfirm: () => void | Promise<void>;
+}
+
+const navMock = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), search: '' }));
+const confirmMock = vi.hoisted(() => ({ last: null as ConfirmProps | null }));
+const apiFetchMock = vi.hoisted(() => vi.fn());
+const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: navMock.push, refresh: navMock.refresh }),
+  usePathname: () => '/admin/reports',
+  useSearchParams: () => new URLSearchParams(navMock.search),
+}));
+vi.mock('@/lib/api/client', () => ({ apiFetch: apiFetchMock }));
+vi.mock('sonner', () => ({ toast: toastMock }));
+vi.mock('@/components/shared/confirm-dialog', () => ({
+  ConfirmDialog: (props: ConfirmProps) => {
+    confirmMock.last = props;
+    return null;
+  },
+}));
+
+const META: PageMeta = { page: 1, limit: 10, total: 1, totalPages: 1 };
+
+const REPORT: ReportView = {
+  _id: 'report-1',
+  reporter: { _id: 'user-1', name: 'Nour', email: 'nour@example.com' },
+  targetType: 'post',
+  targetId: 'a'.repeat(24),
+  target: { _id: 'post-1', type: 'post', exists: true, preview: 'A reported post' },
+  reason: 'Spam',
+  status: 'open',
+  createdAt: '2026-12-08T10:00:00.000Z',
+};
+
+function renderTable(rows: ReportView[] = [REPORT], hasFilters = false) {
+  return render(<ReportsTable rows={rows} meta={META} status="open" hasFilters={hasFilters} />);
+}
+
+describe('ReportsTable', () => {
+  beforeEach(() => {
+    if (!globalThis.ResizeObserver) {
+      globalThis.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+    }
+    navMock.search = '';
+    navMock.push.mockReset();
+    navMock.refresh.mockReset();
+    apiFetchMock.mockReset();
+    apiFetchMock.mockResolvedValue(undefined);
+    toastMock.success.mockReset();
+    toastMock.error.mockReset();
+    confirmMock.last = null;
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('always toasts a failed Dismiss instead of swallowing it', async () => {
+    apiFetchMock.mockRejectedValueOnce(new Error('Report service unavailable'));
+    renderTable();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+
+    await waitFor(() =>
+      expect(toastMock.error).toHaveBeenCalledWith('Report service unavailable'),
+    );
+    expect(toastMock.success).not.toHaveBeenCalled();
+  });
+
+  it('trims a pasted content ID before validating and deleting', async () => {
+    const id = 'b'.repeat(24);
+    renderTable();
+
+    fireEvent.change(screen.getByLabelText('Content ID'), { target: { value: `  ${id}  ` } });
+    expect(screen.getByRole('button', { name: 'Hide content directly' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete content directly' }));
+    expect(confirmMock.last?.title).toBe('Delete content directly?');
+
+    await confirmMock.last?.onConfirm();
+    expect(apiFetchMock).toHaveBeenCalledWith(`/api/admin/content/post/${id}`, {
+      method: 'DELETE',
+    });
+  });
+
+  it('offers Clear filters when a filtered report list is empty', () => {
+    renderTable([], true);
+
+    expect(screen.getByRole('link', { name: 'Clear filters' })).toHaveAttribute(
+      'href',
+      '/admin/reports',
+    );
+  });
+});

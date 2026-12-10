@@ -8,6 +8,7 @@ export interface AdminRouteErrorProps {
   error: Error & { digest?: string };
   reset: () => void;
   backHref?: string;
+  backLabel?: string;
 }
 
 /** Shared client recovery boundary for P2 admin and notifications routes. */
@@ -15,6 +16,7 @@ export function AdminRouteError({
   error,
   reset,
   backHref = '/admin',
+  backLabel = 'Back to admin console',
 }: AdminRouteErrorProps) {
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-5 px-4 py-16 sm:px-6">
@@ -37,7 +39,7 @@ export function AdminRouteError({
           Try again
         </Button>
         <Button asChild variant="outline">
-          <Link href={backHref}>Back to admin console</Link>
+          <Link href={backHref}>{backLabel}</Link>
         </Button>
       </div>
     </div>

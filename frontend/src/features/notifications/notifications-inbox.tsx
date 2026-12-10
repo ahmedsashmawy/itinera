@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { CheckIcon, CheckCircleIcon } from '@phosphor-icons/react';
@@ -77,10 +77,14 @@ export function NotificationsInbox({
   initialUnread,
 }: NotificationsInboxProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { redirectToLogin } = useAuth();
-  const [page, setPage] = React.useState(initialPage);
-  const [unread, setUnread] = React.useState(initialUnread);
+  // The URL is the source of truth: browser back/forward and shared links must
+  // update the inbox without relying on one-time useState initializers.
+  const pageParam = Number.parseInt(searchParams.get('page') ?? '', 10);
+  const page = Number.isFinite(pageParam) && pageParam >= 1 ? pageParam : 1;
+  const unread = searchParams.get('unread') === 'true';
 
   const { data, isFetching, isError } = useQuery<NotificationListResponse>({
     queryKey: ['notifications', 'inbox', page, unread],
@@ -197,18 +201,21 @@ export function NotificationsInbox({
   );
 
   const goToPage = (nextPage: number) => {
-    setPage(nextPage);
-    const params = new URLSearchParams();
-    if (nextPage !== 1) params.set('page', String(nextPage));
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextPage === 1) params.delete('page');
+    else params.set('page', String(nextPage));
     if (unread) params.set('unread', 'true');
     const query = params.toString();
     router.replace(query ? `/notifications?${query}` : '/notifications');
   };
 
   const toggleUnread = (nextUnread: boolean) => {
-    setUnread(nextUnread);
-    setPage(1);
-    router.replace(nextUnread ? '/notifications?unread=true' : '/notifications');
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextUnread) params.set('unread', 'true');
+    else params.delete('unread');
+    params.delete('page');
+    const query = params.toString();
+    router.replace(query ? `/notifications?${query}` : '/notifications');
   };
 
   return (

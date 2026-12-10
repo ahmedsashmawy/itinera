@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError, type PageMeta } from '@/lib/api/types';
@@ -61,6 +62,15 @@ export function ProvidersTable({ rows, meta }: ProvidersTableProps) {
     const query = params.toString();
     router.push(query ? `${pathname}?${query}` : pathname);
   };
+
+  const clearFilters = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const key of ['q', 'type', 'isActive', 'page']) params.delete(key);
+    const query = params.toString();
+    router.push(query ? `${pathname}?${query}` : pathname);
+  };
+
+  const hasFilters = ['q', 'type', 'isActive'].some((key) => searchParams.has(key));
 
   const confirmAction = async () => {
     if (!target) return;
@@ -175,14 +185,23 @@ export function ProvidersTable({ rows, meta }: ProvidersTableProps) {
       </div>
 
       <AdminFilterToolbar fields={FILTER_FIELDS} />
-      <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
-        <KiboDataTable
-          columns={columns}
-          data={rows}
-          emptyTitle="No providers found"
-          emptyDescription="Try a different name, type or availability filter."
+      {rows.length === 0 && hasFilters ? (
+        <EmptyState
+          title="No providers found"
+          description="No provider matches these filters. Clear them to see everyone."
+          actionLabel="Clear filters"
+          onAction={clearFilters}
         />
-      </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
+          <KiboDataTable
+            columns={columns}
+            data={rows}
+            emptyTitle="No providers found"
+            emptyDescription="Try a different name, type or availability filter."
+          />
+        </div>
+      )}
       <PaginationBar meta={meta} onPageChange={goToPage} />
 
       <ConfirmDialog
@@ -213,6 +232,7 @@ export function ProvidersTable({ rows, meta }: ProvidersTableProps) {
         }
         confirmLabel={target?.action === 'deactivate' ? 'Deactivate provider' : 'Reactivate provider'}
         cancelLabel="Cancel"
+        variant={target?.action === 'deactivate' ? 'destructive' : 'default'}
         isPending={isPending}
         onConfirm={confirmAction}
       />
