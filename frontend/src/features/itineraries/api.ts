@@ -55,6 +55,23 @@ export function getItinerary(id: string, display?: string): Promise<Itinerary> {
   return apiFetch<Itinerary>(withQuery(itineraryPath(id), { display }));
 }
 
+/**
+ * ITN-21: cookie-free public read used by the `/itineraries/public/[id]` FX
+ * island. The server-rendered page itself must use `publicIsrFetch` only.
+ */
+export function getPublicItinerary(id: string, display?: string): Promise<Itinerary> {
+  return apiFetch<Itinerary>(
+    withQuery(`/api/itineraries/public/${encodeURIComponent(id)}`, { display }),
+  );
+}
+
+/** ITN-21: creates an independent private copy, attributed to the source author. */
+export function clonePublicItinerary(id: string): Promise<Itinerary> {
+  return apiFetch<Itinerary>(`/api/itineraries/${encodeURIComponent(id)}/clone`, {
+    method: 'POST',
+  });
+}
+
 /** ITN-01 / ITN-20: never send an empty body — the backend rejects `{}`. */
 export function updateItinerary(id: string, input: Partial<ItineraryInput>): Promise<Itinerary> {
   return apiFetch<Itinerary>(itineraryPath(id), {
