@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const objectId = /^[0-9a-f]{24}$/;
+const objectId = /^[0-9a-f]{24}$/i;
 
 /**
  * SSR owner guard then a server fetch of one flight booking. A 404 (missing or

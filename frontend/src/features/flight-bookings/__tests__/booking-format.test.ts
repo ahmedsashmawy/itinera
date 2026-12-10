@@ -5,6 +5,7 @@ import {
   cabinClassLabel,
   extraBagsLabel,
   formatBookingInstant,
+  formatBookingTimestamp,
   passengerTypeLabel,
   refundStatusLabel,
   routeLabel,
@@ -37,6 +38,13 @@ describe('booking display labels', () => {
   it('formats instants in the supplied zone with an em dash fallback', () => {
     expect(formatBookingInstant('2026-12-11T08:30:00Z', 'UTC', 'time')).toBe('08:30');
     expect(formatBookingInstant(undefined)).toBe('—');
+  });
+
+  it('labels lifecycle instants with their zone, not a bare Z string', () => {
+    const cairo = formatBookingTimestamp('2026-12-11T08:30:00Z', 'Africa/Cairo');
+    expect(cairo).toContain('GMT+2');
+    expect(formatBookingTimestamp('2026-12-11T08:30:00Z')).toContain('UTC');
+    expect(formatBookingTimestamp(undefined)).toBe('—');
   });
 
   it('renders routes and extra bags compactly', () => {

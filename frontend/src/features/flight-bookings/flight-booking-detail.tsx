@@ -34,6 +34,7 @@ import {
   cabinClassLabel,
   extraBagsLabel,
   formatBookingInstant,
+  formatBookingTimestamp,
   passengerTypeLabel,
   refundStatusLabel,
   routeLabel,
@@ -78,7 +79,12 @@ function Section({
  */
 export function FlightBookingDetailView({ booking }: { booking: FlightBookingDetail }) {
   const first = booking.segments[0];
-  const last = booking.segments[booking.segments.length - 1];
+  // A round trip's last arrival is the origin again; the headline is the route
+  // the traveller chose, not the return leg's landing airport.
+  const routeTitle =
+    booking.type === 'round_trip'
+      ? `${first?.departureAirportId ?? '—'} ⇄ ${first?.arrivalAirportId ?? '—'}`
+      : routeLabel(first?.departureAirportId, first?.arrivalAirportId);
   const canDownloadTicket =
     Boolean(booking.reference) && (booking.status === 'confirmed' || booking.status === 'completed');
   const canCancel = booking.status === 'confirmed';
@@ -107,7 +113,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
               </Badge>
             </div>
             <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              {routeLabel(first?.departureAirportId, last?.arrivalAirportId ?? first?.arrivalAirportId)}
+              {routeTitle}
             </h1>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
               {first && (
@@ -156,7 +162,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
           <span>
             Your seats are held until{' '}
             <strong className="font-semibold">
-              {formatBookingInstant(booking.holdExpiresAt, first?.departureTimeZone, 'datetime')}
+              {formatBookingTimestamp(booking.holdExpiresAt, first?.departureTimeZone)}
             </strong>
             . Pay before then or the booking expires and the seats are released.
           </span>
@@ -168,7 +174,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
           <WarningCircleIcon aria-hidden="true" className="size-4 shrink-0" />
           <span>
             A flight change is awaiting payment until{' '}
-            {formatBookingInstant(booking.changePending.expiresAt)}
+            {formatBookingTimestamp(booking.changePending.expiresAt)}
             {typeof booking.changePending.newTotalMinor === 'number' && (
               <> · new total {formatMoney(booking.changePending.newTotalMinor, 'USD')}</>
             )}
@@ -199,29 +205,36 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {booking.passengers.map((passenger, index) => (
-                  <TableRow key={`${passenger.name}-${index}`}>
-                    <TableCell className="font-medium text-foreground">{passenger.name}</TableCell>
-                    <TableCell>{passengerTypeLabel(passenger.passengerType)}</TableCell>
-                    <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums">
-                      {passenger.dob}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap font-mono text-xs">
-                      {passenger.passportNo}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {extraBagsLabel(passenger.extraBags)}
-                      {passenger.feeMinor > 0 && (
-                        <span className="ml-1 text-xs text-muted-foreground">
-                          ({formatMoney(passenger.feeMinor, 'USD')})
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {passenger.seatNo || '—'}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {booking.passengers.map((passenger, index) => {
+                  // `seatNo` is the outbound seat; round trips keep the return
+                  // seat in `seatAssignments` keyed by cabin id (FLT-28).
+                  const assignedSeats = [
+                    ...(passenger.seatNo ? [passenger.seatNo] : []),
+                    ...Object.values(passenger.seatAssignments ?? {}).filter(Boolean),
+                  ];
+                  const seats = [...new Set(assignedSeats)].join(', ') || '—';
+                  return (
+                    <TableRow key={`${passenger.name}-${index}`}>
+                      <TableCell className="font-medium text-foreground">{passenger.name}</TableCell>
+                      <TableCell>{passengerTypeLabel(passenger.passengerType)}</TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs tabular-nums">
+                        {passenger.dob}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs">
+                        {passenger.passportNo}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {extraBagsLabel(passenger.extraBags)}
+                        {passenger.feeMinor > 0 && (
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            ({formatMoney(passenger.feeMinor, 'USD')})
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{seats}</TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </Section>
@@ -253,7 +266,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                     <CheckCircleIcon aria-hidden="true" className="size-4 text-status-danger" />
-                    Cancelled {formatBookingInstant(booking.cancellation.at)}
+                    Cancelled {formatBookingTimestamp(booking.cancellation.at)}
                   </p>
                   <Badge variant={refundTone(booking.cancellation.refundStatus)}>
                     {refundStatusLabel(booking.cancellation.refundStatus)}
@@ -286,7 +299,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                     className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
                   >
                     <span className="text-muted-foreground">
-                      {formatBookingInstant(entry.at)}
+                      {formatBookingTimestamp(entry.at)}
                     </span>
                     <span className="text-foreground">
                       {entry.segments.length}{' '}
@@ -380,7 +393,9 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
             </CardHeader>
             <CardContent className="flex flex-col gap-2 p-5 pt-2">
               <p className="flex items-baseline justify-between gap-3">
-                <span className="text-sm text-muted-foreground">Total paid</span>
+                <span className="text-sm text-muted-foreground">
+                  {isPendingPayment || booking.status === 'expired' ? 'Total due' : 'Total paid'}
+                </span>
                 <span className="font-mono text-xl font-semibold tabular-nums text-foreground">
                   {formatMoney(booking.totalMinor, 'USD')}
                 </span>

@@ -30,10 +30,17 @@ export function ETicketButton({
     if (isPending) return;
     setIsPending(true);
     try {
-      const response = await fetch(
-        `/api/flight-bookings/${encodeURIComponent(bookingId)}/e-ticket`,
-        { credentials: 'include' },
-      );
+      const ticketUrl = `/api/flight-bookings/${encodeURIComponent(bookingId)}/e-ticket`;
+      const requestTicket = () => fetch(ticketUrl, { credentials: 'include' });
+      let response = await requestTicket();
+      if (response.status === 401) {
+        // Match `apiFetch`: one silent access-cookie refresh before sign-in.
+        const refreshed = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (refreshed.ok) response = await requestTicket();
+      }
       if (response.status === 401) {
         redirectToLogin();
         return;

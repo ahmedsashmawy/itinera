@@ -78,6 +78,19 @@ export function formatBookingInstant(
   return formatInTimeZone(utcIso, timeZone, variant);
 }
 
+/**
+ * GEN-06: booking lifecycle instants are not airport clocks, but they still
+ * need an explicit zone label. Date + time + short zone reads clearly and
+ * never exposes a bare `Z` string.
+ */
+export function formatBookingTimestamp(
+  utcIso: string | null | undefined,
+  timeZone = 'UTC',
+): string {
+  if (!utcIso) return '—';
+  return `${formatBookingInstant(utcIso, timeZone, 'date')} · ${formatBookingInstant(utcIso, timeZone, 'time')} ${formatBookingInstant(utcIso, timeZone, 'shortTimeZone')}`;
+}
+
 export function routeLabel(
   departureAirportId?: string | null,
   arrivalAirportId?: string | null,
