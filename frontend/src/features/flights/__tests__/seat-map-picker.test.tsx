@@ -190,6 +190,22 @@ describe('SeatMapPicker (FLT-28)', () => {
     expect(patchCalls).toHaveLength(0);
   });
 
+  it('shows the current passenger seat as your seat even when the map marks it assigned', async () => {
+    const { fetchMock, patchCalls } = mapFetch([
+      { seatNo: '1A', assigned: true },
+      { seatNo: '1B', assigned: false },
+    ]);
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderPicker();
+
+    const ownSeat = await screen.findByRole('button', { name: 'Seat 1A, your seat' });
+    expect(ownSeat).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Seat 1A, occupied' })).not.toBeInTheDocument();
+    fireEvent.click(ownSeat);
+    expect(patchCalls).toHaveLength(0);
+  });
+
   it('explains a duplicate-seat conflict and refetches the seat map', async () => {
     const { fetchMock, patchCalls, getMapCalls } = mapFetch(
       [

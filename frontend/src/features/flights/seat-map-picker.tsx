@@ -324,8 +324,10 @@ export function SeatMapPicker({
           >
             {rows.flatMap(({ row, seats }) =>
               seats.map((seat) => {
-                const isOccupied = seat.assigned;
                 const isCurrent = currentSeat?.toUpperCase() === seat.seatNo.toUpperCase();
+                // The seat map marks the traveller's own seat as assigned too.
+                // Show it as "your seat", not as a seat someone else took.
+                const isOccupied = seat.assigned && !isCurrent;
                 const isSelected = selectedSeat === seat.seatNo && assign.isPending;
                 const state = isOccupied
                   ? 'occupied'
@@ -338,7 +340,7 @@ export function SeatMapPicker({
                   <button
                     key={`${row}-${seat.seatNo}`}
                     type="button"
-                    disabled={isOccupied || assign.isPending || chosenIndex < 0}
+                    disabled={isOccupied || isCurrent || assign.isPending || chosenIndex < 0}
                     aria-label={`Seat ${seat.seatNo}, ${state}`}
                     aria-pressed={isSelected}
                     onClick={() => assign.mutate(seat.seatNo)}
