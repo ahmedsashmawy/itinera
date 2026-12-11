@@ -12,9 +12,13 @@ interface ConfirmProps {
 }
 
 const navMock = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), search: '' }));
-const confirmMock = vi.hoisted(() => ({ last: null as ConfirmProps | null }));
+const confirmMock = vi.hoisted(() => ({
+  last: null as ConfirmProps | null,
+  byTitle: new Map<string, ConfirmProps>(),
+}));
 const apiFetchMock = vi.hoisted(() => vi.fn());
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const revalidateMock = vi.hoisted(() => vi.fn());
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: navMock.push, refresh: navMock.refresh }),
@@ -23,9 +27,11 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@/lib/api/client', () => ({ apiFetch: apiFetchMock }));
 vi.mock('sonner', () => ({ toast: toastMock }));
+vi.mock('../moderation-revalidation', () => ({ revalidateModeratedContent: revalidateMock }));
 vi.mock('@/components/shared/confirm-dialog', () => ({
   ConfirmDialog: (props: ConfirmProps) => {
     confirmMock.last = props;
+    confirmMock.byTitle.set(props.title, props);
     return null;
   },
 }));
@@ -64,12 +70,33 @@ describe('ReportsTable', () => {
     toastMock.success.mockReset();
     toastMock.error.mockReset();
     confirmMock.last = null;
+    confirmMock.byTitle.clear();
+    revalidateMock.mockReset();
+    revalidateMock.mockResolvedValue(true);
   });
 
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('links a reported itinerary to the admin read-only view, and only an itinerary', () => {
+    const itineraryId = 'b'.repeat(24);
+    renderTable([
+      REPORT,
+      {
+        ...REPORT,
+        _id: 'report-2',
+        targetType: 'itinerary',
+        targetId: itineraryId,
+        target: { _id: itineraryId, type: 'itinerary', exists: true, preview: 'A reported trip' },
+      },
+    ]);
+
+    const links = screen.getAllByRole('link', { name: 'View itinerary' });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', `/admin/reports/itinerary/${itineraryId}`);
   });
 
   it('always toasts a failed Dismiss instead of swallowing it', async () => {
@@ -98,6 +125,20 @@ describe('ReportsTable', () => {
     expect(apiFetchMock).toHaveBeenCalledWith(`/api/admin/content/post/${id}`, {
       method: 'DELETE',
     });
+    // GEN-10: the cached public pages drop the deleted content at once.
+    expect(revalidateMock).toHaveBeenCalledWith('post');
+  });
+
+  it('refreshes cached public pages after Hide, but not after Dismiss', async () => {
+    renderTable();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalled());
+    expect(revalidateMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+    await confirmMock.byTitle.get('Hide this content?')?.onConfirm();
+    await waitFor(() => expect(revalidateMock).toHaveBeenCalledWith('post'));
   });
 
   it('offers Clear filters when a filtered report list is empty', () => {
