@@ -15,6 +15,7 @@ import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
 import { formatMoney } from '@/lib/format/money';
+import { formatEffectiveDate } from './effective-date';
 import type { NotificationListResponse, NotificationRow } from './notification-bell';
 
 export interface NotificationsInboxProps {
@@ -43,7 +44,7 @@ function payloadSummary(row: NotificationRow): string {
     parts.push(formatMoney(payload.amountMinor, 'USD'));
   }
   if (typeof payload.status === 'string') parts.push(payload.status);
-  if (typeof payload.effectiveDate === 'string') parts.push(payload.effectiveDate);
+  if (typeof payload.effectiveDate === 'string') parts.push(formatEffectiveDate(payload.effectiveDate));
   return parts.length > 0 ? parts.join(' · ') : 'Open the related item for details.';
 }
 

@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { FieldError } from '@/components/shared/field-error';
 import { CitySelect, CurrencySelect } from '@/components/shared/reference-selects';
 import { KiboImageZoom, type KiboGalleryImage } from '@/components/kibo/image-zoom';
 import { ImageUploadField } from '@/features/media/image-upload-field';
@@ -34,7 +35,12 @@ import type { Activity, ActivityInput, BudgetInput, BudgetEntry, ItineraryDay } 
 import { BUDGET_CATEGORIES, BUDGET_CATEGORY_LABELS } from '../types';
 import { EditorActivityDialog } from './editor-activity-dialog';
 import { EditorBudgetRow } from './editor-budget-row';
-import { budgetSchema, type ActivityValues } from '../editor-validation';
+import {
+  budgetSchema,
+  fieldMessages,
+  type ActivityValues,
+  type FieldMessages,
+} from '../editor-validation';
 
 function toActivityInput(values: ActivityValues): ActivityInput {
   const input: ActivityInput = {
@@ -141,6 +147,10 @@ export function EditorDayCard({
   const [budgetAmount, setBudgetAmount] = React.useState('');
   const [budgetCurrency, setBudgetCurrency] = React.useState('USD');
   const [savingBudget, setSavingBudget] = React.useState(false);
+  const [budgetErrors, setBudgetErrors] = React.useState<
+    FieldMessages<'category' | 'amount' | 'currency'>
+  >({});
+  const budgetIdBase = `day-${day._id}-budget`;
 
   const dirty = cityId !== day.cityId || (day.notes ?? '') !== notes;
   const dayLabel = `day ${day.order}`;
@@ -182,9 +192,10 @@ export function EditorDayCard({
       currency: budgetCurrency,
     });
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? 'Enter a valid budget amount.');
+      setBudgetErrors(fieldMessages(parsed.error));
       return;
     }
+    setBudgetErrors({});
     setSavingBudget(true);
     try {
       await onAddBudget({
@@ -439,6 +450,8 @@ export function EditorDayCard({
             value={budgetAmount}
             onChange={(event) => setBudgetAmount(event.target.value)}
             aria-label={`Budget amount for day ${day.order}`}
+            aria-invalid={Boolean(budgetErrors.amount)}
+            aria-describedby={budgetErrors.amount ? `${budgetIdBase}-amount-error` : undefined}
             disabled={busy || savingBudget}
           />
           <CurrencySelect
@@ -452,6 +465,11 @@ export function EditorDayCard({
           <Button type="submit" size="sm" disabled={busy || savingBudget}>
             {savingBudget ? 'Adding…' : 'Add'}
           </Button>
+          <div className="flex flex-col gap-1 sm:col-span-4">
+            <FieldError id={`${budgetIdBase}-category-error`} message={budgetErrors.category} />
+            <FieldError id={`${budgetIdBase}-amount-error`} message={budgetErrors.amount} />
+            <FieldError id={`${budgetIdBase}-currency-error`} message={budgetErrors.currency} />
+          </div>
         </form>
       </section>
 

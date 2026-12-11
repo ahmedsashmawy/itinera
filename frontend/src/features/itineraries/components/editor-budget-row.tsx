@@ -13,10 +13,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { FieldError } from '@/components/shared/field-error';
 import { CurrencySelect } from '@/components/shared/reference-selects';
 import type { CurrencyRow } from '@/lib/api/types';
 import { formatMoney, toMinorUnits, currencyExponent } from '@/lib/format/money';
-import { budgetSchema } from '../editor-validation';
+import { budgetSchema, fieldMessages, type FieldMessages } from '../editor-validation';
 import { BUDGET_CATEGORIES, BUDGET_CATEGORY_LABELS, type BudgetEntry } from '../types';
 
 /**
@@ -47,20 +48,24 @@ export function EditorBudgetRow({
   const [saving, setSaving] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const [errors, setErrors] = React.useState<FieldMessages<'category' | 'amount' | 'currency'>>({});
+  const idBase = `budget-${budget._id}`;
 
   const beginEdit = () => {
     setCategory(budget.category);
     setAmount(formatMajor(budget.amountMinor, budget.currency));
     setCurrency(budget.currency);
+    setErrors({});
     setEditing(true);
   };
 
   const save = async () => {
     const parsed = budgetSchema.safeParse({ category, amount, currency });
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? 'Enter a valid amount.');
+      setErrors(fieldMessages(parsed.error));
       return;
     }
+    setErrors({});
     const amountMinor = toMinorUnits(Number(parsed.data.amount), parsed.data.currency);
     if (
       parsed.data.category === budget.category &&
@@ -123,6 +128,8 @@ export function EditorBudgetRow({
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             aria-label="Budget amount"
+            aria-invalid={Boolean(errors.amount)}
+            aria-describedby={errors.amount ? `${idBase}-amount-error` : undefined}
           />
           <CurrencySelect
             value={currency}
@@ -132,6 +139,9 @@ export function EditorBudgetRow({
             className="w-full"
           />
         </div>
+        <FieldError id={`${idBase}-category-error`} message={errors.category} />
+        <FieldError id={`${idBase}-amount-error`} message={errors.amount} />
+        <FieldError id={`${idBase}-currency-error`} message={errors.currency} />
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" onClick={save} disabled={busy || saving}>
             {saving ? 'Saving…' : 'Save'}

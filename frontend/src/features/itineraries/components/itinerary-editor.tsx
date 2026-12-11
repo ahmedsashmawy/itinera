@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { CitySelect } from '@/components/shared/reference-selects';
+import { FieldError } from '@/components/shared/field-error';
 import { SortableList } from '@/components/shared/sortable-list';
 import type { AirportRow, CityRow, CountryRow, CurrencyRow } from '@/lib/api/types';
 import { ApiRequestError } from '@/lib/api/types';
@@ -83,6 +84,7 @@ export function ItineraryEditor({
     initialItinerary.days.at(-1)?.cityId ?? '',
   );
   const [addingDay, setAddingDay] = React.useState(false);
+  const [newDayError, setNewDayError] = React.useState<string | null>(null);
   const [switchingCurrency, setSwitchingCurrency] = React.useState(false);
 
   const effectiveNewDayCity = newDayCity || itinerary.days.at(-1)?.cityId || '';
@@ -134,14 +136,13 @@ export function ItineraryEditor({
   };
 
   const addDayWithCity = async () => {
+    // GEN-02: shown under the city picker. The day limit has its own note below.
     if (!effectiveNewDayCity) {
-      toast.error('Choose the city for the new day.');
+      setNewDayError('Choose the city for the new day.');
       return;
     }
-    if (itinerary.days.length >= MAX_DAYS) {
-      toast.error(`An itinerary holds at most ${MAX_DAYS} days.`);
-      return;
-    }
+    setNewDayError(null);
+    if (itinerary.days.length >= MAX_DAYS) return;
     setAddingDay(true);
     try {
       const updated = await runMutation(() =>
@@ -362,12 +363,16 @@ export function ItineraryEditor({
               <Label htmlFor="new-day-city">Add a day in</Label>
               <CitySelect
                 value={effectiveNewDayCity}
-                onChange={setNewDayCity}
+                onChange={(next) => {
+                  setNewDayCity(next);
+                  if (next) setNewDayError(null);
+                }}
                 initialCities={cities}
                 ariaLabel="City for the new day"
                 className="w-full"
                 disabled={busy || addingDay || itinerary.days.length >= MAX_DAYS}
               />
+              <FieldError id="new-day-city-error" message={newDayError} />
             </div>
             <Button
               type="button"

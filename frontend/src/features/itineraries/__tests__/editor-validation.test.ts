@@ -3,6 +3,7 @@ import {
   activitySchema,
   budgetSchema,
   daySchema,
+  fieldMessages,
   transportSchema,
 } from '../editor-validation';
 
@@ -88,5 +89,24 @@ describe('editorValidation', () => {
       dayId: 'day-1',
     });
     expect(parsed.success).toBe(false);
+  });
+});
+
+describe('fieldMessages (GEN-02)', () => {
+  it('keeps the first message for each field the schema rejected', () => {
+    const parsed = transportSchema.safeParse({
+      mode: 'Train',
+      fromCityId: 'cairo',
+      toCityId: 'cairo',
+      amount: '',
+      currency: 'USD',
+      dayId: 'day-1',
+    });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(fieldMessages(parsed.error)).toEqual({
+      amount: 'Enter an amount.',
+      toCityId: 'The arrival city must differ from the departure city.',
+    });
   });
 });

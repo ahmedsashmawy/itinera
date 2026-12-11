@@ -74,8 +74,12 @@ describe('Flight edit, cancellation and moderator views (FLT-05, FLT-06, FLT-29)
     expect(notices[0].payload).toMatchObject({
       bookingType: 'flight',
       bookingId: expect.any(String),
-      effectiveDate: '2027-12-01T09:00:00.000Z',
+      // GEN-06: the departure airport's wall clock with its offset, the same instant.
+      effectiveDate: '2027-12-01T11:00:00+02:00',
     });
+    expect(new Date(notices[0].payload.effectiveDate as string).toISOString()).toBe(
+      '2027-12-01T09:00:00.000Z',
+    );
   });
 
   it('FLT-05: airports are editable until a booking exists, frozen after', async () => {
