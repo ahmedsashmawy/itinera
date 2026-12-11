@@ -59,6 +59,16 @@ function normalizeUploadUrl(src: string): string {
   }
 }
 
+/** ITN-12: the backend removes a stored activity image by its URL filename. */
+export function imageFilename(url: string): string {
+  try {
+    const segments = new URL(url, 'http://localhost').pathname.split('/').filter(Boolean);
+    return segments[segments.length - 1] ?? url;
+  } catch {
+    return url;
+  }
+}
+
 function activityImages(activity: Activity): KiboGalleryImage[] {
   return (activity.images ?? []).map((src, index) => ({
     src: normalizeUploadUrl(src),
@@ -127,7 +137,6 @@ export function EditorDayCard({
     activityId: string;
     imageId: string;
   } | null>(null);
-  const [newImageIds, setNewImageIds] = React.useState<Record<string, string[]>>({});
   const [budgetCategory, setBudgetCategory] = React.useState<string>('food');
   const [budgetAmount, setBudgetAmount] = React.useState('');
   const [budgetCurrency, setBudgetCurrency] = React.useState('USD');
@@ -344,7 +353,7 @@ export function EditorDayCard({
                 {activity.images.length > 0 && (
                   <ul className="mt-2 flex flex-wrap gap-2">
                     {activityImages(activity).map((image, imageIndex) => (
-                      <li key={`${image.src}-${imageIndex}`}>
+                      <li key={`${image.src}-${imageIndex}`} className="relative">
                         <KiboImageZoom
                           src={image.src}
                           alt={image.alt}
@@ -352,28 +361,25 @@ export function EditorDayCard({
                           initialIndex={imageIndex}
                           className="size-16"
                         />
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="icon"
+                          className="absolute -top-2 -right-2 size-6 rounded-full shadow-sm"
+                          onClick={() =>
+                            setDeleteImage({
+                              activityId: activity._id,
+                              imageId: imageFilename(activity.images[imageIndex]),
+                            })
+                          }
+                          disabled={busy}
+                          aria-label={`Remove ${image.alt}`}
+                        >
+                          <TrashIcon className="size-3.5" aria-hidden="true" />
+                        </Button>
                       </li>
                     ))}
                   </ul>
-                )}
-
-                {(newImageIds[activity._id]?.length ?? 0) > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {newImageIds[activity._id].map((imageId) => (
-                      <Button
-                        key={imageId}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setDeleteImage({ activityId: activity._id, imageId })
-                        }
-                        aria-label={`Remove uploaded image from ${activity.name}`}
-                      >
-                        Remove uploaded image
-                      </Button>
-                    ))}
-                  </div>
                 )}
 
                 <div className="mt-2">
@@ -382,20 +388,7 @@ export function EditorDayCard({
                     maxFiles={5}
                     existingCount={activity.images.length}
                     onUploaded={(result) => {
-                      const payload = result as {
-                        image?: { _id: string; url: string };
-                        images?: string[];
-                      };
-                      const uploaded = payload?.image;
-                      if (uploaded?._id) {
-                        setNewImageIds((current) => ({
-                          ...current,
-                          [activity._id]: [
-                            ...(current[activity._id] ?? []),
-                            uploaded._id,
-                          ],
-                        }));
-                      }
+                      const payload = result as { images?: string[] };
                       onUploadImage(
                         activity._id,
                         payload?.images ?? activity.images,
@@ -502,12 +495,6 @@ export function EditorDayCard({
           if (deleteImage) {
             try {
               await onDeleteImage(deleteImage.activityId, deleteImage.imageId);
-              setNewImageIds((current) => ({
-                ...current,
-                [deleteImage.activityId]: (current[deleteImage.activityId] ?? []).filter(
-                  (id) => id !== deleteImage.imageId,
-                ),
-              }));
               toast.success('Image removed');
             } catch (error) {
               toast.error(

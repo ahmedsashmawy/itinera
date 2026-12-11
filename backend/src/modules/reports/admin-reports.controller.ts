@@ -82,17 +82,18 @@ export class AdminReportsController {
   @ApiOperation({
     summary: 'GEN-10 - Hide any post, comment, review or itinerary directly',
     description:
-      'Sets `isHidden` on the named item without a report. Hiding a review recalculates the parent hotel rating aggregates. Hidden content is visible only to its author and admins (P7/P8 reads).',
+      'Sets `isHidden` on the named item without a report. Hiding a review recalculates the parent hotel rating aggregates. Hidden content is visible only to its author and admins (P7/P8 reads). Writes the `content_hidden` audit row (GEN-07).',
   })
   @ApiOkResponse({
     type: ContentActionView,
     schema: { example: { _id: '674a1f0e8b3c2a0012ab34ce', type: 'review', isHidden: true } },
   })
   hideContent(
+    @CurrentAuth() admin: AuthContext,
     @Param('type', new ParseEnumParamPipe(REPORT_TARGET_TYPES, 'type')) type: ReportTargetType,
     @Param('id', ParseObjectIdPipe) id: string,
   ): Promise<ContentActionView> {
-    return this.reports.hideContent(type, parseObjectId(id));
+    return this.reports.hideContent(admin, type, parseObjectId(id));
   }
 
   @Delete('content/:type/:id')

@@ -183,6 +183,14 @@ describe('Provider deactivation (P2: ACC-15)', () => {
       .patch(`/api/admin/providers/hotel/${hotelId.toString()}/reactivate`)
       .expect(200);
     expect(res.body.isActive).toBe(true);
+    // GEN-07: a real reactivation writes one audit row; a repeat is idempotent and writes none.
+    await admin.patch(`/api/admin/providers/hotel/${hotelId.toString()}/reactivate`).expect(200);
+    const audits = await harness.connection
+      .collection('audit_logs')
+      .find({ action: 'provider_reactivated', targetId: hotelId })
+      .toArray();
+    expect(audits).toHaveLength(1);
+    expect(audits[0]).toMatchObject({ targetType: 'hotel', metadata: { providerType: 'hotel' } });
 
     const missing = await admin
       .patch(`/api/admin/providers/airline/${new Types.ObjectId().toString()}/reactivate`)

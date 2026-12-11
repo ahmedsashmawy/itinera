@@ -12,6 +12,8 @@ export interface PersonalPost {
   createdAt: string;
   likeCount: number;
   commentCount: number;
+  /** GEN-10: hidden by a moderator; visible only to the author and admins. */
+  isHidden?: boolean;
 }
 
 export interface EditablePost extends PersonalPost {

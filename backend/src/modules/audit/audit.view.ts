@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Types } from 'mongoose';
 
-import { AuditAction, AuditLog, AuditMetadata } from '../../database/schemas/audit-log.schema';
+import { AUDIT_ACTIONS, AuditAction, AuditLog, AuditMetadata } from '../../database/schemas/audit-log.schema';
 
 export class AuditLogView {
   @ApiProperty({ example: '674a1f0e8b3c2a0012ab34cd' }) _id: string;
@@ -10,16 +10,7 @@ export class AuditLogView {
     description: 'The administrator who acted.',
   })
   actorId: string;
-  @ApiProperty({
-    enum: [
-      'account_suspended',
-      'content_deleted',
-      'provider_deactivated',
-      'moderator_created',
-      'admin_password_reset',
-      'report_decided',
-    ],
-  })
+  @ApiProperty({ enum: AUDIT_ACTIONS })
   action: AuditAction;
   @ApiProperty({ example: 'user' }) targetType: string;
   @ApiProperty({ example: '674a1f0e8b3c2a0012ab34cf' }) targetId: string;

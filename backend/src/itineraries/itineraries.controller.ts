@@ -387,7 +387,8 @@ export class ActivitiesController {
   @ApiCookieAuth('access')
   @ApiOperation({
     summary: 'ITN-12 - Remove an image from an activity',
-    description: "The media row and its file go together; someone else's image is 404.",
+    description:
+      "`imageId` is the media id from the upload response or the filename of a URL in `activity.images`. The media row and its file go together; someone else's image is 404.",
   })
   removeImage(
     @CurrentAuth() user: AuthContext,
