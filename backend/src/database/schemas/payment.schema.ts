@@ -93,6 +93,18 @@ export class Refund {
 
   @Prop({ required: true, type: Date })
   createdAt: Date;
+
+  /**
+   * PAY-03 recovery: how many automatic retries a refund whose Stripe call
+   * threw has had. Only rows with a `failed_` placeholder id are retried; a
+   * refund Stripe itself declined keeps its real id and is final.
+   */
+  @Prop({ type: Number, default: 0 })
+  retryCount: number;
+
+  /** When the retry sweep may next resend this refund; unset once it settles or gives up. */
+  @Prop({ type: Date })
+  nextRetryAt?: Date;
 }
 
 export type RefundDocument = HydratedDocument<Refund>;
@@ -100,6 +112,7 @@ export type RefundDocument = HydratedDocument<Refund>;
 export const RefundSchema = SchemaFactory.createForClass(Refund);
 RefundSchema.index({ stripeRefundId: 1 }, { unique: true });
 RefundSchema.index({ bookingId: 1 });
+RefundSchema.index({ status: 1, nextRetryAt: 1 }, { partialFilterExpression: { status: 'failed' } });
 
 @Schema({ collection: 'webhook_events' })
 export class WebhookEvent {
