@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { MonitorIcon, MoonIcon, SunIcon } from '@phosphor-icons/react';
 import { useTheme, type ThemeMode } from '@/lib/theme/theme-context';
 import { Button } from '@/components/ui/button';
@@ -45,7 +45,7 @@ export function ThemeToggle() {
           className="relative size-9 rounded-md sm:size-10 before:absolute before:-inset-1 before:content-['']"
         >
           <AnimatePresence mode="wait" initial={false}>
-            <m.span
+            <motion.span
               key={activeIconKey}
               initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, rotate: -24, scale: 0.92 }}
               animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, rotate: 0, scale: 1 }}
@@ -58,7 +58,7 @@ export function ThemeToggle() {
               ) : (
                 <SunIcon aria-hidden="true" weight="duotone" className="size-4.5" />
               )}
-            </m.span>
+            </motion.span>
           </AnimatePresence>
         </Button>
       </DropdownMenuTrigger>

@@ -1,10 +1,6 @@
 import Link from 'next/link';
-import {
-  ArrowRightIcon,
-  CalendarBlankIcon,
-  CurrencyCircleDollarIcon,
-  ShieldCheckIcon,
-} from '@phosphor-icons/react/dist/ssr';
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
+import { SnapIconHoverContainer } from '@/components/icons/snap-icon-slot';
 import { publicIsrFetchAll } from '@/lib/api/server';
 import type { AirportRow, CityRow, CountryRow } from '@/lib/api/types';
 import { Button } from '@/components/ui/button';
@@ -73,10 +69,10 @@ export default async function HomePage() {
 
       <section className="grid gap-10 border-t border-border pt-10 lg:grid-cols-12">
         <div className="flex flex-col divide-y divide-border lg:col-span-7">
-          <div className="flex items-start gap-4 py-5 first:pt-0">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-primary">
-              <ShieldCheckIcon aria-hidden="true" weight="duotone" className="size-5" />
-            </div>
+          <SnapIconHoverContainer
+            iconName="shield-check"
+            className="flex items-start gap-4 py-5 first:pt-0"
+          >
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-lg font-semibold text-foreground">
                 Ten-minute seat &amp; room holds
@@ -86,12 +82,12 @@ export default async function HomePage() {
                 passenger details and review provider cancellation terms before checkout.
               </p>
             </div>
-          </div>
+          </SnapIconHoverContainer>
 
-          <div className="flex items-start gap-4 py-5">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-primary">
-              <CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-5" />
-            </div>
+          <SnapIconHoverContainer
+            iconName="clock"
+            className="flex items-start gap-4 py-5"
+          >
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-lg font-semibold text-foreground">
                 Connected multi-city chapters
@@ -101,12 +97,12 @@ export default async function HomePage() {
                 groupings, linked confirmed bookings, and printable trip summaries.
               </p>
             </div>
-          </div>
+          </SnapIconHoverContainer>
 
-          <div className="flex items-start gap-4 py-5 last:pb-0">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-primary">
-              <CurrencyCircleDollarIcon aria-hidden="true" weight="duotone" className="size-5" />
-            </div>
+          <SnapIconHoverContainer
+            iconName="globe"
+            className="flex items-start gap-4 py-5 last:pb-0"
+          >
             <div className="flex flex-col gap-1">
               <h2 className="font-display text-lg font-semibold text-foreground">
                 Live multi-currency trip budgets
@@ -116,7 +112,7 @@ export default async function HomePage() {
                 costs converted live into your preferred display currency.
               </p>
             </div>
-          </div>
+          </SnapIconHoverContainer>
         </div>
 
         <div className="flex flex-col justify-between gap-6 rounded-2xl bg-primary p-7 text-primary-foreground lg:col-span-5">

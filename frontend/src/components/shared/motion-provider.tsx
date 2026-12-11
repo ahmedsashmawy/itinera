@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import {
   CheckCircleIcon,
   InfoIcon,
@@ -18,10 +18,9 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <LazyMotion features={domAnimation} strict>
-        <TooltipProvider delayDuration={300} skipDelayDuration={300}>
-          {children}
-          <Toaster
+      <TooltipProvider delayDuration={300} skipDelayDuration={300}>
+        {children}
+        <Toaster
             position="bottom-right"
             theme={resolvedTheme}
             richColors
@@ -68,7 +67,6 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
             }}
           />
         </TooltipProvider>
-      </LazyMotion>
     </MotionConfig>
   );
 }

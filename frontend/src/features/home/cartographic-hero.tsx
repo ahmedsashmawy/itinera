@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { ArrowUpRightIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
@@ -115,6 +116,13 @@ function formatAirportClock(timestampMs: number, timeZone: string): string {
  */
 export function CartographicHero() {
   const router = useRouter();
+  const heroRef = React.useRef<HTMLElement>(null);
+  const shouldReduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start end', 'end start'],
+  });
+  const mapY = useTransform(scrollYProgress, [0, 1], [-6, 6]);
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [nowMs, setNowMs] = React.useState<number | null>(null);
 
@@ -132,9 +140,13 @@ export function CartographicHero() {
   const preview = activeCorridor ?? CORRIDORS[0];
 
   return (
-    <aside className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
-      <div className="border-b border-border bg-surface-subtle/55 px-4 py-2.5 sm:px-5 sm:py-3">
-        <svg viewBox="0 0 480 210" aria-hidden="true" className="h-auto max-h-[120px] w-full select-none sm:max-h-[175px]">
+    <aside
+      ref={heroRef}
+      className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]"
+    >
+      <div className="overflow-hidden border-b border-border bg-surface-subtle/55 px-4 py-2.5 sm:px-5 sm:py-3">
+        <motion.div style={shouldReduceMotion ? undefined : { y: mapY }}>
+          <svg viewBox="0 0 480 210" aria-hidden="true" className="h-auto max-h-[120px] w-full select-none sm:max-h-[175px]">
           {/* Coordinate graticule hairlines */}
           <g stroke="var(--border)" strokeWidth="1" strokeOpacity="0.85">
             <line x1="0" y1="52" x2="480" y2="52" />
@@ -238,7 +250,8 @@ export function CartographicHero() {
               </g>
             );
           })}
-        </svg>
+          </svg>
+        </motion.div>
       </div>
 
       <div className="px-5 py-3.5 sm:px-6">

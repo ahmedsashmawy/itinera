@@ -1,4 +1,15 @@
-import { ImageIcon } from '@phosphor-icons/react/dist/ssr';
+'use client';
+
+import { ImageIcon } from '@phosphor-icons/react';
+import {
+  Carousel,
+  CarouselContent,
+  CarouselDots,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  useCarousel,
+} from '@/components/ui/carousel';
 import { KiboImageZoom, type KiboGalleryImage } from '@/components/kibo/image-zoom';
 import { cn } from '@/lib/utils';
 
@@ -15,26 +26,27 @@ const DESKTOP_THUMB_LAYOUT: Record<number, string[]> = {
   4: ['lg:col-span-1', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-1'],
 };
 
-/** Phones: two photos per row so the zoom affordance never crowds a tiny tile. */
-const PHONE_THUMB_LAYOUT: Record<number, string[]> = {
-  1: ['col-span-4'],
-  2: ['col-span-2', 'col-span-2'],
-  3: ['col-span-4', 'col-span-2', 'col-span-2'],
-  4: ['col-span-2', 'col-span-2', 'col-span-2', 'col-span-2'],
-};
+function MobileCarouselControls({ total }: { total: number }) {
+  const { selectedIndex } = useCarousel();
 
-/** Tablets: one row of photos under the hero. */
-const TABLET_THUMB_LAYOUT: Record<number, string[]> = {
-  1: ['sm:col-span-4'],
-  2: ['sm:col-span-2', 'sm:col-span-2'],
-  3: ['sm:col-span-2', 'sm:col-span-1', 'sm:col-span-1'],
-  4: ['sm:col-span-1', 'sm:col-span-1', 'sm:col-span-1', 'sm:col-span-1'],
-};
+  return (
+    <div className="mt-2.5 flex items-center justify-between gap-3">
+      <span className="rounded-full border border-border bg-surface-subtle px-2.5 py-0.5 font-mono text-xs text-muted-foreground tabular-nums">
+        {selectedIndex + 1} / {total}
+      </span>
+      <CarouselDots />
+      <div className="flex items-center gap-1.5">
+        <CarouselPrevious />
+        <CarouselNext />
+      </div>
+    </div>
+  );
+}
 
 /**
- * HTL-02: hotel photo mosaic. Every tile opens the shared multi-photo lightbox
- * (`KiboImageZoom images={...}`) at its own index, so keyboard arrows and the
- * thumbnail strip walk the whole gallery from any starting photo.
+ * HTL-02: hotel photo mosaic on desktop (`lg+`) and physics-based swipeable Embla
+ * carousel on mobile/tablet (`<lg`). Every tile opens the shared multi-photo
+ * lightbox (`KiboImageZoom images={...}`) at its own index.
  */
 export function HotelGallery({ hotelName, images }: HotelGalleryProps) {
   if (images.length === 0) {
@@ -65,33 +77,47 @@ export function HotelGallery({ hotelName, images }: HotelGalleryProps) {
   }
 
   const desktopLayout = DESKTOP_THUMB_LAYOUT[thumbs.length];
-  const phoneLayout = PHONE_THUMB_LAYOUT[thumbs.length];
-  const tabletLayout = TABLET_THUMB_LAYOUT[thumbs.length];
 
   return (
-    <div className="grid grid-cols-4 gap-2 lg:h-[28rem] lg:grid-rows-2">
-      <KiboImageZoom
-        src={hero.src}
-        alt={hero.alt}
-        images={images}
-        initialIndex={0}
-        className="col-span-4 aspect-[16/10] lg:col-span-2 lg:row-span-2 lg:aspect-auto lg:h-full"
-      />
-      {thumbs.map((image, index) => (
+    <>
+      <div className="lg:hidden">
+        <Carousel opts={{ align: 'start', loop: false }}>
+          <CarouselContent>
+            {images.map((image, index) => (
+              <CarouselItem key={`${image.src}-${index}`}>
+                <KiboImageZoom
+                  src={image.src}
+                  alt={image.alt}
+                  images={images}
+                  initialIndex={index}
+                  className="aspect-[16/10]"
+                />
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+          <MobileCarouselControls total={images.length} />
+        </Carousel>
+      </div>
+
+      <div className="hidden lg:grid lg:h-[28rem] lg:grid-cols-4 lg:grid-rows-2 lg:gap-2">
         <KiboImageZoom
-          key={`${image.src}-${index}`}
-          src={image.src}
-          alt={image.alt}
+          src={hero.src}
+          alt={hero.alt}
           images={images}
-          initialIndex={index + 1}
-          className={cn(
-            'aspect-[4/3] lg:aspect-auto lg:h-full',
-            phoneLayout[index],
-            tabletLayout[index],
-            desktopLayout[index],
-          )}
+          initialIndex={0}
+          className="col-span-2 row-span-2 aspect-auto h-full"
         />
-      ))}
-    </div>
+        {thumbs.map((image, index) => (
+          <KiboImageZoom
+            key={`${image.src}-${index}`}
+            src={image.src}
+            alt={image.alt}
+            images={images}
+            initialIndex={index + 1}
+            className={cn('aspect-auto h-full', desktopLayout[index])}
+          />
+        ))}
+      </div>
+    </>
   );
 }

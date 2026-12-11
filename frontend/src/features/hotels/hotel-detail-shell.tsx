@@ -2,13 +2,13 @@ import * as React from 'react';
 import Link from 'next/link';
 import {
   CheckIcon,
-  ClockIcon,
   InfoIcon,
   MapPinIcon,
   ProhibitIcon,
   StarIcon,
   WarningIcon,
 } from '@phosphor-icons/react/dist/ssr';
+import { SnapIconTermCard } from '@/components/icons/snap-icon-slot';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   Breadcrumb,
@@ -26,6 +26,10 @@ import {
   starClassLabel,
   toGalleryImages,
 } from './hotel-format';
+import {
+  ScrollDepthFrame,
+  StickyBookingShell,
+} from '@/components/shared/motion-primitives';
 import { HotelGallery } from './hotel-gallery';
 import type { HotelView } from './hotel-types';
 
@@ -119,17 +123,16 @@ export function HotelDetailShell({
         </Alert>
       )}
 
-      <HotelGallery hotelName={hotel.name} images={images} />
+      <ScrollDepthFrame>
+        <HotelGallery hotelName={hotel.name} images={images} />
+      </ScrollDepthFrame>
 
       {/* The booking panel comes first in reading order so phones reach it right after the
           photos; on desktop it moves to the sticky right column. */}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12">
-        <aside
-          aria-label="Book a stay"
-          className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:self-start"
-        >
+        <StickyBookingShell ariaLabel="Book a stay">
           {bookingSlot}
-        </aside>
+        </StickyBookingShell>
 
         <div className="flex min-w-0 flex-col gap-10 lg:col-start-1 lg:row-start-1">
           <section aria-labelledby="hotel-about-heading" className="flex flex-col gap-3">
@@ -179,24 +182,16 @@ function HotelPolicies({ hotel }: { hotel: HotelView }) {
       </h2>
 
       <dl className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-4">
-          <dt className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <ClockIcon aria-hidden="true" className="size-3.5" />
-            Check-in from
-          </dt>
-          <dd className="font-mono text-lg font-semibold tabular-nums text-foreground">
-            {hotel.checkInTime ?? 'Not set'}
-          </dd>
-        </div>
-        <div className="flex flex-col gap-1 rounded-lg border border-border bg-card p-4">
-          <dt className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-            <ClockIcon aria-hidden="true" className="size-3.5" />
-            Check-out until
-          </dt>
-          <dd className="font-mono text-lg font-semibold tabular-nums text-foreground">
-            {hotel.checkOutTime ?? 'Not set'}
-          </dd>
-        </div>
+        <SnapIconTermCard
+          iconName="clock"
+          label="Check-in from"
+          value={hotel.checkInTime ?? 'Not set'}
+        />
+        <SnapIconTermCard
+          iconName="clock"
+          label="Check-out until"
+          value={hotel.checkOutTime ?? 'Not set'}
+        />
       </dl>
       <p className="-mt-2 text-xs text-muted-foreground">
         {timesSet
