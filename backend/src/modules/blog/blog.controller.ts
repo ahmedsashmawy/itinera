@@ -108,6 +108,39 @@ export class BlogController {
     return this.blog.getPublic(id, auth);
   }
 
+  @Get(':id/comments')
+  @OptionalAuth()
+  @ApiOperation({
+    summary: 'BLG-05, GEN-05: read one page of a post’s comments, oldest first',
+    description:
+      'Public for a published, visible post; a draft or hidden post is readable by its author and an admin. Hidden comments stay visible only to their own author and admins.',
+  })
+  @ApiOkResponse({
+    description: 'At most ten comments, oldest first, with the shared page meta.',
+    schema: {
+      example: {
+        data: [
+          {
+            id: '66f1c0a1b2c3d4e5f6071850',
+            body: 'I would add the Philosopher’s Path at dawn.',
+            author: { id: '66f1c0a1b2c3d4e5f6071801', name: 'Omar Abd El Hady' },
+            createdAt: '2026-11-19T10:00:00.000Z',
+            updatedAt: '2026-11-19T10:00:00.000Z',
+          },
+        ],
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      },
+    },
+  })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (absent, a draft or hidden post for other viewers, or a deactivated author)' })
+  listComments(
+    @Param('id') id: string,
+    @Query() query: PageQueryDto,
+    @CurrentAuth() auth: AuthContext | undefined,
+  ) {
+    return this.blog.listComments(id, query.page, auth);
+  }
+
   @Patch(':id')
   @ApiCookieAuth('access')
   @ApiOperation({ summary: 'BLG-04, BLG-08: edit your own post, including its tags and status' })

@@ -149,4 +149,47 @@ describe('ReportsTable', () => {
       '/admin/reports',
     );
   });
+
+  it('shows an inline field error instead of a toast when the content ID is invalid', () => {
+    renderTable();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete content directly' }));
+
+    const input = screen.getByLabelText('Content ID');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'direct-content-id-error');
+    expect(screen.getByText('Enter a 24-character content ID.')).toHaveAttribute(
+      'id',
+      'direct-content-id-error',
+    );
+    expect(toastMock.error).not.toHaveBeenCalled();
+    expect(confirmMock.byTitle.has('Delete content directly?')).toBe(false);
+  });
+
+  it('flags an invalid ID for Hide too, and the Hide button is not silently disabled', () => {
+    renderTable();
+
+    const hide = screen.getByRole('button', { name: 'Hide content directly' });
+    expect(hide).toBeEnabled();
+
+    fireEvent.click(hide);
+
+    expect(screen.getByLabelText('Content ID')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Enter a 24-character content ID.')).toBeInTheDocument();
+    expect(toastMock.error).not.toHaveBeenCalled();
+  });
+
+  it('clears the content ID error as soon as the field is edited', () => {
+    renderTable();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete content directly' }));
+    expect(screen.getByText('Enter a 24-character content ID.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Content ID'), {
+      target: { value: 'c'.repeat(24) },
+    });
+
+    expect(screen.queryByText('Enter a 24-character content ID.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Content ID')).not.toHaveAttribute('aria-invalid');
+  });
 });

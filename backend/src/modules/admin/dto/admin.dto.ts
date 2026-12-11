@@ -126,12 +126,18 @@ export class AdminBookingsQueryDto extends PageQueryDto {
   @IsIn(BOOKING_STATUSES as unknown as string[])
   status?: BookingStatus;
 
-  @ApiPropertyOptional({ example: '2026-11-01T00:00:00.000Z' })
+  @ApiPropertyOptional({
+    example: '2026-11-01T00:00:00.000Z',
+    description: 'Travel date lower bound (flight departure / hotel stay); inclusive.',
+  })
   @IsOptional()
   @IsISO8601()
   from?: string;
 
-  @ApiPropertyOptional({ example: '2026-11-30T23:59:59.999Z' })
+  @ApiPropertyOptional({
+    example: '2026-11-30T23:59:59.999Z',
+    description: 'Travel date upper bound (flight departure / hotel stay); inclusive.',
+  })
   @IsOptional()
   @IsISO8601()
   to?: string;

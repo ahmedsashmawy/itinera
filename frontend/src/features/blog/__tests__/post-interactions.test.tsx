@@ -46,6 +46,8 @@ const initial: PostDetail = {
   createdAt: date,
   updatedAt: date,
   comments: [oldComment],
+  commentsMeta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+  likedByViewer: false,
 };
 
 function json(body: unknown, status = 200) {
@@ -55,14 +57,14 @@ function json(body: unknown, status = 200) {
   });
 }
 
-function show() {
+function show(post: PostDetail = initial) {
   return render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <PostInteractions post={initial} />
+      <PostInteractions post={post} />
     </QueryClientProvider>,
   );
 }
@@ -121,7 +123,7 @@ it("recovers from duplicate likes and an already-removed like using backend coun
     await screen.findByRole("button", { name: "Like post" }),
   ).toHaveTextContent("4");
   expect(
-    fetchMock.mock.calls.filter(([path]) => path.endsWith("/like")),
+    fetchMock.mock.calls.filter(([path]) => String(path).endsWith("/like")),
   ).toHaveLength(2);
 });
 
@@ -211,4 +213,64 @@ it("shows the author edit shortcut and deletes the post only after confirmation"
   fireEvent.click(within(dialog).getByRole("button", { name: "Delete post" }));
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/blog"));
   expect(deletePublishedPost).toHaveBeenCalledWith("entry");
+});
+
+it("opens with the viewer’s existing like from the cookie-aware detail", async () => {
+  auth.user = { id: "reader" };
+  // The ISR page is cookie-free, so it never knows the viewer's like; the
+  // client re-read of the detail does.
+  const liked: PostDetail = { ...initial, likeCount: 3, likedByViewer: true };
+  const fetchMock = vi.fn(async (_url: string) => json(liked));
+  vi.stubGlobal("fetch", fetchMock);
+  show({ ...initial, likedByViewer: false });
+  const unlike = await screen.findByRole("button", { name: "Unlike post" });
+  expect(unlike).toHaveAttribute("aria-pressed", "true");
+  expect(unlike).toHaveTextContent("3");
+  // No like round-trip on mount: the detail already told us the viewer liked it.
+  expect(
+    fetchMock.mock.calls.filter(([path]) => String(path).endsWith("/like")),
+  ).toHaveLength(0);
+});
+
+it("pages a long comment list oldest-first and keeps the count on the heading", async () => {
+  auth.user = { id: "reader" };
+  const firstPage = Array.from({ length: 10 }, (_, index) => ({
+    id: `c${index}`,
+    body: `Comment ${index}`,
+    author: { id: "reader", name: "Reader" },
+    createdAt: date,
+    updatedAt: date,
+  }));
+  const last: PostComment = {
+    id: "c10",
+    body: "Comment 10",
+    author: { id: "reader", name: "Reader" },
+    createdAt: date,
+    updatedAt: date,
+  };
+  const detailed: PostDetail = {
+    ...initial,
+    comments: firstPage,
+    commentsMeta: { page: 1, limit: 10, total: 11, totalPages: 2 },
+  };
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url === "/api/posts/entry") return json(detailed);
+    if (url === "/api/posts/entry/comments?page=2")
+      return json({
+        data: [last],
+        meta: { page: 2, limit: 10, total: 11, totalPages: 2 },
+      });
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  show(detailed);
+  expect(screen.getByText("Comments (11)")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(await screen.findByText("Comment 10")).toBeInTheDocument();
+  expect(screen.queryByText("Comment 0")).toBeNull();
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/posts/entry/comments?page=2",
+    expect.objectContaining({ cache: "no-store" }),
+  );
 });

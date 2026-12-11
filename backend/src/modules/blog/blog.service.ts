@@ -5,9 +5,11 @@ import type { AuthContext } from '../../common/auth/auth.decorators';
 import { AppError } from '../../common/errors/app-error';
 import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import {
+  PageMeta,
   PageQueryDto,
   Paginated,
   buildMeta,
+  buildPage,
   pageQuery,
 } from '../../common/pagination/pagination';
 import {
@@ -57,7 +59,12 @@ export interface CommentView {
 
 export interface PostDetailView extends PostSummaryView {
   body: string;
+  /** GEN-05/BLG-05: the first page (10 oldest) of the post's visible comments. */
   comments: CommentView[];
+  /** GEN-05: page meta for `comments`; the rest come from `GET /posts/:id/comments`. */
+  commentsMeta: PageMeta;
+  /** BLG-06: whether the authenticated viewer already likes this post (false for guests). */
+  likedByViewer: boolean;
   itineraryId?: string | null;
 }
 
@@ -160,6 +167,53 @@ export class BlogService {
    * only to their own author and admins (GEN-10).
    */
   async getPublic(id: string, viewer?: AuthContext): Promise<PostDetailView> {
+    const post = await this.loadVisiblePost(id, viewer);
+
+    return this.detailFor(post, {
+      includeHidden: viewer?.role === 'admin',
+      viewerId: viewer?.userId,
+      viewerRole: viewer?.role,
+    });
+  }
+
+  /**
+   * GEN-05/BLG-05: one fixed page (10) of a post's comments, oldest first. The
+   * post-visibility gate and the hidden-comment rule match the post detail
+   * exactly, so a comment list never shows more than the detail would.
+   */
+  async listComments(
+    id: string,
+    page: number | undefined,
+    viewer?: AuthContext,
+  ): Promise<Paginated<CommentView>> {
+    const post = await this.loadVisiblePost(id, viewer);
+    const filter = this.commentFilter(post, viewer?.role === 'admin', viewer?.userId);
+    const window = pageQuery({ page });
+
+    const [total, rows] = await Promise.all([
+      this.comments.countDocuments(filter),
+      this.comments
+        .find(filter)
+        .sort({ createdAt: 1, _id: 1 })
+        .skip(window.skip)
+        .limit(window.limit)
+        .lean<RawCommentRow[]>(),
+    ]);
+
+    const authors = await this.authorsByIds(rows.map((row) => String(row.authorId)));
+    return buildPage(
+      rows.map((row) => this.commentRow(row, authors)),
+      total,
+      window.page,
+    );
+  }
+
+  /**
+   * BLG-02/BLG-03/GEN-10: the one post-visibility gate, shared by the detail and
+   * the comment list. Published and visible is public; a draft or hidden post is
+   * readable only by its author and by an admin.
+   */
+  private async loadVisiblePost(id: string, viewer?: AuthContext): Promise<PostDocument> {
     const post = await this.posts.findById(asObjectId(id));
     if (!post) throw notFound();
 
@@ -175,11 +229,42 @@ export class BlogService {
       if (!author || author.status === 'deactivated') throw notFound();
     }
 
-    return this.detailFor(post, {
-      includeHidden: viewer?.role === 'admin',
-      viewerId: viewer?.userId,
-      viewerRole: viewer?.role,
-    });
+    return post;
+  }
+
+  /** GEN-10: hidden comments stay visible only to their own author and admins. */
+  private commentFilter(
+    post: PostDocument,
+    includeHidden: boolean,
+    viewerId?: string,
+  ): Record<string, unknown> {
+    const filter: Record<string, unknown> = { postId: post._id };
+    if (!includeHidden) {
+      filter.$or = viewerId
+        ? [{ isHidden: { $ne: true } }, { authorId: asObjectId(viewerId) }]
+        : [{ isHidden: { $ne: true } }];
+    }
+    return filter;
+  }
+
+  /** BLG-06: whether `viewerId` already likes this post (guests never do). */
+  private async hasLiked(postId: PostDocument['_id'], viewerId?: string): Promise<boolean> {
+    if (!viewerId || !Types.ObjectId.isValid(viewerId)) return false;
+    const found = await this.likes.exists({ postId, userId: asObjectId(viewerId) });
+    return found !== null;
+  }
+
+  private commentRow(
+    comment: RawCommentRow,
+    authors: Map<string, AuthorView>,
+  ): CommentView {
+    return {
+      id: String(comment._id),
+      body: comment.body,
+      author: publicAuthor(authors.get(String(comment.authorId))),
+      createdAt: comment.createdAt,
+      updatedAt: comment.updatedAt,
+    };
   }
 
   /** BLG-04/BLG-08: the author edits their own post. */
@@ -561,33 +646,33 @@ export class BlogService {
     const includeHidden = typeof options === 'boolean' ? options : (options.includeHidden ?? false);
     const viewerId = typeof options === 'boolean' ? undefined : options.viewerId;
     const viewerRole = typeof options === 'boolean' ? undefined : options.viewerRole;
-    const commentFilter: Record<string, unknown> = { postId: post._id };
-    if (!includeHidden) {
-      commentFilter.$or = viewerId
-        ? [{ isHidden: { $ne: true } }, { authorId: asObjectId(viewerId) }]
-        : [{ isHidden: { $ne: true } }];
-    }
+    const filter = this.commentFilter(post, includeHidden, viewerId);
+    const window = pageQuery({ page: 1 });
     const author = await this.authorOf(post.authorId);
-    const comments = await this.comments
-      .find(commentFilter)
-      .sort({ createdAt: 1, _id: 1 })
-      .lean<RawCommentRow[]>();
 
-    const [authors, itineraryId] = await Promise.all([
+    // GEN-05: only the first page (10 oldest) is inlined; the rest is paged.
+    const [total, comments] = await Promise.all([
+      this.comments.countDocuments(filter),
+      this.comments
+        .find(filter)
+        .sort({ createdAt: 1, _id: 1 })
+        .skip(window.skip)
+        .limit(window.limit)
+        .lean<RawCommentRow[]>(),
+    ]);
+
+    const [authors, itineraryId, likedByViewer] = await Promise.all([
       this.authorsByIds(comments.map((comment) => String(comment.authorId))),
       this.visibleItineraryId(post.itineraryId, viewerId, viewerRole),
+      this.hasLiked(post._id, viewerId),
     ]);
 
     return {
       ...this.summaryOf(post, author),
       body: post.body,
-      comments: comments.map((comment) => ({
-        id: String(comment._id),
-        body: comment.body,
-        author: publicAuthor(authors.get(String(comment.authorId))),
-        createdAt: comment.createdAt,
-        updatedAt: comment.updatedAt,
-      })),
+      comments: comments.map((comment) => this.commentRow(comment, authors)),
+      commentsMeta: buildMeta(total, window.page),
+      likedByViewer,
       itineraryId,
     };
   }

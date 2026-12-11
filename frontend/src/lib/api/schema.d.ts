@@ -1080,6 +1080,27 @@ export interface paths {
         patch: operations["BlogController_update"];
         trace?: never;
     };
+    "/api/posts/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * BLG-05, GEN-05: read one page of a post’s comments, oldest first
+         * @description Public for a published, visible post; a draft or hidden post is readable by its author and an admin. Hidden comments stay visible only to their own author and admins.
+         */
+        get: operations["BlogController_listComments"];
+        put?: never;
+        /** BLG-05: comment on a published post */
+        post: operations["BlogController_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/posts/{id}/itinerary": {
         parameters: {
             query?: never;
@@ -1095,23 +1116,6 @@ export interface paths {
         head?: never;
         /** BLG-13: attach or detach an itinerary on your own post */
         patch: operations["BlogController_attachItinerary"];
-        trace?: never;
-    };
-    "/api/posts/{id}/comments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** BLG-05: comment on a published post */
-        post: operations["BlogController_comment"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/posts/{id}/like": {
@@ -1585,7 +1589,7 @@ export interface paths {
         };
         /**
          * ACC-17 - Read every flight and hotel booking (page size 10)
-         * @description Read-only. Each row carries reference, user, provider, dates, totalMinor, status and the booking date. Filter by `?type=flight|hotel`, `?status=` and an inclusive `?from=`/`?to=` range on the booking date. Uses $unionWith when type is omitted.
+         * @description Read-only. Each row carries reference, user, provider, dates, totalMinor, status and the booking date. Filter by `?type=flight|hotel`, `?status=` and an inclusive `?from=`/`?to=` range on the travel date (flight departure / hotel stay). Uses $unionWith when type is omitted.
          */
         get: operations["AdminController_listBookings"];
         put?: never;
@@ -5814,22 +5818,21 @@ export interface operations {
             };
         };
     };
-    BlogController_attachItinerary: {
+    BlogController_listComments: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Starts at 1. Page size is fixed at 10. */
+                page?: number;
+            };
             header?: never;
             path: {
                 id: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttachItineraryDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The updated post with itineraryId attached or null. */
+            /** @description At most ten comments, oldest first, with the shared page meta. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5838,14 +5841,7 @@ export interface operations {
                     "application/json": unknown;
                 };
             };
-            /** @description VALIDATION_FAILED */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description NOT_FOUND (post or linkable itinerary not found) */
+            /** @description NOT_FOUND (absent, a draft or hidden post for other viewers, or a deactivated author) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5884,6 +5880,46 @@ export interface operations {
                 content?: never;
             };
             /** @description NOT_FOUND (absent, a draft or hidden) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BlogController_attachItinerary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachItineraryDto"];
+            };
+        };
+        responses: {
+            /** @description The updated post with itineraryId attached or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND (post or linkable itinerary not found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6778,7 +6814,9 @@ export interface operations {
                 page?: number;
                 type?: "flight" | "hotel";
                 status?: "pending_payment" | "confirmed" | "completed" | "expired" | "cancelled";
+                /** @description Travel date lower bound (flight departure / hotel stay); inclusive. */
                 from?: string;
+                /** @description Travel date upper bound (flight departure / hotel stay); inclusive. */
                 to?: string;
             };
             header?: never;

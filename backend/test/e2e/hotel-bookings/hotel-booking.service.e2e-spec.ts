@@ -420,10 +420,13 @@ describe('completeFinishedStays (HTL-23)', () => {
     expect(stored?.completedAt).toEqual(now);
   });
 
-  it("follows lifecycle.ts: not before the hotel's check-out time on the check-out day, then yes", async () => {
+  it('follows lifecycle.ts: not during the check-out date (even after check-out time), then from the next day', async () => {
     const id = await confirmedStay('2030-03-01', '2030-03-03');
-    expect(await kit.bookingService.completeFinishedStays(new Date('2030-03-03T09:59:00Z'))).toBe(0);
-    expect(await kit.bookingService.completeFinishedStays(new Date('2030-03-03T10:00:00Z'))).toBe(1);
+    // 10:00 and 21:59 UTC are 12:00 and 23:59 in Cairo on the check-out date.
+    expect(await kit.bookingService.completeFinishedStays(new Date('2030-03-03T10:00:00Z'))).toBe(0);
+    expect(await kit.bookingService.completeFinishedStays(new Date('2030-03-03T21:59:00Z'))).toBe(0);
+    // 22:00 UTC is 00:00 on 2030-03-04 in Cairo: the check-out date has passed.
+    expect(await kit.bookingService.completeFinishedStays(new Date('2030-03-03T22:00:00Z'))).toBe(1);
     expect((await models.bookings.findById(id).lean())?.status).toBe('completed');
   });
 

@@ -29,6 +29,7 @@ POST,/api/posts,BLG-01,BLG-01,P7,Blog,section8-mandatory
 DELETE,/api/posts/:id,BLG-04,BLG-04,P7,Blog,section8-mandatory
 GET,/api/posts/:id,BLG-02,BLG-02,P7,Blog,section8-mandatory
 PATCH,/api/posts/:id,"BLG-04, BLG-08",BLG-04,P7,Blog,section8-mandatory
+GET,/api/posts/:id/comments,"BLG-05, GEN-05",BLG-05,P7,Blog,added-mandatory
 POST,/api/posts/:id/comments,BLG-05,BLG-05,P7,Blog,section8-mandatory
 POST,/api/posts/:id/images,"BLG-10, GEN-08",BLG-10,P2+P7,Blog,section8-mandatory
 DELETE,/api/posts/:id/images/:imageId,BLG-10,BLG-10,P7,Blog,section8-mandatory

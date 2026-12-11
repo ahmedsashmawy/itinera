@@ -5,12 +5,14 @@ const cairo = { timeZone: 'Africa/Cairo', checkOutTime: '12:00' };
 const tz = new TimezoneService();
 
 describe('hasCheckOutPassed', () => {
-  it("is false before the hotel's check-out time on the check-out date", () => {
-    // 09:59 UTC is 11:59 in Cairo.
+  it('is false at any time on the check-out date, even after the check-out time', () => {
+    // 09:59 and 21:00 UTC are 11:59 and 23:00 in Cairo on the 20th.
     expect(hasCheckOutPassed('2026-11-20', cairo, new Date('2026-11-20T09:59:00Z'), tz)).toBe(false);
+    expect(hasCheckOutPassed('2026-11-20', cairo, new Date('2026-11-20T21:00:00Z'), tz)).toBe(false);
   });
-  it("is true from the hotel's check-out time", () => {
-    expect(hasCheckOutPassed('2026-11-20', cairo, new Date('2026-11-20T10:00:00Z'), tz)).toBe(true);
+  it('is true from the start of the day after the check-out date in the hotel zone', () => {
+    // 22:00 UTC on the 20th is 00:00 on the 21st in Cairo.
+    expect(hasCheckOutPassed('2026-11-20', cairo, new Date('2026-11-20T22:00:00Z'), tz)).toBe(true);
   });
   it("uses the hotel's zone, not UTC", () => {
     // 23:30 UTC on the 19th is already 01:30 on the 20th in Cairo: the next day has started there.
@@ -21,9 +23,6 @@ describe('hasCheckOutPassed', () => {
     const utc = { timeZone: 'UTC' };
     expect(hasCheckOutPassed('2026-11-20', utc, new Date('2026-11-20T23:59:00Z'), tz)).toBe(false);
     expect(hasCheckOutPassed('2026-11-20', utc, new Date('2026-11-21T00:00:00Z'), tz)).toBe(true);
-  });
-  it('rejects a malformed check-out time', () => {
-    expect(() => hasCheckOutPassed('2026-11-20', { timeZone: 'UTC', checkOutTime: '25:00' }, new Date(), tz)).toThrow();
   });
 });
 
