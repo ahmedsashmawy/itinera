@@ -136,10 +136,8 @@ export function LinkedBookingsPanel({
     const candidate = candidates.find(
       (entry) => `${entry.bookingType}:${entry.bookingId}` === bookingKey,
     );
-    if (!candidate || !dayId) {
-      toast.error('Choose a day and a booking first.');
-      return;
-    }
+    // The Link button stays disabled until both a day and a booking are chosen.
+    if (!candidate || !dayId) return;
     setLinkBusy(true);
     try {
       const updated = await linkBooking(itinerary._id, {

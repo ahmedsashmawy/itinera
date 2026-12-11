@@ -50,10 +50,8 @@ export function HotelFinder({
       : '';
 
   const search = async () => {
-    if (effectiveGroupIndex === '') {
-      toast.error('Add a city day before searching hotels.');
-      return;
-    }
+    // The button is disabled until the itinerary has a city day.
+    if (effectiveGroupIndex === '') return;
     setLoading(true);
     try {
       const view = await getItineraryHotels(itineraryId, {

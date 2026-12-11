@@ -91,3 +91,19 @@ export const transportSchema = z
   });
 
 export type TransportValues = z.infer<typeof transportSchema>;
+
+/** One message per field, keyed by the field a Zod issue points at. */
+export type FieldMessages<K extends string = string> = Partial<Record<K, string>>;
+
+/**
+ * GEN-02: turn a failed `safeParse` into the first message for each field, so
+ * the inline editors can show it under that field instead of in a toast.
+ */
+export function fieldMessages<K extends string>(error: z.ZodError): FieldMessages<K> {
+  const messages: FieldMessages<K> = {};
+  for (const issue of error.issues) {
+    const field = String(issue.path[0] ?? '') as K;
+    if (field && messages[field] === undefined) messages[field] = issue.message;
+  }
+  return messages;
+}

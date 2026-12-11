@@ -400,7 +400,7 @@ export class FlightsService {
     });
 
     if (timeChanged) {
-      await this.notifyScheduleChange(flightObjectId, departureUtc);
+      await this.notifyScheduleChange(flightObjectId, departureUtc, departureAirport.timeZone);
     }
 
     return toFlightView(saved);
@@ -650,7 +650,17 @@ export class FlightsService {
     response.send(lines.join('\r\n'));
   }
 
-  private async notifyScheduleChange(flightId: Types.ObjectId, departureUtc: Date): Promise<void> {
+  /**
+   * GEN-06: `effectiveDate` carries the new departure as the departure airport's
+   * wall clock with its UTC offset (`2026-12-20T14:30:00+02:00`), so the inbox
+   * and email show airport-local time and the value is still one ISO instant.
+   */
+  private async notifyScheduleChange(
+    flightId: Types.ObjectId,
+    departureUtc: Date,
+    departureZone: string,
+  ): Promise<void> {
+    const effectiveDate = this.timezone.format(departureUtc, departureZone);
     const confirmed = await this.bookings.listForFlight(flightId, ['confirmed']);
     for (const booking of confirmed) {
       await this.notifications
@@ -658,7 +668,7 @@ export class FlightsService {
           reference: booking.reference,
           bookingType: 'flight',
           bookingId: booking.id,
-          effectiveDate: departureUtc.toISOString(),
+          effectiveDate,
         })
         .catch(() => undefined);
     }

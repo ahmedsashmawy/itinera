@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { EmptyState } from '@/components/shared/empty-state';
+import { FieldError } from '@/components/shared/field-error';
 import type { AirportRow } from '@/lib/api/types';
 import { formatMoney } from '@/lib/format/money';
 import { getItineraryFlights } from '../api';
@@ -116,27 +117,30 @@ export function FlightFinder({
   const [cabinClass, setCabinClass] = React.useState<string>('economy');
   const [result, setResult] = React.useState<ItineraryFlightsView | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const [errors, setErrors] = React.useState<
+    Partial<Record<'origin' | 'returnDate' | 'passengers', string>>
+  >({});
 
   const search = async () => {
-    if (!hasDays) {
-      toast.error('Add at least one day so the route has a destination.');
-      return;
-    }
-    if (!originAirportId) {
-      toast.error('Choose the airport you fly from.');
-      return;
-    }
+    // The button is disabled without days, and the heading already says why.
+    if (!hasDays) return;
     const adultCount = Math.max(1, Number(adults) || 1);
     const childCount = Math.max(0, Number(children) || 0);
     const infantCount = Math.max(0, Number(infants) || 0);
+
+    // GEN-02: every problem is shown under its field, all at once.
+    const next: typeof errors = {};
+    if (!originAirportId) next.origin = 'Choose the airport you fly from.';
+    if (direction === 'round_trip' && returnDate && outboundDate && returnDate < outboundDate) {
+      next.returnDate = 'The return date cannot be before the outbound date.';
+    }
     if (adultCount + childCount > MAX_ADULTS_AND_CHILDREN) {
-      toast.error('A search supports at most 9 adults and children together.');
-      return;
+      next.passengers = 'A search supports at most 9 adults and children together.';
+    } else if (infantCount > adultCount) {
+      next.passengers = 'There can be at most one infant per adult.';
     }
-    if (infantCount > adultCount) {
-      toast.error('There can be at most one infant per adult.');
-      return;
-    }
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
     setLoading(true);
     try {
       const view = await getItineraryFlights(itineraryId, {
@@ -174,6 +178,8 @@ export function FlightFinder({
             id="flight-origin"
             value={originAirportId}
             onChange={(event) => setOriginAirportId(event.target.value)}
+            aria-invalid={Boolean(errors.origin)}
+            aria-describedby={errors.origin ? 'flight-origin-error' : undefined}
             className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             disabled={loading}
           >
@@ -184,6 +190,7 @@ export function FlightFinder({
               </option>
             ))}
           </select>
+          <FieldError id="flight-origin-error" message={errors.origin} />
         </div>
 
         <div className="flex flex-col gap-1">
@@ -236,7 +243,10 @@ export function FlightFinder({
               type="date"
               value={returnDate}
               onChange={(event) => setReturnDate(event.target.value)}
+              aria-invalid={Boolean(errors.returnDate)}
+              aria-describedby={errors.returnDate ? 'flight-return-error' : undefined}
             />
+            <FieldError id="flight-return-error" message={errors.returnDate} />
           </div>
         )}
 
@@ -272,7 +282,12 @@ export function FlightFinder({
               max={MAX_ADULTS_AND_CHILDREN}
               value={infants}
               onChange={(event) => setInfants(event.target.value)}
+              aria-invalid={Boolean(errors.passengers)}
+              aria-describedby={errors.passengers ? 'flight-passengers-error' : undefined}
             />
+          </div>
+          <div className="col-span-3">
+            <FieldError id="flight-passengers-error" message={errors.passengers} />
           </div>
         </div>
 

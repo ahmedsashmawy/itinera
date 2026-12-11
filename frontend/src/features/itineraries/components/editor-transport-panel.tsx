@@ -15,10 +15,18 @@ import {
 } from '@/components/ui/select';
 import { CitySelect, CurrencySelect } from '@/components/shared/reference-selects';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { FieldError } from '@/components/shared/field-error';
 import type { CityRow, CurrencyRow } from '@/lib/api/types';
 import { currencyExponent, formatMoney, toMinorUnits } from '@/lib/format/money';
 import type { ItineraryDay, TransportCost, TransportCostInput } from '../types';
-import { TRANSPORT_MODES, transportSchema } from '../editor-validation';
+import {
+  TRANSPORT_MODES,
+  fieldMessages,
+  transportSchema,
+  type FieldMessages,
+} from '../editor-validation';
+
+type TransportField = 'mode' | 'fromCityId' | 'toCityId' | 'amount' | 'currency' | 'dayId';
 
 /**
  * ITN-16: intercity transport adds to the grand total, never to a category.
@@ -52,6 +60,7 @@ export function EditorTransportPanel({
   const [currency, setCurrency] = React.useState('USD');
   const [dayId, setDayId] = React.useState(days[0]?._id ?? '');
   const [saving, setSaving] = React.useState(false);
+  const [errors, setErrors] = React.useState<FieldMessages<TransportField>>({});
   const [deleteTransportId, setDeleteTransportId] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState(false);
   const [editingId, setEditingId] = React.useState<string | null>(null);
@@ -62,6 +71,7 @@ export function EditorTransportPanel({
     setFromCityId('');
     setToCityId('');
     setAmount('');
+    setErrors({});
   };
 
   /** ITN-16: load a saved leg into the form so it can be edited in place. */
@@ -74,6 +84,7 @@ export function EditorTransportPanel({
     setAmount((transport.amountMinor / 10 ** exponent).toFixed(exponent));
     setCurrency(transport.currency);
     setDayId(transport.dayId);
+    setErrors({});
   };
 
   const effectiveDayId = days.some((day) => day._id === dayId)
@@ -91,9 +102,10 @@ export function EditorTransportPanel({
       dayId: effectiveDayId,
     });
     if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? 'Check the transport details.');
+      setErrors(fieldMessages(parsed.error));
       return;
     }
+    setErrors({});
 
     setSaving(true);
     try {
@@ -209,6 +221,7 @@ export function EditorTransportPanel({
               ))}
             </SelectContent>
           </Select>
+          <FieldError id="transport-mode-error" message={errors.mode} />
         </div>
 
         <div className="flex flex-col gap-1">
@@ -221,6 +234,7 @@ export function EditorTransportPanel({
             className="w-full"
             disabled={busy || saving}
           />
+          <FieldError id="transport-fromCityId-error" message={errors.fromCityId} />
         </div>
 
         <div className="flex flex-col gap-1">
@@ -233,6 +247,7 @@ export function EditorTransportPanel({
             className="w-full"
             disabled={busy || saving}
           />
+          <FieldError id="transport-toCityId-error" message={errors.toCityId} />
         </div>
 
         <div className="flex flex-col gap-1">
@@ -249,6 +264,7 @@ export function EditorTransportPanel({
               ))}
             </SelectContent>
           </Select>
+          <FieldError id="transport-dayId-error" message={errors.dayId} />
         </div>
 
         <div className="flex flex-col gap-1">
@@ -259,8 +275,11 @@ export function EditorTransportPanel({
             placeholder="0.00"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
+            aria-invalid={Boolean(errors.amount)}
+            aria-describedby={errors.amount ? 'transport-amount-error' : undefined}
             disabled={busy || saving}
           />
+          <FieldError id="transport-amount-error" message={errors.amount} />
         </div>
 
         <div className="flex flex-col gap-1">
@@ -273,6 +292,7 @@ export function EditorTransportPanel({
             className="w-full"
             disabled={busy || saving}
           />
+          <FieldError id="transport-currency-error" message={errors.currency} />
         </div>
 
         <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">

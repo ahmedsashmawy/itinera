@@ -27,6 +27,22 @@ const INTRO: Record<NotificationType, string> = {
 };
 
 /** One sentence per fixed type and only the payload keys modules.md 8 allows. */
+const LOCAL_INSTANT = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * GEN-06: an instant is shown as the wall clock it was written in, never
+ * converted, so a flight's new departure reads in its airport's local time:
+ * `2026-12-20T14:30:00+02:00` -> `2026-12-20 14:30 (UTC+02:00)`. A plain date
+ * (a hotel check-in) or any other value is shown as given.
+ */
+export function formatEffectiveDate(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const match = LOCAL_INSTANT.exec(value);
+  if (!match) return value;
+  const [, date, time, offset] = match;
+  return `${date} ${time} (${offset === 'Z' ? 'UTC' : `UTC${offset}`})`;
+}
+
 export function renderNotificationEmail(
   type: NotificationType,
   payload: Record<string, unknown>,
@@ -46,7 +62,7 @@ export function renderNotificationEmail(
     ['Booking id', payload.bookingId],
     ['Status', payload.status],
     ['Amount', formattedAmount],
-    ['Effective date', payload.effectiveDate],
+    ['Effective date', formatEffectiveDate(payload.effectiveDate)],
   ];
   const facts = labelled.filter(([, value]) => value !== undefined && value !== null);
   if (facts.length) {
