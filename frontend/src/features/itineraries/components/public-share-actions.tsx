@@ -2,10 +2,11 @@
 
 import * as React from 'react';
 import { CopyButton } from '@/components/shared/copy-button';
+import { FavouriteToggle } from '@/features/favourites/favourite-toggle';
 import { ReportContentButton } from '@/features/reports/report-content-button';
 
 /**
- * ITN-21 / GEN-09: share and report controls on the public read-only page. The
+ * ITN-21 / GEN-09 / BON-02: share, save and report controls on the public read-only page. The
  * page is ISR, so the absolute URL comes from the browser rather than headers.
  * `useSyncExternalStore` keeps the first client render equal to the server
  * snapshot, avoiding a hydration mismatch on the copy button.
@@ -27,6 +28,7 @@ export function PublicShareActions({ itineraryId }: { itineraryId: string }) {
         size="sm"
         ariaLabel="Copy a link to this public itinerary"
       />
+      <FavouriteToggle targetType="itinerary" targetId={itineraryId} />
       <ReportContentButton targetType="itinerary" targetId={itineraryId} size="sm" />
     </div>
   );
