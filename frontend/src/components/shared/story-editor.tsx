@@ -27,7 +27,7 @@ export interface StoryEditorProps {
 }
 
 /**
- * Headless editorial story editor (`@tiptap/react`) styled with Meridian tokens.
+ * Headless editorial story editor (`@tiptap/react`) styled with Itinera tokens.
  */
 export function StoryEditor({
   value = '',

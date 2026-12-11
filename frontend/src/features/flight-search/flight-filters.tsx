@@ -136,7 +136,7 @@ export function FlightFilters({ initial, className }: FlightFiltersProps) {
             });
           }}
         >
-          <SelectTrigger id="flight-sort" className="h-9">
+          <SelectTrigger id="flight-sort" className="h-10">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -155,7 +155,7 @@ export function FlightFilters({ initial, className }: FlightFiltersProps) {
         </span>
         <div className="grid grid-cols-2 gap-2">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flight-min-price" className="text-[11px] text-muted-foreground">
+            <Label htmlFor="flight-min-price" className="text-xs text-muted-foreground">
               Minimum
             </Label>
             <Input
@@ -168,11 +168,11 @@ export function FlightFilters({ initial, className }: FlightFiltersProps) {
               value={minDraft}
               aria-invalid={Boolean(error)}
               onChange={(event) => setMinDraft(event.target.value)}
-              className="h-9 font-mono text-sm tabular-nums"
+              className="h-10 font-mono text-sm tabular-nums"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flight-max-price" className="text-[11px] text-muted-foreground">
+            <Label htmlFor="flight-max-price" className="text-xs text-muted-foreground">
               Maximum
             </Label>
             <Input
@@ -185,7 +185,7 @@ export function FlightFilters({ initial, className }: FlightFiltersProps) {
               value={maxDraft}
               aria-invalid={Boolean(error)}
               onChange={(event) => setMaxDraft(event.target.value)}
-              className="h-9 font-mono text-sm tabular-nums"
+              className="h-10 font-mono text-sm tabular-nums"
             />
           </div>
         </div>

@@ -18,8 +18,7 @@ import {
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { DatePicker } from '@/components/pickers/date-picker';
 import {
   Sheet,
   SheetContent,
@@ -444,27 +443,19 @@ export function FlightChangeDrawer({
         </SheetHeader>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="change-departure-date">New departure date</Label>
-            <Input
-              id="change-departure-date"
-              type="date"
-              value={departureDate}
-              min={new Date().toISOString().slice(0, 10)}
-              onChange={(event) => setDepartureDate(event.target.value)}
-            />
-          </div>
+          <DatePicker
+            label="New departure date"
+            value={departureDate}
+            minDate={new Date().toISOString().slice(0, 10)}
+            onChange={(value) => setDepartureDate(value ?? '')}
+          />
           {roundTrip && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="change-return-date">New return date</Label>
-              <Input
-                id="change-return-date"
-                type="date"
-                value={returnDate}
-                min={departureDate}
-                onChange={(event) => setReturnDate(event.target.value)}
-              />
-            </div>
+            <DatePicker
+              label="New return date"
+              value={returnDate}
+              minDate={departureDate}
+              onChange={(value) => setReturnDate(value ?? '')}
+            />
           )}
         </div>
 

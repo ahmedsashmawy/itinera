@@ -82,12 +82,12 @@ export function CityGroupTimeline({
               {hrefForGroup ? (
                 <Link
                   href={hrefForGroup(group)}
-                  className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 transition-colors hover:border-primary/40 hover:bg-surface-subtle/60"
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2.5 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:border-input [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-subtle/60"
                 >
                   {body}
                 </Link>
               ) : (
-                <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5">
+                <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2.5">
                   {body}
                 </div>
               )}

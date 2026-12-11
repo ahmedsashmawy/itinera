@@ -129,7 +129,7 @@ export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) 
         <div className="flex min-w-0 flex-col gap-6">
           <section
             aria-labelledby="stay-heading"
-            className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
+            className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
           >
             <h2 id="stay-heading" className="font-display text-xl font-semibold text-foreground">
               Your stay
@@ -138,14 +138,14 @@ export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) 
               <StayDate label="Check-in" date={booking.checkIn} time={booking.checkInTime} verb="from" />
               <StayDate label="Check-out" date={booking.checkOut} time={booking.checkOutTime} verb="by" />
               <div className="flex flex-col gap-1">
-                <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Length</dt>
+                <dt className="text-sm font-medium text-muted-foreground">Length</dt>
                 <dd className="inline-flex items-center gap-1.5 text-sm text-foreground">
                   <CalendarBlankIcon aria-hidden="true" className="size-4 text-muted-foreground" />
                   {plural(booking.nights, 'night', 'nights')}
                 </dd>
               </div>
               <div className="flex flex-col gap-1">
-                <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Guests</dt>
+                <dt className="text-sm font-medium text-muted-foreground">Guests</dt>
                 <dd className="inline-flex items-center gap-1.5 text-sm text-foreground">
                   <UsersIcon aria-hidden="true" className="size-4 text-muted-foreground" />
                   {guestSummary(booking.guests)}
@@ -159,7 +159,7 @@ export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) 
 
           <section
             aria-labelledby="rooms-heading"
-            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
+            className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
           >
             <h2 id="rooms-heading" className="font-display text-xl font-semibold text-foreground">
               {plural(booking.rooms.length, 'Room', 'Rooms')}
@@ -198,7 +198,7 @@ export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) 
         <aside className="flex flex-col gap-4 lg:sticky lg:top-24">
           <section
             aria-labelledby="total-heading"
-            className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
+            className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
           >
             <h2 id="total-heading" className="inline-flex items-center gap-2 font-display text-lg font-semibold text-foreground">
               <ReceiptIcon aria-hidden="true" className="size-5 text-primary" />
@@ -234,7 +234,7 @@ export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) 
 function StayDate({ label, date, time, verb }: { label: string; date: string; time?: string; verb: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</dt>
+      <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
       <dd className="flex flex-col">
         <span className="font-mono text-base font-semibold text-foreground tabular-nums">
           {formatCalendarDate(date, { weekday: true })}
@@ -408,7 +408,7 @@ function CancelReservation({
   return (
     <section
       aria-labelledby="cancel-heading"
-      className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
+      className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
     >
       <h2 id="cancel-heading" className="font-display text-lg font-semibold text-foreground">
         Cancellation

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { SnapIconHoverContainer } from '@/components/icons/snap-icon-slot';
+import type { SnapIconName } from '@/components/icons/snap-icon-slot';
 import { publicIsrFetchAll } from '@/lib/api/server';
 import type { AirportRow, CityRow, CountryRow } from '@/lib/api/types';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,28 @@ function offsetIsoDate(daysAhead: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+const TRIP_PILLARS: ReadonlyArray<{
+  iconName: SnapIconName;
+  title: string;
+  body: string;
+}> = [
+  {
+    iconName: 'shield-check',
+    title: 'Ten-minute seat & room holds',
+    body: 'Lock cabin seats and hotel room-nights for ten full minutes while you enter passenger details and review provider cancellation terms before checkout.',
+  },
+  {
+    iconName: 'clock',
+    title: 'Connected multi-city chapters',
+    body: 'Reorder itinerary days freely with automatic date updates, consecutive city groupings, linked confirmed bookings, and printable trip summaries.',
+  },
+  {
+    iconName: 'globe',
+    title: 'Live multi-currency trip budgets',
+    body: 'Settle flights and hotels clearly at checkout while tracking day-by-day itinerary costs converted live into your preferred display currency.',
+  },
+];
+
 export default async function HomePage() {
   const [countries, cities, airports] = await Promise.all([
     publicIsrFetchAll<CountryRow>('/api/reference/countries'),
@@ -26,16 +49,16 @@ export default async function HomePage() {
   const defaultCheckOut = offsetIsoDate(18);
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-5 sm:gap-9 sm:px-6 sm:py-8 lg:gap-10 lg:px-8 lg:py-10">
-      <section className="grid gap-8 lg:grid-cols-12 lg:items-center">
-        <div className="flex flex-col gap-5 lg:col-span-6">
-          <h1 className="font-display text-4xl font-semibold leading-[1.06] text-foreground sm:text-5xl lg:text-[3.35rem]">
-            Plan every leg, hold seats and rooms, and travel on your own schedule.
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-10 px-4 py-6 sm:gap-12 sm:px-6 sm:py-8 lg:gap-16 lg:px-8 lg:py-12">
+      <section className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
+        <header className="flex flex-col gap-5 lg:col-span-6">
+          <h1 className="font-display text-[clamp(2.5rem,5vw,3.75rem)] font-semibold leading-[1.05] tracking-[-0.02em] text-foreground">
+            Flights, stays and a day-by-day itinerary, planned in one workspace.
           </h1>
           <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Meridian brings scheduled flights in airport local time, boutique hotel stays,
-            transparent fare rules, and day-by-day multi-currency itineraries into one connected
-            workspace.
+            Itinera builds the whole trip: scheduled flights in airport local time, boutique
+            stays, transparent fare rules and multi-currency budgets, held together in a single
+            connected plan.
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 pt-1">
             <Button asChild variant="outline" size="lg">
@@ -49,7 +72,7 @@ export default async function HomePage() {
               <ArrowRightIcon aria-hidden="true" className="size-4" />
             </Link>
           </div>
-        </div>
+        </header>
 
         <div className="lg:col-span-6">
           <CartographicHero />
@@ -67,69 +90,54 @@ export default async function HomePage() {
         />
       </section>
 
-      <section className="grid gap-10 border-t border-border pt-10 lg:grid-cols-12">
-        <div className="flex flex-col divide-y divide-border lg:col-span-7">
-          <SnapIconHoverContainer
-            iconName="shield-check"
-            className="flex items-start gap-4 py-5 first:pt-0"
-          >
-            <div className="flex flex-col gap-1">
-              <h2 className="font-display text-lg font-semibold text-foreground">
-                Ten-minute seat &amp; room holds
-              </h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Lock cabin seats and hotel room-nights for ten full minutes while you enter
-                passenger details and review provider cancellation terms before checkout.
-              </p>
-            </div>
-          </SnapIconHoverContainer>
-
-          <SnapIconHoverContainer
-            iconName="clock"
-            className="flex items-start gap-4 py-5"
-          >
-            <div className="flex flex-col gap-1">
-              <h2 className="font-display text-lg font-semibold text-foreground">
-                Connected multi-city chapters
-              </h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Reorder itinerary days freely with automatic date updates, consecutive city
-                groupings, linked confirmed bookings, and printable trip summaries.
-              </p>
-            </div>
-          </SnapIconHoverContainer>
-
-          <SnapIconHoverContainer
-            iconName="globe"
-            className="flex items-start gap-4 py-5 last:pb-0"
-          >
-            <div className="flex flex-col gap-1">
-              <h2 className="font-display text-lg font-semibold text-foreground">
-                Live multi-currency trip budgets
-              </h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                Settle flights and hotels clearly at checkout while tracking day-by-day itinerary
-                costs converted live into your preferred display currency.
-              </p>
-            </div>
-          </SnapIconHoverContainer>
+      <section className="border-t border-border pt-10 lg:pt-12">
+        <div className="mb-8 flex max-w-2xl flex-col gap-2 sm:mb-10">
+          <h2 className="font-display text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-3xl">
+            The whole trip, in one workspace
+          </h2>
+          <p className="text-base leading-relaxed text-muted-foreground">
+            Hold seats and rooms while you decide, then keep every confirmed booking and daily
+            cost in the same plan.
+          </p>
         </div>
 
-        <div className="flex flex-col justify-between gap-6 rounded-2xl bg-primary p-7 text-primary-foreground lg:col-span-5">
-          <div className="flex flex-col gap-3">
-            <h2 className="font-display text-2xl font-semibold leading-snug">
-              Build public itineraries with attribution or publish destination stories.
-            </h2>
-            <p className="text-sm leading-relaxed text-primary-foreground/85">
-              Clone shared day-by-day plans, attach verified stay reviews, and organize tagged
-              destination stories in one workspace.
-            </p>
+        <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
+          <div className="flex flex-col divide-y divide-border lg:col-span-7">
+            {TRIP_PILLARS.map((pillar) => (
+              <SnapIconHoverContainer
+                key={pillar.iconName}
+                iconName={pillar.iconName}
+                className="flex items-start gap-4 py-5 first:pt-0 last:pb-0"
+              >
+                <div className="flex flex-col gap-1">
+                  <h3 className="font-display text-lg font-semibold text-foreground">
+                    {pillar.title}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{pillar.body}</p>
+                </div>
+              </SnapIconHoverContainer>
+            ))}
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Button asChild variant="accent">
-              <Link href="/itineraries/explore">Explore itineraries</Link>
-            </Button>
-            <HomeAccountCta />
+
+          <div className="flex flex-col justify-between gap-6 rounded-2xl bg-primary p-7 text-primary-foreground lg:col-span-5">
+            <div className="flex flex-col gap-3">
+              <h3 className="font-display text-2xl font-semibold leading-snug tracking-[-0.02em]">
+                Build public itineraries with attribution or publish destination stories.
+              </h3>
+              <p className="text-sm leading-relaxed text-primary-foreground/85">
+                Clone shared day-by-day plans, attach verified stay reviews, and organize tagged
+                destination stories in one workspace.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                asChild
+                className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 focus-visible:outline-primary-foreground"
+              >
+                <Link href="/itineraries/explore">Explore itineraries</Link>
+              </Button>
+              <HomeAccountCta />
+            </div>
           </div>
         </div>
       </section>

@@ -1,4 +1,4 @@
-# Frontend (Milestone 2 — Meridian)
+# Frontend (Milestone 2 — Itinera)
 
 Next.js 16 (App Router + TypeScript + Tailwind CSS v4) client for the Travel Planning & Booking Platform.
 

@@ -30,7 +30,7 @@ export default async function BlogPage({ searchParams }: PageProps<'/blog'>) {
   if (!posts.data) throw new Error('Stories could not be loaded.');
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:py-12">
+    <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display text-4xl tracking-tight sm:text-5xl">Traveler stories</h1>
         <div className="flex flex-wrap gap-2">

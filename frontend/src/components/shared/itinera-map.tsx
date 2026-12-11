@@ -11,10 +11,10 @@ const MAP_STYLES = {
   dark: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
 } as const;
 
-const ROUTE_SOURCE_ID = 'meridian-route-source';
-const ROUTE_LAYER_ID = 'meridian-route-layer';
+const ROUTE_SOURCE_ID = 'itinera-route-source';
+const ROUTE_LAYER_ID = 'itinera-route-layer';
 
-export interface MeridianMapMarker {
+export interface ItineraMapMarker {
   id: string;
   lng: number;
   lat: number;
@@ -25,10 +25,10 @@ export interface MeridianMapMarker {
   onClick?: () => void;
 }
 
-export interface MeridianMapProps {
+export interface ItineraMapProps {
   center: [number, number];
   zoom?: number;
-  markers?: MeridianMapMarker[];
+  markers?: ItineraMapMarker[];
   routeCoordinates?: Array<[number, number]>;
   className?: string;
   ariaLabel?: string;
@@ -38,14 +38,14 @@ export interface MeridianMapProps {
  * Theme-aware interactive WebGL map (`maplibre-gl`) for hotel pins, airports,
  * and multi-city itinerary routes using keyless CARTO basemaps.
  */
-export function MeridianMap({
+export function ItineraMap({
   center,
   zoom = 11,
   markers = [],
   routeCoordinates,
   className,
   ariaLabel = 'Interactive route and destination map',
-}: MeridianMapProps) {
+}: ItineraMapProps) {
   const { resolvedTheme } = useTheme();
   const containerRef = React.useRef<HTMLDivElement>(null);
   const mapRef = React.useRef<maplibregl.Map | null>(null);

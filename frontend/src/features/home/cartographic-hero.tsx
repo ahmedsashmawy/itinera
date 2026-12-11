@@ -158,7 +158,7 @@ export function CartographicHero() {
             <line x1="384" y1="0" x2="384" y2="210" />
           </g>
 
-          {/* Meridian orbital reticle */}
+          {/* Itinera orbital reticle */}
           <circle
             cx="240"
             cy="105"
@@ -192,7 +192,7 @@ export function CartographicHero() {
                 strokeWidth={isHighlighted ? 2.6 : 1.75}
                 strokeLinecap="round"
                 strokeOpacity={isDimmed ? 0.22 : isHighlighted ? 1 : 0.78}
-                className="meridian-arc-path cursor-pointer transition-[stroke,stroke-width,stroke-opacity] duration-200 [transition-timing-function:var(--ease-out)]"
+                className="itinera-arc-path cursor-pointer transition-[stroke,stroke-width,stroke-opacity] duration-200 [transition-timing-function:var(--ease-out)]"
                 style={
                   {
                     '--arc-length': corridor.arcLength,
@@ -226,7 +226,7 @@ export function CartographicHero() {
                     fill="none"
                     stroke="var(--accent)"
                     strokeWidth="1.5"
-                    className="meridian-hub-pulse"
+                    className="itinera-hub-pulse"
                   />
                 )}
                 <circle
@@ -256,7 +256,9 @@ export function CartographicHero() {
 
       <div className="px-5 py-3.5 sm:px-6">
         <div className="flex items-center justify-between gap-2 pb-2.5">
-          <h2 className="font-display text-lg font-semibold text-foreground">Direct Route Board</h2>
+          <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-foreground">
+            Direct Route Board
+          </h2>
           <span
             data-testid="live-clocks-badge"
             className="text-xs font-medium text-muted-foreground"
@@ -290,7 +292,9 @@ export function CartographicHero() {
                     <span
                       className={cn(
                         'font-mono text-sm font-medium transition-colors',
-                        isHighlighted ? 'text-accent' : 'text-foreground group-hover:text-primary',
+                        isHighlighted
+                          ? 'text-accent-strong'
+                          : 'text-foreground group-hover:text-primary',
                       )}
                     >
                       {corridor.code}
@@ -305,7 +309,7 @@ export function CartographicHero() {
                       >
                         {clockLabel}
                       </span>
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="font-mono text-xs text-muted-foreground">
                         {corridor.zone}
                       </span>
                     </div>
@@ -328,17 +332,17 @@ export function CartographicHero() {
         </p>
         <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-3">
           <div className="flex flex-col gap-0.5">
-            <span className="text-[11px] font-medium text-muted-foreground">Flight leg</span>
+            <span className="text-xs font-medium text-muted-foreground">Flight leg</span>
             <span className="text-xs font-medium text-foreground">10-min seat hold</span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-[11px] font-medium text-muted-foreground">Stay</span>
+            <span className="text-xs font-medium text-muted-foreground">Stay</span>
             <span className="text-xs font-medium text-foreground">
               {preview.destinationCity} room hold
             </span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-[11px] font-medium text-muted-foreground">Itinerary</span>
+            <span className="text-xs font-medium text-muted-foreground">Itinerary</span>
             <span className="text-xs font-medium text-foreground">
               Day 1 · <span className="font-mono">{preview.localCurrency}</span> FX
             </span>

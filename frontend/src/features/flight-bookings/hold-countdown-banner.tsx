@@ -95,7 +95,7 @@ export function HoldCountdownBanner({
 
       <div className="flex flex-wrap items-center gap-3 sm:flex-col sm:items-end">
         <div className="flex flex-col sm:items-end">
-          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             Fare total
           </span>
           <span className="font-mono text-lg font-semibold tabular-nums text-foreground">

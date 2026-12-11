@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { serverApiFetch } from '@/lib/api/server';
 import type { UserProfile } from '@/lib/api/types';
 import { roleHomePath, sanitizeNextPath } from '@/lib/auth/safe-next';
+import { AuthShell } from '@/features/auth/auth-shell';
 import { RegisterForm } from '@/features/auth/register-form';
 
 export const dynamic = 'force-dynamic';
@@ -29,8 +30,8 @@ export default async function RegisterPage({
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+    <AuthShell>
       <RegisterForm nextUrl={resolved.next} />
-    </div>
+    </AuthShell>
   );
 }

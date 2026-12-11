@@ -2,6 +2,7 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/ssr';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FilterDate, FilterSelect } from './filter-controls';
 
 export interface ServerFilterField {
   key: string;
@@ -36,31 +37,26 @@ export function ServerFilterForm({
       {fields.map((field) => {
         const id = `filter-${field.key}`;
         const current = values[field.key] ?? '';
+        if (field.type === 'date') {
+          return (
+            <div key={field.key} className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-56">
+              <FilterDate id={id} name={field.key} label={field.label} defaultValue={current} />
+            </div>
+          );
+        }
         return (
           <div key={field.key} className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-56">
             <Label htmlFor={id}>{field.label}</Label>
             {field.type === 'select' ? (
-              <select
+              <FilterSelect
                 id={id}
                 name={field.key}
+                options={field.options ?? []}
+                allLabel="All"
                 defaultValue={current}
-                className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <option value="">All</option>
-                {field.options?.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <Input
-                id={id}
-                name={field.key}
-                type={field.type === 'date' ? 'date' : 'search'}
-                defaultValue={current}
-                placeholder={field.placeholder}
               />
+            ) : (
+              <Input id={id} name={field.key} type="search" defaultValue={current} placeholder={field.placeholder} />
             )}
           </div>
         );

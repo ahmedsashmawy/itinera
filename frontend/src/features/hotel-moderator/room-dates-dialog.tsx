@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { DatePicker } from '@/components/pickers/date-picker';
 import { apiFetch } from '@/lib/api/client';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { isCalendarDate } from '@/features/hotels/hotel-format';
@@ -120,24 +121,36 @@ function RangeForm({ kind, idPrefix, others, initial, submitLabel, onCancelEdit,
       <FormErrorSummary errors={summary} submitCount={submitCount} headingAs="h3" />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={fieldId('from')}>{kind === 'availability' ? 'Bookable from' : 'Blocked from'}</Label>
-          <Input
-            id={fieldId('from')}
-            type="date"
-            aria-invalid={Boolean(errors.from)}
-            aria-describedby={errors.from ? `${fieldId('from')}-error` : undefined}
-            {...form.register('from')}
+          <Controller
+            control={form.control}
+            name="from"
+            render={({ field }) => (
+              <DatePicker
+                label={kind === 'availability' ? 'Bookable from' : 'Blocked from'}
+                id={fieldId('from')}
+                name={`${idPrefix}-from`}
+                value={field.value || undefined}
+                onChange={(next) => field.onChange(next ?? '')}
+                invalid={Boolean(errors.from)}
+              />
+            )}
           />
           {fieldError('from')}
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={fieldId('to')}>Until (not included)</Label>
-          <Input
-            id={fieldId('to')}
-            type="date"
-            aria-invalid={Boolean(errors.to)}
-            aria-describedby={errors.to ? `${fieldId('to')}-error` : undefined}
-            {...form.register('to')}
+          <Controller
+            control={form.control}
+            name="to"
+            render={({ field }) => (
+              <DatePicker
+                label="Until (not included)"
+                id={fieldId('to')}
+                name={`${idPrefix}-to`}
+                value={field.value || undefined}
+                onChange={(next) => field.onChange(next ?? '')}
+                invalid={Boolean(errors.to)}
+              />
+            )}
           />
           {fieldError('to')}
         </div>

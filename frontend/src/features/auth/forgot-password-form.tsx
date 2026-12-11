@@ -50,7 +50,7 @@ export function ForgotPasswordForm() {
   };
 
   return (
-    <Card className="w-full max-w-md animate-meridian-in">
+    <Card className="w-full max-w-md animate-itinera-in">
       <CardHeader>
         <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight">
           Reset your password

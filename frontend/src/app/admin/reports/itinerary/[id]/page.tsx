@@ -73,7 +73,7 @@ export default async function AdminItineraryPage({
             </Link>
           </Button>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl font-semibold text-foreground">{itinerary.title}</h1>
+            <h2 className="font-display text-2xl font-semibold text-foreground">{itinerary.title}</h2>
             <Badge variant="outline" className="capitalize">
               {itinerary.visibility}
             </Badge>

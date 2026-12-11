@@ -86,7 +86,7 @@ export default async function ItineraryDetailPage({
             />
           </div>
 
-          <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
+          <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24">
             <CityGroupTimeline groups={itinerary.cityGroups} cities={references.cities} />
             <BudgetSection
               itineraryId={itinerary._id}

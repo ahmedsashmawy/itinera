@@ -78,10 +78,10 @@ function ReadOnlyDay({
   const spend = dayCurrencyTotals(day);
 
   return (
-    <article className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+    <article className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col gap-0.5">
-          <p className="flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-wider text-primary">
+          <p className="flex items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-primary">
             <CalendarDotsIcon className="size-3.5" aria-hidden="true" />
             Day {day.order}
           </p>
@@ -208,7 +208,7 @@ export function ItineraryDayView({
 }) {
   if (days.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-border bg-card px-6 py-10 text-center">
+      <div className="rounded-2xl border border-dashed border-border bg-card px-6 py-10 text-center">
         <p className="font-display text-base font-semibold text-foreground">No days planned</p>
         <p className="mt-1 text-sm text-muted-foreground">
           This itinerary has no days yet. Days, activities and budgets are added in the editor.
@@ -240,15 +240,26 @@ export function ItineraryDayView({
                 {group.dayCount} {group.dayCount === 1 ? 'day' : 'days'}
               </span>
             </div>
-            <div className="flex flex-col gap-3">
-              {groupDays.map((day) => (
-                <ReadOnlyDay
-                  key={day._id}
-                  day={day}
-                  cities={cities}
-                  transports={transports.filter((cost) => cost.dayId === day._id)}
-                />
-              ))}
+            <div className="relative">
+              <span
+                className="pointer-events-none absolute inset-y-2 left-3 w-px bg-border"
+                aria-hidden="true"
+              />
+              <ol className="flex flex-col gap-3">
+                {groupDays.map((day) => (
+                  <li key={day._id} className="relative pl-8">
+                    <span
+                      className="absolute left-3 top-5 size-2.5 -translate-x-1/2 rounded-full border-2 border-card bg-primary"
+                      aria-hidden="true"
+                    />
+                    <ReadOnlyDay
+                      day={day}
+                      cities={cities}
+                      transports={transports.filter((cost) => cost.dayId === day._id)}
+                    />
+                  </li>
+                ))}
+              </ol>
             </div>
           </section>
         );

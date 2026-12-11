@@ -1,8 +1,15 @@
 'use client';
 
-import { useFieldArray, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form';
+import {
+  Controller,
+  useFieldArray,
+  type Control,
+  type FieldErrors,
+  type UseFormRegister,
+} from 'react-hook-form';
 import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { formatMoney } from '@/lib/format/money';
+import { DatePicker } from '@/components/pickers/date-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,7 +42,6 @@ export function PassengerFields({
   control,
   register,
   errors,
-  localDepartureDate,
   maxExtraBags,
   maxBagKg,
   freeBags,
@@ -75,13 +81,21 @@ export function PassengerFields({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`passenger-${index}-dob`}>Date of birth</Label>
-          <Input
-            id={`passenger-${index}-dob`}
-            type="date"
-            max={localDepartureDate}
-            aria-invalid={Boolean(passengerErrors?.dob)}
-            {...register(`passengers.${index}.dob`)}
+          <Controller
+            control={control}
+            name={`passengers.${index}.dob`}
+            render={({ field }) => (
+              <DatePicker
+                id={`passenger-${index}-dob`}
+                name={`passengers.${index}.dob`}
+                label="Date of birth"
+                captionLayout="dropdown"
+                maxDate={todayIso()}
+                value={field.value}
+                onChange={(value) => field.onChange(value ?? '')}
+                invalid={Boolean(passengerErrors?.dob)}
+              />
+            )}
           />
           {passengerErrors?.dob?.message && (
             <p className="text-xs text-status-danger">{passengerErrors.dob.message}</p>
@@ -178,6 +192,14 @@ export function PassengerFields({
       </div>
     </fieldset>
   );
+}
+
+/** Today as a local calendar date (`YYYY-MM-DD`); a birth date can never be later. */
+function todayIso(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
 }
 
 /**

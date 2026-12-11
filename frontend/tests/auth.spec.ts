@@ -78,7 +78,7 @@ test.describe('M2 P1 Auth & Security Flows', () => {
 
     await page.locator('#register-name >> visible=true').fill('Nour Hassan');
     await page.locator('#register-email >> visible=true').fill(email);
-    await page.locator('#register-password >> visible=true').fill('Meridian123');
+    await page.locator('#register-password >> visible=true').fill('Itinera123');
     await page.locator('#register-consent >> visible=true').click();
     await page.getByRole('button', { name: 'Create account' }).click();
 

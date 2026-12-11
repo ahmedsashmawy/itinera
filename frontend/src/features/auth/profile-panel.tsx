@@ -182,7 +182,7 @@ export function ProfilePanel({
               </Badge>
             </div>
             <CardDescription>
-              Updates to your display currency drive itinerary budget conversions across Meridian.
+              Updates to your display currency drive itinerary budget conversions across Itinera.
             </CardDescription>
           </CardHeader>
           <form onSubmit={form.handleSubmit(onSave)} noValidate>
@@ -366,7 +366,7 @@ export function ProfilePanel({
       <ConfirmDialog
         open={deactivateOpen}
         onOpenChange={setDeactivateOpen}
-        title="Deactivate your Meridian account?"
+        title="Deactivate your Itinera account?"
         description="Your active sessions will close immediately. Existing published comments render as Deleted user, and deactivation is blocked if you have upcoming confirmed bookings."
         confirmLabel="Yes, deactivate account"
         cancelLabel="Cancel"

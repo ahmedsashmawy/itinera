@@ -37,7 +37,7 @@ export function BudgetBreakdownPanel({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-0.5">
@@ -53,7 +53,7 @@ export function BudgetBreakdownPanel({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <span className="text-xs font-medium text-muted-foreground">
             Display
           </span>
           {onDisplayChange ? (

@@ -29,7 +29,9 @@ function loginRedirect(nextPath: string): never {
 function PageHeader() {
   return (
     <header className="flex flex-col gap-1.5">
-      <h1 className="font-display text-3xl font-semibold text-foreground">Favourites</h1>
+      <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground text-balance sm:text-4xl">
+        Favourites
+      </h1>
       <p className="text-sm text-muted-foreground">
         Hotels and public itineraries you saved, newest first.
       </p>

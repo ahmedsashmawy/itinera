@@ -24,7 +24,7 @@ export const DrawerOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DrawerPrimitive.Overlay
     ref={ref}
-    data-meridian-overlay=""
+    data-itinera-overlay=""
     className={cn('fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px]', className)}
     {...props}
   />
@@ -39,7 +39,7 @@ export const DrawerContent = React.forwardRef<
     <DrawerOverlay />
     <DrawerPrimitive.Content
       ref={ref}
-      data-meridian-overlay=""
+      data-itinera-overlay=""
       className={cn(
         'fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto max-h-[90dvh] flex-col rounded-t-2xl border-t border-border bg-card pb-[env(safe-area-inset-bottom,0px)] text-card-foreground shadow-lg focus-visible:outline-none',
         className,

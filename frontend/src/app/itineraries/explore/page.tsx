@@ -162,7 +162,7 @@ function ExploreResults({
         </p>
       </div>
 
-      <ul className="grid gap-4 md:grid-cols-2">
+      <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {data.map((itinerary) => (
           <li key={itinerary._id} className="min-w-0">
             <PublicItineraryCard itinerary={itinerary} countries={countries} />

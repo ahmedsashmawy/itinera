@@ -77,7 +77,7 @@ function RemoveButton({
 
 function CardFrame({ children }: { children: ReactNode }) {
   return (
-    <li className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
+    <li className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
       {children}
     </li>
   );
@@ -130,7 +130,7 @@ function HotelCard({
 
   return (
     <CardFrame>
-      <div className="relative aspect-[16/9] w-full overflow-hidden bg-surface-subtle">
+      <div className="relative aspect-[3/2] w-full overflow-hidden rounded-xl bg-surface-subtle">
         {photo ? (
           <Image
             src={photo}

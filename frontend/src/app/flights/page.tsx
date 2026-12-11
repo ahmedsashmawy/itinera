@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { AirplaneTiltIcon, WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
 import { publicIsrFetchAll, serverApiFetch } from '@/lib/api/server';
 import type { AirportRow } from '@/lib/api/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -66,16 +66,12 @@ export default async function FlightsPage({
   const searchKey = buildSearchQuery(input).toString();
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-2">
-        <p className="inline-flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          <AirplaneTiltIcon aria-hidden="true" weight="duotone" className="size-4 text-primary" />
-          Flights
-        </p>
-        <h1 className="font-display text-3xl font-semibold text-foreground">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">
+      <header className="flex max-w-2xl flex-col gap-2">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground text-balance sm:text-4xl">
           Find your next flight
         </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+        <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
           Compare scheduled flights by price, duration or departure time. Fares are per
           passenger; infants pay 10% and take no seat.
         </p>

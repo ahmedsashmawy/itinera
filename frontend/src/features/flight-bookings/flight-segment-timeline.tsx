@@ -21,13 +21,11 @@ export function FlightSegmentTimeline({ segments }: { segments: BookingSegment[]
         return (
           <li
             key={`${segment.flightId}-${index}`}
-            className="rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5"
+            className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {label}
-                </span>
+                <span className="text-sm font-medium text-muted-foreground">{label}</span>
                 <span className="font-display text-base font-semibold text-foreground">
                   {segment.airlineName ?? 'Airline'}
                 </span>
@@ -64,7 +62,7 @@ export function FlightSegmentTimeline({ segments }: { segments: BookingSegment[]
                   <ClockIcon aria-hidden="true" className="size-3.5" />
                   {segment.durationMin ? formatDuration(segment.durationMin) : '—'}
                 </span>
-                <ArrowRightIcon aria-hidden="true" className="size-4 sm:rotate-90" />
+                <ArrowRightIcon aria-hidden="true" className="size-4 text-route sm:rotate-90" />
                 <span className="hidden h-px flex-1 bg-border sm:block" aria-hidden="true" />
               </div>
 

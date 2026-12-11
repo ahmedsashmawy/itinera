@@ -107,12 +107,15 @@ export function FlightResults({
       <section aria-labelledby="outbound-heading" className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 id="outbound-heading" className="font-display text-lg font-semibold text-foreground">
+            <h2 id="outbound-heading" className="font-display text-lg font-semibold tracking-tight text-foreground">
               Outbound
             </h2>
             <p className="text-xs text-muted-foreground">
-              {formatCalendarDate(input.departureDate)} · {input.departureAirportId} →{' '}
-              {input.arrivalAirportId} · {outboundMeta.total} flight
+              {formatCalendarDate(input.departureDate)} ·{' '}
+              <span className="font-mono tabular-nums">
+                {input.departureAirportId} → {input.arrivalAirportId}
+              </span>{' '}
+              · {outboundMeta.total} flight
               {outboundMeta.total === 1 ? '' : 's'}
             </p>
           </div>
@@ -159,12 +162,15 @@ export function FlightResults({
       {isRoundTrip && returnMeta && (
         <section aria-labelledby="return-heading" className="flex min-w-0 flex-col gap-3">
           <div>
-            <h2 id="return-heading" className="font-display text-lg font-semibold text-foreground">
+            <h2 id="return-heading" className="font-display text-lg font-semibold tracking-tight text-foreground">
               Return
             </h2>
             <p className="text-xs text-muted-foreground">
-              {formatCalendarDate(input.returnDate)} · {input.arrivalAirportId} →{' '}
-              {input.departureAirportId} · {returnMeta.total} flight
+              {formatCalendarDate(input.returnDate)} ·{' '}
+              <span className="font-mono tabular-nums">
+                {input.arrivalAirportId} → {input.departureAirportId}
+              </span>{' '}
+              · {returnMeta.total} flight
               {returnMeta.total === 1 ? '' : 's'}
             </p>
           </div>
@@ -214,7 +220,9 @@ export function FlightResults({
       >
         <div className="flex items-center gap-2">
           <TicketIcon aria-hidden="true" weight="duotone" className="size-4 text-primary" />
-          <h2 className="text-sm font-semibold text-foreground">Your selection</h2>
+          <h2 className="font-display text-base font-semibold tracking-tight text-foreground">
+            Your selection
+          </h2>
         </div>
 
         {!outboundSelection ? (

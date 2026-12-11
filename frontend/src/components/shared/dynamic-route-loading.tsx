@@ -5,7 +5,7 @@ import { PageLoading, resolveLoadingRoute } from '@/components/shared/page-loadi
 
 /**
  * Client fallback boundary for routes without their own `loading.tsx`, matching
- * the active pathname to its corresponding Meridian layout skeleton dynamically.
+ * the active pathname to its corresponding Itinera layout skeleton dynamically.
  */
 export function DynamicRouteLoading() {
   const pathname = usePathname();

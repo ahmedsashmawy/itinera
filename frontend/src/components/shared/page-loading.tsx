@@ -38,7 +38,7 @@ function normalizePathname(pathname: string | null | undefined): string {
 }
 
 /**
- * Resolves any Meridian route pathname to the closest layout skeleton variant
+ * Resolves any Itinera route pathname to the closest layout skeleton variant
  * and status announcement, ordering specific subroutes ahead of dynamic prefixes.
  */
 export function resolveLoadingRoute(
@@ -47,7 +47,7 @@ export function resolveLoadingRoute(
   const path = normalizePathname(pathname);
 
   if (path === '/') {
-    return { variant: 'home', label: 'Preparing Meridian atlas…' };
+    return { variant: 'home', label: 'Preparing Itinera atlas…' };
   }
 
   switch (path) {
@@ -180,7 +180,7 @@ function LoadingStatusLine({
         <path
           d="M15.6 8.4L13.1 13.1L8.4 15.6L10.9 10.9L15.6 8.4Z"
           fill="var(--accent)"
-          className="meridian-compass-needle"
+          className="itinera-compass-needle"
         />
       </svg>
       <span>{label}</span>
@@ -651,7 +651,7 @@ function EditorSkeleton({ label }: { label: string }) {
 
 /**
  * Route-aware loading layout shell combining a delayed compositor top sweep bar,
- * a subtle Meridian compass indicator, and a zero-CLS skeleton tailored to the route.
+ * a subtle Itinera compass indicator, and a zero-CLS skeleton tailored to the route.
  */
 export function PageLoading({
   variant = 'detail',
@@ -669,9 +669,9 @@ export function PageLoading({
     >
       <div
         aria-hidden="true"
-        className="meridian-progress-track pointer-events-none fixed inset-x-0 top-16 z-30 h-0.5 overflow-hidden bg-border/45"
+        className="itinera-progress-track pointer-events-none fixed inset-x-0 top-16 z-30 h-0.5 overflow-hidden bg-border/45"
       >
-        <div className="meridian-progress-bar h-full w-2/5 rounded-full bg-accent" />
+        <div className="itinera-progress-bar h-full w-2/5 rounded-full bg-accent" />
       </div>
 
       {variant === 'home' && <HomeSkeleton label={label} />}

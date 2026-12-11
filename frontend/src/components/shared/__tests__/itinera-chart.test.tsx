@@ -4,10 +4,10 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { formatMoney } from '@/lib/format/money';
 import {
-  MERIDIAN_CHART_PALETTE,
-  MeridianBarChart,
-  MeridianChartTooltip,
-} from '../meridian-chart';
+  ITINERA_CHART_PALETTE,
+  ItineraBarChart,
+  ItineraChartTooltip,
+} from '../itinera-chart';
 
 beforeAll(() => {
   if (!globalThis.ResizeObserver) {
@@ -23,16 +23,16 @@ afterEach(() => {
   cleanup();
 });
 
-describe('MeridianChart primitives (BON-01)', () => {
+describe('ItineraChart primitives (BON-01)', () => {
   it('uses CSS-variable semantic tokens without hardcoded hex colors', () => {
-    for (const token of MERIDIAN_CHART_PALETTE) {
+    for (const token of ITINERA_CHART_PALETTE) {
       expect(token).toMatch(/^var\(--[a-z0-9-]+\)$/);
     }
   });
 
-  it('MeridianChartTooltip formats USD and zero-decimal JPY amounts accurately', () => {
+  it('ItineraChartTooltip formats USD and zero-decimal JPY amounts accurately', () => {
     const { rerender } = render(
-      <MeridianChartTooltip
+      <ItineraChartTooltip
         active
         label="Atlas Airways"
         payload={[
@@ -48,7 +48,7 @@ describe('MeridianChart primitives (BON-01)', () => {
     expect(screen.getByText('14')).toBeInTheDocument();
 
     rerender(
-      <MeridianChartTooltip
+      <ItineraChartTooltip
         active
         label="Kyoto Inn"
         payload={[{ name: 'Revenue', value: 12500, color: 'var(--primary)', dataKey: 'revenueMinor' }]}
@@ -59,9 +59,9 @@ describe('MeridianChart primitives (BON-01)', () => {
     expect(screen.getByText('¥12,500')).toBeInTheDocument();
   });
 
-  it('MeridianBarChart renders accessible figure summary and empty fallback', () => {
+  it('ItineraBarChart renders accessible figure summary and empty fallback', () => {
     const { rerender } = render(
-      <MeridianBarChart
+      <ItineraBarChart
         title="Revenue by provider"
         description="Confirmed bookings across airlines and hotels"
         summary="Atlas Air led with $1,250.00 across 14 bookings."
@@ -77,7 +77,7 @@ describe('MeridianChart primitives (BON-01)', () => {
     expect(screen.getByText('Atlas Air led with $1,250.00 across 14 bookings.')).toBeInTheDocument();
 
     rerender(
-      <MeridianBarChart
+      <ItineraBarChart
         title="Revenue by provider"
         data={[]}
         categoryKey="providerName"
@@ -89,9 +89,9 @@ describe('MeridianChart primitives (BON-01)', () => {
     expect(screen.getByText('No bookings recorded in this period.')).toBeInTheDocument();
   });
 
-  it('MeridianBarChart renders multi-series legend, respects headingAs, and auto-generates summary', () => {
+  it('ItineraBarChart renders multi-series legend, respects headingAs, and auto-generates summary', () => {
     render(
-      <MeridianBarChart
+      <ItineraBarChart
         title="Monthly bookings"
         headingAs="h2"
         data={[

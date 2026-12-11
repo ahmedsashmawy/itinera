@@ -338,7 +338,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
           )}
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-5 lg:col-span-4">
+        <aside className="flex min-w-0 flex-col gap-5 lg:col-span-4 lg:sticky lg:top-24">
           <Card>
             <CardHeader className="p-5 pb-2">
               <CardTitle as="h2" className="flex items-center gap-2 text-base">

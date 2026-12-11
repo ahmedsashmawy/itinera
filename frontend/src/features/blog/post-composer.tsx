@@ -12,6 +12,7 @@ import { FormErrorSummary } from '@/components/shared/form-error-summary';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { ApiRequestError } from '@/lib/api/types';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
@@ -239,15 +240,28 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
         )}
         <div className="space-y-2 border-t border-border pt-5">
           <Label htmlFor={`${id}-status`}>Visibility</Label>
-          <select
-            {...form.register('status')}
-            id={`${id}-status`}
-            aria-describedby={`${id}-visibility-help`}
-            className="block h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:max-w-xs"
-          >
-            <option value="draft">Draft</option>
-            <option value="published">Published</option>
-          </select>
+          <Controller
+            control={form.control}
+            name="status"
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onValueChange={(next) => field.onChange(next as Values['status'])}
+              >
+                <SelectTrigger
+                  id={`${id}-status`}
+                  aria-describedby={`${id}-visibility-help`}
+                  className="w-full sm:max-w-xs"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="draft">Draft</SelectItem>
+                  <SelectItem value="published">Published</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          />
           <p id={`${id}-visibility-help`} className="text-sm text-muted-foreground">
             {visibility === 'draft'
               ? 'Only you can read this draft.'

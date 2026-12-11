@@ -69,7 +69,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
       setUser(profile);
       toast.success(
         profile.emailVerifiedAt
-          ? 'Welcome to Meridian!'
+          ? 'Welcome to Itinera!'
           : 'Account created. Check your inbox for the verification link.',
       );
       const destination =
@@ -96,13 +96,13 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
   }
 
   return (
-    <Card className="w-full max-w-md animate-meridian-in">
+    <Card className="w-full max-w-md animate-itinera-in">
       <CardHeader>
         <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight">
           Create your account
         </h1>
         <CardDescription>
-          Book flights and stays, track trips, and publish stories across Meridian.
+          Book flights and stays, track trips, and publish stories across Itinera.
         </CardDescription>
       </CardHeader>
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
@@ -204,7 +204,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
                 htmlFor="register-consent"
                 className="text-xs font-normal leading-relaxed text-muted-foreground"
               >
-                I agree to the Meridian Terms of Service and Privacy Policy for booking and account processing.
+                I agree to the Itinera Terms of Service and Privacy Policy for booking and account processing.
               </Label>
             </div>
             {form.formState.errors.consentAccepted && (

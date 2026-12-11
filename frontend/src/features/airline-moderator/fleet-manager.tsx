@@ -16,6 +16,7 @@ import { formatInTimeZone, formatDuration } from '@/lib/format/dates';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -44,6 +45,9 @@ const STATUS_OPTIONS: Array<{ value: FlightStatus | ''; label: string }> = [
   { value: 'departed', label: 'Departed' },
   { value: 'cancelled', label: 'Cancelled' },
 ];
+
+/** Radix reserves the empty string, so "all statuses" travels as a sentinel. */
+const ALL_STATUSES = '__all__';
 
 const CABIN_SHORT: Record<CabinClass, string> = {
   economy: 'Econ',
@@ -99,10 +103,10 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
     void query.refetch();
   }, [query]);
 
-  const handleStatusChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const next = normalizeFleetStatus(event.target.value);
+  const handleStatusChange = (next: string) => {
+    const value = normalizeFleetStatus(next === ALL_STATUSES ? '' : next);
     setPage(1);
-    void setParams({ status: next || null });
+    void setParams({ status: value || null });
   };
 
   return (
@@ -130,18 +134,21 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
           <label htmlFor="fleet-status" className="text-sm font-medium text-foreground">
             Status
           </label>
-          <select
-            id="fleet-status"
-            value={status}
-            onChange={handleStatusChange}
-            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value || 'all'} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+          <Select value={status || ALL_STATUSES} onValueChange={handleStatusChange}>
+            <SelectTrigger id="fleet-status" className="w-full sm:max-w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {STATUS_OPTIONS.map((option) => (
+                <SelectItem
+                  key={option.value || ALL_STATUSES}
+                  value={option.value || ALL_STATUSES}
+                >
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="flex items-center gap-2 sm:ml-auto">
           <Button

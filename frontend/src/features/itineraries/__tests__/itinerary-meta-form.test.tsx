@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '@/lib/api/types';
 import { ItineraryMetaForm } from '../components/itinerary-meta-form';
 
@@ -21,9 +21,42 @@ vi.mock('@/components/shared/reference-selects', () => ({
   ),
 }));
 
-describe('ItineraryMetaForm', () => {
-  afterEach(cleanup);
+beforeAll(() => {
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  }
+  if (!Element.prototype.scrollIntoView) {
+    Element.prototype.scrollIntoView = () => {};
+  }
+});
 
+beforeEach(() => {
+  // Phones are never simulated here, so the date picker takes the popover surface.
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      media: '',
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('ItineraryMetaForm', () => {
   it('maps backend VALIDATION_FAILED details onto the matching field', async () => {
     const onSubmit = vi.fn(async () => {
       throw new ApiRequestError({

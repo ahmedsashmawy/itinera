@@ -5,6 +5,7 @@ import { MagnifyingGlassIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FilterSelect } from './filter-controls';
 
 export interface AdminFilterField {
   key: string;
@@ -57,19 +58,13 @@ export function AdminFilterToolbar({
           <div key={field.key} className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-64">
             <Label htmlFor={id}>{field.label}</Label>
             {field.type === 'select' ? (
-              <select
+              <FilterSelect
                 id={id}
                 name={field.key}
+                options={field.options ?? []}
+                allLabel="All"
                 defaultValue={defaultValue}
-                className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <option value="">All</option>
-                {field.options?.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              />
             ) : (
               <Input
                 id={id}

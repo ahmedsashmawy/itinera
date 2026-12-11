@@ -150,7 +150,7 @@ export function EditorTransportPanel({
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
+    <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
       <div>
         <h2 className="font-display text-lg font-semibold text-foreground">
           Intercity transport

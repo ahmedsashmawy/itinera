@@ -16,7 +16,7 @@ function lastPath(): string {
 }
 
 function lastParams(): URLSearchParams {
-  return new URL(lastPath(), 'https://meridian.local').searchParams;
+  return new URL(lastPath(), 'https://itinera.local').searchParams;
 }
 
 describe('itinerary finder API', () => {

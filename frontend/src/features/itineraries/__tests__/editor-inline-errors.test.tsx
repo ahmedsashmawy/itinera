@@ -1,7 +1,8 @@
 import * as React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ItineraryDay } from '../types';
 import { EditorTransportPanel } from '../components/editor-transport-panel';
 import { FlightFinder } from '../components/flight-finder';
@@ -15,6 +16,7 @@ vi.mock('../api', () => apiMock);
 vi.mock('@/components/shared/reference-selects', () => ({
   CitySelect: ({ ariaLabel }: { ariaLabel: string }) => <span>{ariaLabel}</span>,
   CurrencySelect: ({ ariaLabel }: { ariaLabel: string }) => <span>{ariaLabel}</span>,
+  fetchAllPages: vi.fn(async () => []),
 }));
 
 const DAY: ItineraryDay = {
@@ -25,16 +27,53 @@ const DAY: ItineraryDay = {
   budgets: [],
 } as unknown as ItineraryDay;
 
-describe('GEN-02: itinerary editors show validation errors next to the field', () => {
-  beforeEach(() => {
-    toastMock.error.mockReset();
-    apiMock.getItineraryFlights.mockReset();
-  });
-  afterEach(() => cleanup());
+/** The airport picker reads its options through React Query. */
+function renderWithClient(ui: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
+beforeAll(() => {
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  }
+  if (!Element.prototype.scrollIntoView) {
+    Element.prototype.scrollIntoView = () => {};
+  }
+});
+
+beforeEach(() => {
+  // Phones are never simulated here, so the pickers take the popover surface.
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      media: '',
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })),
+  );
+  toastMock.error.mockReset();
+  apiMock.getItineraryFlights.mockReset();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('GEN-02: itinerary editors show validation errors next to the field', () => {
   it('transport: names each missing field under it, with no toast and no save', () => {
     const onAdd = vi.fn();
-    render(
+    renderWithClient(
       <EditorTransportPanel
         transports={[]}
         days={[DAY]}
@@ -61,14 +100,19 @@ describe('GEN-02: itinerary editors show validation errors next to the field', (
   });
 
   it('flight finder: flags the origin and the passenger mix inline, and does not search', () => {
-    render(
+    renderWithClient(
       <FlightFinder itineraryId="itinerary-1" airports={[]} hasDays defaultDate="2027-01-10" />,
     );
 
-    fireEvent.change(screen.getByLabelText('Infants'), { target: { value: '2' } });
+    // Infants is a −/+ stepper, so two clicks take it to 2 with a single adult.
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Infants' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase Infants' }));
     fireEvent.click(screen.getByRole('button', { name: 'Find flights' }));
 
-    expect(screen.getByLabelText('From airport')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: /From airport/ })).toHaveAttribute(
+      'data-invalid',
+      'true',
+    );
     expect(screen.getByText('Choose the airport you fly from.')).toBeInTheDocument();
     expect(screen.getByText('There can be at most one infant per adult.')).toBeInTheDocument();
     expect(toastMock.error).not.toHaveBeenCalled();

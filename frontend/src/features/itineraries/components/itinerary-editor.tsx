@@ -217,7 +217,7 @@ export function ItineraryEditor({
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+      <header className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
         <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
           <Link href={`/itineraries/${itinerary._id}`}>
             <CaretLeftIcon data-icon="inline-start" aria-hidden="true" />
@@ -250,7 +250,7 @@ export function ItineraryEditor({
 
       <section
         aria-labelledby="editor-details-heading"
-        className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6"
+        className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6"
       >
         <h2 id="editor-details-heading" className="font-display text-lg font-semibold text-foreground">
           Details
@@ -280,7 +280,7 @@ export function ItineraryEditor({
           </div>
 
           {sortedDays.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-card p-6 text-center">
+            <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center">
               <p className="text-sm font-medium text-foreground">No days yet</p>
               <p className="mt-1 text-xs text-muted-foreground">
                 Add the first day to start building the route.
@@ -358,7 +358,7 @@ export function ItineraryEditor({
             />
           )}
 
-          <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-end">
+          <div className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-end">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <Label htmlFor="new-day-city">Add a day in</Label>
               <CitySelect
@@ -390,7 +390,7 @@ export function ItineraryEditor({
           )}
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
+        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24">
           <BudgetBreakdownPanel
             totals={itinerary.totals}
             currencies={currencies}

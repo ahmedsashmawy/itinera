@@ -45,7 +45,7 @@ export default async function NewItineraryPage() {
           </AlertDescription>
         </Alert>
       ) : (
-        <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
           <NewItineraryForm countries={countries} defaultStartDate={todayIso()} />
         </div>
       )}

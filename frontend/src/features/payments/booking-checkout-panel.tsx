@@ -211,9 +211,8 @@ function Checkout({
     );
 
   return (
-    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-8">
-      <BookingSummary booking={booking} bookingId={bookingId} seconds={serverExpired ? 0 : seconds} />
-      <div className="min-w-0 space-y-6">
+    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-8">
+      <div className="order-2 min-w-0 space-y-6 lg:order-1">
         {expired && (
           <section className="space-y-2">
             <h2 className="font-display text-2xl">Hold expired</h2>
@@ -292,7 +291,7 @@ function Checkout({
                 <p role="alert" className="text-status-danger">
                   {stage.message}
                 </p>
-                <Button disabled={busy || !canPay} onClick={() => startPayment(stage.id)}>
+                <Button variant="accent" disabled={busy || !canPay} onClick={() => startPayment(stage.id)}>
                   Try another card
                 </Button>
               </>
@@ -309,7 +308,7 @@ function Checkout({
                 }}
               />
             ) : (
-              <Button disabled={!canPay || busy} onClick={() => startPayment()}>
+              <Button variant="accent" disabled={!canPay || busy} onClick={() => startPayment()}>
                 Continue to card payment
               </Button>
             )}
@@ -320,6 +319,9 @@ function Checkout({
           <p>This booking does not require a payment.</p>
         )}
       </div>
+      <aside className="order-1 min-w-0 lg:order-2 lg:sticky lg:top-24">
+        <BookingSummary booking={booking} bookingId={bookingId} seconds={serverExpired ? 0 : seconds} />
+      </aside>
     </div>
   );
 }

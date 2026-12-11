@@ -41,7 +41,7 @@ function AirportClock({
         align === 'end' ? 'items-end text-right' : 'items-start text-left',
       )}
     >
-      <span className="text-[0.65rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+      <span className="text-xs font-medium text-muted-foreground">
         <span className="sr-only">{label} airport, </span>
         {label}
       </span>
@@ -97,7 +97,7 @@ export function FlightTimelineMeta({
           <span className="h-px flex-1 bg-border" />
           <span className="size-1 shrink-0 rounded-full bg-border" />
         </span>
-        <span className="text-[0.65rem] uppercase tracking-[0.14em] text-muted-foreground/80">
+        <span className="text-xs text-muted-foreground">
           nonstop
         </span>
       </div>

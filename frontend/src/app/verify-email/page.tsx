@@ -4,6 +4,7 @@ import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react/dist/s
 import { serverApiFetch } from '@/lib/api/server';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
+import { AuthShell } from '@/features/auth/auth-shell';
 import { VerifyEmailActions } from '@/features/auth/verify-email-actions';
 
 export const dynamic = 'force-dynamic';
@@ -28,8 +29,8 @@ export default async function VerifyEmailPage({
   const verified = Boolean(result?.ok && result.data?.verified);
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-      <Card className="w-full max-w-md animate-meridian-in">
+    <AuthShell>
+      <Card className="w-full max-w-md animate-itinera-in">
         <CardHeader>
           <h1 className="font-display flex items-center gap-2 text-2xl font-semibold leading-tight tracking-tight">
             {verified ? (
@@ -60,6 +61,6 @@ export default async function VerifyEmailPage({
           </div>
         </CardContent>
       </Card>
-    </div>
+    </AuthShell>
   );
 }

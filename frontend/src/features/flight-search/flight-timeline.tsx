@@ -16,6 +16,10 @@ export interface FlightTimelineProps {
   durationMin: number;
   airlineName?: string;
   flightNumber?: string;
+  /** Airport name shown under the departure IATA code, boarding-pass style. */
+  departureName?: string;
+  /** Airport name shown under the arrival IATA code, boarding-pass style. */
+  arrivalName?: string;
   className?: string;
 }
 
@@ -39,6 +43,8 @@ export function FlightTimeline({
   durationMin,
   airlineName,
   flightNumber,
+  departureName,
+  arrivalName,
   className,
 }: FlightTimelineProps) {
   const departureDate = localCalendarDate(departureUtc, departureTimeZone);
@@ -57,19 +63,22 @@ export function FlightTimeline({
       )}
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-        <div className="flex min-w-0 flex-col">
+        <div className="flex min-w-0 flex-col gap-0.5">
           <span className="flex items-baseline gap-1.5">
-            <span className="font-mono text-lg font-semibold tabular-nums text-foreground">
+            <span className="font-mono text-xl font-semibold leading-none tabular-nums text-foreground sm:text-2xl">
               {formatInTimeZone(departureUtc, departureTimeZone, 'time')}
             </span>
             <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
               {formatInTimeZone(departureUtc, departureTimeZone, 'shortTimeZone')}
             </span>
           </span>
-          <span className="font-mono text-sm font-semibold text-foreground">
+          <span className="font-mono text-base font-semibold leading-tight text-foreground">
             {departureAirportId}
           </span>
-          <span className="truncate text-xs text-muted-foreground">
+          {departureName && (
+            <span className="truncate text-xs text-muted-foreground">{departureName}</span>
+          )}
+          <span className="truncate text-[11px] text-muted-foreground">
             {formatCalendarDate(departureDate)}
           </span>
         </div>
@@ -88,9 +97,9 @@ export function FlightTimeline({
           </span>
         </div>
 
-        <div className="flex min-w-0 flex-col items-end text-right">
+        <div className="flex min-w-0 flex-col items-end gap-0.5 text-right">
           <span className="flex items-baseline gap-1.5">
-            <span className="font-mono text-lg font-semibold tabular-nums text-foreground">
+            <span className="font-mono text-xl font-semibold leading-none tabular-nums text-foreground sm:text-2xl">
               {formatInTimeZone(arrivalUtc, arrivalTimeZone, 'time')}
             </span>
             <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -102,10 +111,13 @@ export function FlightTimeline({
               </Badge>
             )}
           </span>
-          <span className="font-mono text-sm font-semibold text-foreground">
+          <span className="font-mono text-base font-semibold leading-tight text-foreground">
             {arrivalAirportId}
           </span>
-          <span className="truncate text-xs text-muted-foreground">
+          {arrivalName && (
+            <span className="truncate text-xs text-muted-foreground">{arrivalName}</span>
+          )}
+          <span className="truncate text-[11px] text-muted-foreground">
             {formatCalendarDate(arrivalDate)}
           </span>
         </div>

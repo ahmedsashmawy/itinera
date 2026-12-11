@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {
   AirplaneTiltIcon,
+  ArrowRightIcon,
   CalendarDotsIcon,
   UsersThreeIcon,
 } from '@phosphor-icons/react/dist/ssr';
@@ -16,7 +17,6 @@ import {
   bookingTypeLabel,
   cabinClassLabel,
   formatBookingInstant,
-  routeLabel,
 } from './booking-format';
 import { BookingsPagination } from './bookings-pagination';
 import { bookingsHref, flightBookingDetailHref, type BookingTab } from './bookings-params';
@@ -45,29 +45,18 @@ function FlightBookingRowCard({ row }: { row: FlightBookingRow }) {
   const departureZone = formatBookingInstant(row.departureUtc, row.timeZone, 'shortTimeZone');
   const returnDate = formatBookingInstant(row.returnDepartureUtc, row.timeZone, 'date');
   const flightLabel = [row.airlineName, row.flightNumber].filter(Boolean).join(' ');
+  const from = row.departureAirportId || '—';
+  const to = row.arrivalAirportId || '—';
 
   return (
-    <article className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-colors hover:border-primary/40 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] transition-colors hover:border-primary/40">
+      <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
+        <div className="flex min-w-0 flex-col items-start gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <BookingStatusBadge status={row.status} />
             <Badge variant="outline">{bookingTypeLabel(row.type)}</Badge>
-            {row.reference && (
-              <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                {row.reference}
-              </span>
-            )}
           </div>
-          <h2 className="font-display text-lg font-semibold leading-snug text-foreground">
-            <Link
-              href={flightBookingDetailHref(row.bookingId)}
-              className="underline-offset-4 hover:text-primary hover:underline"
-            >
-              {routeLabel(row.departureAirportId, row.arrivalAirportId)}
-            </Link>
-          </h2>
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             {Boolean(flightLabel) && (
               <>
                 <span>{flightLabel}</span>
@@ -88,29 +77,44 @@ function FlightBookingRowCard({ row }: { row: FlightBookingRow }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <CalendarDotsIcon aria-hidden="true" className="size-3.5" />
-          {row.departureUtc ? (
-            <>
-              {departureDate} · {departureTime} {departureZone}
-            </>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y border-dashed border-border bg-surface-subtle px-4 py-3 sm:px-5">
+        <h2 className="min-w-0">
+          <Link
+            href={flightBookingDetailHref(row.bookingId)}
+            className="group inline-flex flex-wrap items-center gap-2 underline-offset-4"
+          >
+            <span className="font-display text-2xl font-semibold tracking-tight text-foreground group-hover:text-primary">
+              {from}
+            </span>
+            <ArrowRightIcon aria-hidden="true" className="size-4 text-route" />
+            <span className="font-display text-2xl font-semibold tracking-tight text-foreground group-hover:text-primary">
+              {to}
+            </span>
+          </Link>
+        </h2>
+        <div className="flex flex-col items-start gap-0.5 text-xs text-muted-foreground sm:items-end">
+          {row.reference ? (
+            <span className="font-mono tabular-nums">
+              Ref <span className="font-medium text-foreground">{row.reference}</span>
+            </span>
           ) : (
-            'Departure to be scheduled'
+            <span>Reference issued after payment</span>
           )}
-        </span>
-        {row.returnDepartureUtc && <span>Return {returnDate}</span>}
+          <span className="flex items-center gap-1">
+            <CalendarDotsIcon aria-hidden="true" className="size-3.5" />
+            {row.departureUtc
+              ? `${departureDate} · ${departureTime} ${departureZone}`
+              : 'Departure to be scheduled'}
+          </span>
+          {row.returnDepartureUtc && <span>Return {returnDate}</span>}
+        </div>
       </div>
 
-      {row.passengers.length > 0 && (
-        <p className="break-words text-xs text-muted-foreground">
-          Travellers: {row.passengers.join(', ')}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-        <span className="text-xs text-muted-foreground">
-          Booking reference {row.reference ?? 'issued after payment'}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
+        <span className="break-words text-xs text-muted-foreground">
+          {row.passengers.length > 0
+            ? `Travellers: ${row.passengers.join(', ')}`
+            : 'No traveller names added yet'}
         </span>
         <Button asChild variant="outline" size="sm">
           <Link href={flightBookingDetailHref(row.bookingId)}>

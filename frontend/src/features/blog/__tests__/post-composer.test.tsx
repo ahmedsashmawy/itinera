@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import { PostComposer } from '../post-composer';
 import type { ComposerPost } from '../authoring-types';
@@ -29,9 +29,20 @@ const failure = {
 function editAndPublish() {
   fireEvent.change(screen.getByLabelText('Post text'), { target: { value: 'Edited notes.' } });
   fireEvent.change(screen.getByLabelText('Attached itinerary'), { target: { value: 'trip' } });
-  fireEvent.change(screen.getByLabelText('Visibility'), { target: { value: 'published' } });
+  fireEvent.click(screen.getByLabelText('Visibility'));
+  fireEvent.click(screen.getByRole('option', { name: 'Published' }));
   fireEvent.click(screen.getByRole('button', { name: 'Publish post' }));
 }
+beforeAll(() => {
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  }
+  Element.prototype.scrollIntoView ??= () => {};
+});
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(savePost).mockResolvedValue({ ok: true, data: { id: post.id } });

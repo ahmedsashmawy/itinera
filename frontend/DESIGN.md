@@ -1,77 +1,94 @@
-# DESIGN.md — Meridian Visual Design System (Milestone 2)
+# DESIGN.md — Itinera Visual & Interaction System (Milestone 2)
 
-Visual world: **Warm Cartographic Editorial ("Meridian")** — tactile atlas paper, architectural hairlines, crisp editorial serif headlines (`Fraunces`), humanist geometric sans UI (`Plus Jakarta Sans`), and tabular monospaced coordinates (`JetBrains Mono`) reserved strictly for IATA airport codes, booking references, flight numbers, timestamps, and monetary amounts.
+Itinera is one trip workspace: flights, stays, a day-by-day plan and its budget. The interface borrows the confidence of a flag-carrier booking site (navy, one hot orange, generous search surface) and fixes what those sites get wrong (see `docs/research/airline-study/00-itinera-ux-spec.md`).
 
-Owns: **P5 (Mohannad)** + **P1 (Sayed)** at Gate A (`GEN-14`, `GEN-15`, `GEN-16`, `GEN-17`).  
-Feature branches **must never hardcode raw hex values** — consume semantic Tailwind v4 tokens (`bg-background`, `text-foreground`, `bg-card`, `bg-primary`, `bg-accent`, `border-border`, `text-muted-foreground`).
-
----
-
-## 1. Color Tokens (WCAG 2.2 AA Contrast Verified)
-
-### Light Theme (Linen Paper — Default)
-
-| Role | Token | Hex | Contrast Pairing |
-|---|---|---|---|
-| Canvas ground (linen paper) | `--background` | `#F7F4EE` | Foreground `#171614` (> 15.1:1) |
-| Crisp elevated card / sheet | `--card` | `#FFFEFA` | Card foreground `#171614` (> 16.5:1) |
-| Subtle surface (header/bars/stub) | `--surface-subtle` | `#EFECE3` | Muted `#5C584F` (5.9:1 on `#EFECE3`) |
-| Carbon ink (primary copy) | `--foreground` | `#171614` | Primary dark ink |
-| Slate ink (secondary copy) | `--muted-foreground` | `#5C584F` | > 6.3:1 on `--background` & `--card` |
-| Architectural hairline border | `--border` | `#DDD7CA` | Subtle 1px structural rules |
-| Interactive control border | `--input` | `#8B8475` | 3.68:1 on `--card`, 3.38:1 on `--background` (WCAG 1.4.11) |
-| Deep Atlas Pine (primary brand) | `--primary` | `#123C3B` | `#FFFEFA` (> 12.1:1) |
-| Terracotta Vermilion (accent CTA) | `--accent` | `#BA4B23` | `#FFFEFA` (5.05:1) |
-| Warm Sand (secondary fill) | `--secondary` | `#E6E0D3` | `#171614` (> 12.0:1) |
-| Destructive / Alert Red | `--destructive` | `#B3261E` | `#FFFEFA` (> 5.6:1) |
-
-### Dark Theme ("Obsidian Atlas" — `.dark`)
-
-| Role | Token | Hex | Contrast Pairing |
-|---|---|---|---|
-| Canvas ground (obsidian charcoal) | `--background` | `#141311` | Foreground `#F4F0E8` (16.34:1) |
-| Elevated card / sheet | `--card` | `#1C1A17` | Card foreground `#F4F0E8` (15.28:1) |
-| Subtle surface (header/bars/stub) | `--surface-subtle` | `#26231E` | Muted `#ABA498` (6.33:1) |
-| Warm parchment ink | `--foreground` | `#F4F0E8` | Primary light ink |
-| Stone muted copy | `--muted-foreground` | `#ABA498` | 7.02:1 on `--card` |
-| Architectural hairline border | `--border` | `#332F28` | Subtle 1px dark rules |
-| Interactive control border | `--input` | `#787062` | 3.55:1 on `--card`, 3.80:1 on `--background` (WCAG 1.4.11) |
-| Luminous Atlas Pine (primary) | `--primary` | `#4DA89E` | `#0C1C1B` (6.19:1 btn, 6.13:1 text) |
-| Ember Terracotta (accent CTA/text) | `--accent` | `#E6774C` | `#141210` (6.32:1 btn, 5.88:1 text on card) |
-| Dark Umber (secondary fill) | `--secondary` | `#2B2823` | `#F4F0E8` (> 13.0:1) |
-| Destructive / Alert Red | `--destructive` | `#C93B32` | `#FFFEFA` (5.01:1) |
-
-- **Theme persistence (`ACC-19` safe):** User preference (`light | dark | system`) persists strictly in the `meridian-theme` cookie via `ThemeProvider` and an inline pre-hydration `<head>` script — **zero** `localStorage` or `sessionStorage` writes, and zero SSR `cookies()` calls on ISR pages.
-
-### Domain Status Tokens (GEN-11 bookings & HTL-08 occupancy)
-
-- **Light:** Confirmed `#1B6B4A` on `#E6F3EC` (border `#B7DEC8`) · Pending `#9A5B13` on `#FDF3E3` (border `#ECCD99`) · Cancelled `#B3261E` on `#FCECEB` (border `#F0B9B6`)
-- **Dark:** Confirmed `#5FD19E` on `#11291F` (border `#1F543D`) · Pending `#F2B866` on `#2A1F10` (border `#5C411A`) · Cancelled `#F2847E` on `#2E1514` (border `#662926`)
+**Feature branches never hardcode hex values.** Use the semantic Tailwind tokens below. Brand assets and their rules live in `docs/brand/README.md`.
 
 ---
 
-## 2. Typography
+## 1. Colour
 
-| Role | Font Family | CSS Variable | Usage Rules |
+Navy carries trust and structure; orange marks the one thing to do next (book, search, pay) and the route motif from the logo. Everything else is slate.
+
+| Role | Token | Light | Dark | Verified pairing |
+|---|---|---|---|---|
+| Canvas | `background` | `#F8FAFC` | `#0F172A` | foreground 17.1:1 both |
+| Card / popover | `card`, `popover` | `#FFFFFF` | `#111827` | |
+| Quiet surface (bars, hovers, stubs) | `surface-subtle`, `muted` | `#EEF2F7` | `#1A2333` | muted ink 6.7:1 / 11.9:1 |
+| Ink | `foreground` | `#0F172A` | `#F8FAFC` | |
+| Secondary ink | `muted-foreground` | `#475569` | `#CBD5E1` | 7.2:1 / 11.9:1 |
+| Hairline | `border` | `#DCE3EC` | `#2A3648` | decorative only |
+| Control border | `input` | `#64748B` | `#64748B` | 4.8:1 / 3.7:1 (≥3:1, WCAG 1.4.11) |
+| Brand / primary action | `primary` (+`primary-hover`) | `#1E3A8A` | `#60A5FA` | on-primary 10.4:1 / 7.0:1 |
+| Commit action (Search, Book, Pay) | `accent` (+`accent-hover`) | `#EA580C` | `#FB923C` | **navy ink** `#0F172A` 5.0:1 / 7.9:1 — never white text |
+| Orange as text / icon | `accent-strong` | `#C2410C` | `#FB923C` | 5.2:1 on card / 7.8:1 |
+| Destructive | `destructive` | `#B91C1C` | `#F87171` | white 6.5:1 / navy 6.5:1 |
+| Focus ring | `ring` | `#1E3A8A` | `#60A5FA` | |
+| Hero band | `hero`, `hero-deep`, `hero-foreground`, `hero-muted` | `#1E3A8A` `#172F70` `#FFF` `#BFDBFE` | same | hero-muted 7.3:1 |
+| Route motif | `route`, `route-on-hero` | `#EA580C`, `#FB923C` | `#FB923C` | decorative strokes |
+| Logo | `brand-ink`, `brand-route` | `#1E3A8A`, `#EA580C` | `#F8FAFC`, `#FB923C` | |
+
+Status (booking states, occupancy): `status-confirmed`, `status-pending`, `status-danger`, each with `-bg` and `-border`. All pass 5.3:1 or better in both themes.
+
+**Rules**
+- One accent action per view. If two things are orange, one of them is wrong.
+- Orange text only via `text-accent-strong`; `text-accent` is for icons and strokes on light backgrounds.
+- Theme preference lives in the `itinera-theme` cookie (`light | dark | system`), never `localStorage` (`ACC-19`).
+
+## 2. Type
+
+| Role | Family | Token | Use |
 |---|---|---|---|
-| Display headings | `Fraunces` | `--font-display` | Page titles (`h1`), editorial callouts (`-0.025em` tracking, optical serif, `font-semibold`). Max display `clamp(2.25rem, 4.5vw, 4.25rem)`. |
-| UI & long-form prose | `Plus Jakarta Sans` | `--font-sans` | Navigation, forms, descriptions, tables, blog bodies (`65ch–72ch` comfortable line measure). |
-| Coordinates & figures | `JetBrains Mono` | `--font-mono` | **Strictly** IATA codes (`CAI`, `JFK`), booking refs (`TRV-...`, `HB-...`), flight numbers, tabular timestamps, and minor-unit formatted money (`tabular-nums`). Never use monospace as faux-tech decoration on headings. |
+| Display | Schibsted Grotesk (variable) | `font-display` | h1–h3, prices, section titles. `-0.02em` tracking, weight 600–700. |
+| UI and reading | Onest (variable) | `font-sans` | Everything else. Body 16 px / 1.5. Long text 65–72ch. |
+| Codes | JetBrains Mono | `font-mono` | IATA codes, booking refs, flight numbers, times in tables, money in tables. Always `tabular-nums`. Never decoration. |
 
----
+Scale (px): 12 · 14 · 16 · 18 · 20 · 24 · 30 · 36 · 48 · clamp(40, 5vw, 60) for the home h1. Labels 12–14 medium; never below 12.
 
-## 3. Motion Tokens & Craft Rules
+The wordmark is set in Figtree 700 (logo only; never use Figtree in the UI).
 
-- **Curves (`globals.css`):**
-  - `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` (entrances, menus, sheets, tabs)
-  - `--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1)` (on-screen shifts)
-  - `--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1)` (sheets/drawers)
-- **Tactile Feedback:** Buttons use `active:scale-[0.98]` and `150ms var(--ease-out)`. Hover transforms are strictly gated behind `@media (hover: hover) and (pointer: fine)` so touch taps never stick.
-- **Reduced Motion:** `@media (prefers-reduced-motion: reduce)` replaces directional movement with quick opacity crossfades while preserving functional feedback.
-- **Strict Bans (AI-slop prevention):**
-  1. No eyebrow kickers / micro all-caps label pills stacked above every heading.
-  2. No gradient text (`bg-clip-text`) or purple/indigo SaaS mesh blobs.
-  3. No nested card-inside-card stacks or identical 3-up icon+heading+paragraph cards.
-  4. No one-sided colored left border stripes (`border-l-4`) on alert boxes or cards.
-  5. No emoji standing in for `@phosphor-icons/react` UI icons (regular UI strokes, duotone accents, fill active states; import from `/dist/ssr` inside Server Components).
-  6. Zero `localStorage` or `sessionStorage` auth storage (`ACC-19`).
+## 3. Space, layout, shape
+
+- **Container:** `max-w-[1200px]` content with `px-4 sm:px-6 lg:px-8`. Wide surfaces (results with filters) may use 1280.
+- **Rhythm:** 4 px base. Section gap 64 (desktop) / 40 (mobile); block gap 24; inside a card 16; inside a control 8–12.
+- **Radii:** `rounded-md` 8 (buttons, chips), `rounded-lg` 12 (inputs, picker fields), `rounded-xl` 16 (cards, popovers, sheets), `rounded-full` (avatars, steppers). Nothing else.
+- **Elevation:** `shadow-card` resting, `shadow-lift` hover (pointer devices only), `shadow-pop` popovers and the search bar, `shadow-dock` sticky bars.
+- **Touch:** every target ≥ 44×44 on touch; 40 minimum visible height on desktop controls.
+- **Breakpoints verified:** 390, 768, 1280. Phones get bottom sheets; ≥ 640 gets popovers.
+- **Images:** 3:2 cards, 16:9 heroes, 1:1 avatars; always fixed aspect boxes (zero CLS).
+
+## 4. Inputs: pick, don't type
+
+Users should pick from menus wherever the answer comes from a known list. Typing is for names, free text and search.
+
+| Need | Component (`src/components/pickers/`) | Never |
+|---|---|---|
+| Airport | `AirportPicker` (search + recents + region browse, keyboard listbox) | free text IATA |
+| Date range | `DateRangePicker` (two months, nights count, Reset/Done) | two `type="date"` |
+| Single date / DOB | `DatePicker` (month+year menus for DOB) | `type="date"` |
+| Travellers + cabin | `TravellersPicker` (steppers with rules, cabin cards) | number inputs |
+| Small counts | `Stepper` (− / value / +, spinbutton semantics) | `type="number"` for 0–20 |
+| Country / city | `CountryPicker`, `CityPicker` (flags, search) | free text |
+| Phone | `PhoneField` (country menu + national number) | one raw text box |
+
+All pickers open through `PickerSurface` and use `PickerField` as the trigger: label always visible, value is the biggest text, a hint line underneath, the whole field is a button. Escape and outside clicks close; focus returns to the trigger; the next field in a chain opens automatically (From → To → Dates → Travellers).
+
+## 5. Motion (applied after UI/UX is final)
+
+- Curves: `--ease-out` (enter, menus, sheets), `--ease-in-out` (on-screen moves), `--ease-drawer` (sheets).
+- Durations: 150 press/hover, 190 popover in / 140 out, 250 sheets, never above 400 for UI.
+- `motion` only through `m.*` under the root `LazyMotion`.
+- `prefers-reduced-motion`: movement becomes a short crossfade; nothing loops.
+- Hover effects only under `(hover: hover) and (pointer: fine)`.
+- Animated Snapicons (`src/components/icons`) wherever an icon reacts to an action (copy, like, share, search, menu, notifications).
+
+## 6. Bans
+
+1. No eyebrow kicker pills above headings; no all-caps micro labels.
+2. No gradient text, glass blobs, purple/indigo SaaS gradients.
+3. No card inside a card; no identical 3-up icon/heading/paragraph rows.
+4. No coloured left-border stripes on alerts or cards.
+5. No emoji as icons. Phosphor (`/dist/ssr` in Server Components) or Snapicons.
+6. No placeholder-as-label; no disabled submit without saying why.
+7. No raw UTC times: airport times show in the airport's IANA zone with a label (`GEN-06`). Money always through `formatMoney` (`PAY-04`).
+8. No tokens in `localStorage` / `sessionStorage` (`ACC-19`).

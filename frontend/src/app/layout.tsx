@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Fraunces, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { JetBrains_Mono, Onest, Schibsted_Grotesk } from 'next/font/google';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { AuthProvider } from '@/lib/auth/auth-context';
 import { THEME_INIT_SCRIPT, ThemeProvider } from '@/lib/theme/theme-context';
@@ -8,21 +8,23 @@ import { MotionProvider } from '@/components/shared/motion-provider';
 import { AppShell } from '@/components/shared/app-shell';
 import './globals.css';
 
-const fraunces = Fraunces({
+/** Display: headings, prices, the voice of the brand. */
+const schibsted = Schibsted_Grotesk({
   subsets: ['latin'],
   weight: 'variable',
-  style: ['normal'],
-  axes: ['opsz', 'SOFT'],
-  variable: '--font-fraunces',
+  variable: '--font-schibsted',
   display: 'swap',
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
+/** UI and reading text. */
+const onest = Onest({
   subsets: ['latin'],
-  variable: '--font-jakarta',
+  weight: 'variable',
+  variable: '--font-onest',
   display: 'swap',
 });
 
+/** Codes only: IATA, booking references, flight numbers, times, money. */
 const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
   preload: false,
@@ -36,31 +38,31 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   interactiveWidget: 'resizes-content',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#fffefa' },
-    { media: '(prefers-color-scheme: dark)', color: '#1c1a17' },
+    { media: '(prefers-color-scheme: light)', color: '#f8fafc' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f172a' },
   ],
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'),
   title: {
-    default: 'Meridian — Travel Planning & Booking Platform',
-    template: '%s · Meridian',
+    default: 'Itinera — Flights, stays and trip planning in one place',
+    template: '%s · Itinera',
   },
   description:
-    'Search flights and boutique stays, coordinate multi-city itineraries with live FX budgeting, and share field notes across destinations.',
+    'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories, all in one trip workspace.',
   openGraph: {
     type: 'website',
-    siteName: 'Meridian',
-    title: 'Meridian — Travel Planning & Booking Platform',
+    siteName: 'Itinera',
+    title: 'Itinera — Flights, stays and trip planning in one place',
     description:
-      'Search flights and boutique stays, coordinate multi-city itineraries with live FX budgeting, and share field notes across destinations.',
+      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories, all in one trip workspace.',
   },
   twitter: {
     card: 'summary',
-    title: 'Meridian — Travel Planning & Booking Platform',
+    title: 'Itinera — Flights, stays and trip planning in one place',
     description:
-      'Search flights and boutique stays, coordinate multi-city itineraries with live FX budgeting, and share field notes across destinations.',
+      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories, all in one trip workspace.',
   },
 };
 
@@ -72,7 +74,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${schibsted.variable} ${onest.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>

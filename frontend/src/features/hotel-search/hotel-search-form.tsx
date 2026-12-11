@@ -5,30 +5,23 @@ import { Controller, useForm, useWatch, type FieldErrors } from 'react-hook-form
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQueryStates } from 'nuqs';
-import { format, startOfToday } from 'date-fns';
-import type { DateRange } from 'react-day-picker';
-import {
-  CalendarBlankIcon,
-  FadersHorizontalIcon,
-  MagnifyingGlassIcon,
-} from '@phosphor-icons/react';
+import { startOfToday } from 'date-fns';
+import { FadersHorizontalIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { KiboCalendar } from '@/components/kibo/calendar';
-import { CitySelect, CountrySelect } from '@/components/shared/reference-selects';
+import { DateRangePicker } from '@/components/pickers/date-range-picker';
+import { CityPicker, CountryPicker } from '@/components/pickers/location-pickers';
+import { Stepper } from '@/components/pickers/stepper';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import type { CityRow, CountryRow } from '@/lib/api/types';
 import { currencyExponent, toMinorUnits } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
-import { CountStepper } from './count-stepper';
 import {
   MAX_GUESTS,
   MAX_ROOMS,
   PLATFORM_CURRENCY,
-  parseIsoDate,
   toIsoDate,
   validateHotelSearch,
   type HotelSearchCriteria,
@@ -192,6 +185,83 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
+/** Segmented, keyboard-driven minimum-rating control (`radiogroup`). */
+function RatingRadiogroup({
+  value,
+  onChange,
+  describedBy,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  describedBy?: string;
+}) {
+  const activeIndex = Math.max(0, RATING_OPTIONS.findIndex((option) => option.value === value));
+
+  const moveTo = (index: number) => {
+    const next = RATING_OPTIONS[(index + RATING_OPTIONS.length) % RATING_OPTIONS.length];
+    onChange(next.value);
+    document.getElementById(`hotel-search-rating-${next.value}`)?.focus();
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        event.preventDefault();
+        moveTo(index + 1);
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        event.preventDefault();
+        moveTo(index - 1);
+        break;
+      case 'Home':
+        event.preventDefault();
+        moveTo(0);
+        break;
+      case 'End':
+        event.preventDefault();
+        moveTo(RATING_OPTIONS.length - 1);
+        break;
+      default:
+        break;
+    }
+  };
+
+  return (
+    <div
+      id="hotel-search-rating"
+      role="radiogroup"
+      aria-labelledby="hotel-search-rating-label"
+      aria-describedby={describedBy}
+      tabIndex={-1}
+      className="flex gap-1 rounded-lg border border-input bg-card p-1 [&>*]:flex-1 [&>*]:whitespace-nowrap outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      {RATING_OPTIONS.map((option, index) => {
+        const selected = option.value === value;
+        return (
+          <button
+            key={option.value}
+            id={`hotel-search-rating-${option.value}`}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            tabIndex={index === activeIndex ? 0 : -1}
+            onClick={() => onChange(option.value)}
+            onKeyDown={(event) => handleKeyDown(event, index)}
+            className={cn(
+              'inline-flex h-10 items-center justify-center rounded-md px-3 text-sm font-medium transition-colors duration-150 [transition-timing-function:var(--ease-out)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              selected ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-surface-subtle',
+            )}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export interface HotelSearchFormProps {
   initial: HotelSearchCriteria;
   countries: CountryRow[];
@@ -203,7 +273,7 @@ export interface HotelSearchFormProps {
  * place, bad dates or min price above max), then writes the criteria to the URL
  * so the Server Component page re-renders the results (`shallow: false`).
  */
-export function HotelSearchForm({ initial, countries, cities }: HotelSearchFormProps) {
+export function HotelSearchForm({ initial, cities }: HotelSearchFormProps) {
   const [isPending, startTransition] = React.useTransition();
   const [, setSearchParams] = useQueryStates(hotelSearchParsers, {
     shallow: false,
@@ -213,7 +283,6 @@ export function HotelSearchForm({ initial, countries, cities }: HotelSearchFormP
   });
   const [today] = React.useState(() => toIsoDate(startOfToday()));
   const schema = React.useMemo(() => buildSchema(today), [today]);
-  const [datesOpen, setDatesOpen] = React.useState(false);
 
   const hasFilters =
     initial.minPriceMinor !== null ||
@@ -248,7 +317,6 @@ export function HotelSearchForm({ initial, countries, cities }: HotelSearchFormP
     control,
     name: ['countryCode', 'checkIn', 'checkOut'],
   });
-  const selectedRange: DateRange = { from: parseIsoDate(checkIn), to: parseIsoDate(checkOut) };
 
   const filterErrorShown = Boolean(errors.minPrice || errors.maxPrice || errors.minRating);
   const showFilters = filtersOpen || filterErrorShown;
@@ -277,167 +345,147 @@ export function HotelSearchForm({ initial, countries, cities }: HotelSearchFormP
       onSubmit={handleSubmit(onSubmit)}
       noValidate
       aria-label="Search hotels"
-      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5"
+      className="flex flex-col gap-5"
     >
       <FormErrorSummary errors={summaryItems(errors)} submitCount={submitCount} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-12 lg:items-start">
+      {/* One search bar from `md` up: hairline-separated segments on one surface. */}
+      <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border shadow-[var(--shadow-pop)] md:grid-cols-2 lg:grid-cols-12">
         <fieldset
           id="hotel-search-location"
           tabIndex={-1}
           aria-describedby={errors.countryCode ? 'hotel-search-location-error' : undefined}
-          className="grid min-w-0 gap-3 rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:col-span-2 sm:grid-cols-2 lg:col-span-5"
+          className="grid min-w-0 gap-3 bg-card p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:grid-cols-2 lg:col-span-4"
         >
           <legend className="sr-only">Destination: choose a country, a city, or both</legend>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span id="hotel-search-country-label" className="text-sm font-medium leading-none text-foreground">
-              Country
-            </span>
-            <Controller
-              control={control}
-              name="countryCode"
-              render={({ field }) => (
-                <CountrySelect
-                  value={field.value}
-                  onChange={(next) => {
-                    field.onChange(next);
-                    clearErrors('countryCode');
-                    const city = cities.find((row) => row._id === form.getValues('cityId'));
-                    if (city && next && city.countryCode.toUpperCase() !== next.toUpperCase()) {
-                      setValue('cityId', '');
-                    }
-                  }}
-                  allowClear
-                  placeholder="Any country"
-                  ariaLabel="Country"
-                  initialCountries={countries}
-                />
-              )}
-            />
-          </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span id="hotel-search-city-label" className="text-sm font-medium leading-none text-foreground">
-              City
-            </span>
-            <Controller
-              control={control}
-              name="cityId"
-              render={({ field }) => (
-                <CitySelect
-                  value={field.value}
-                  countryCode={countryCode || undefined}
-                  onChange={(next) => {
-                    field.onChange(next);
-                    clearErrors('countryCode');
-                    const city = cities.find((row) => row._id === next);
-                    if (city) setValue('countryCode', city.countryCode.toUpperCase());
-                  }}
-                  allowClear
-                  placeholder="Any city"
-                  ariaLabel="City"
-                  initialCities={cities}
-                />
-              )}
-            />
-          </div>
+          <Controller
+            control={control}
+            name="countryCode"
+            render={({ field }) => (
+              <CountryPicker
+                id="hotel-search-country"
+                label="Country"
+                value={field.value || undefined}
+                onChange={(next) => {
+                  field.onChange(next);
+                  clearErrors('countryCode');
+                  const city = cities.find((row) => row._id === form.getValues('cityId'));
+                  if (city && next && city.countryCode.toUpperCase() !== next.toUpperCase()) {
+                    setValue('cityId', '');
+                  }
+                }}
+                placeholder="Any country"
+                appearance="bar"
+                invalid={Boolean(errors.countryCode)}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="cityId"
+            render={({ field }) => (
+              <CityPicker
+                id="hotel-search-city"
+                label="City"
+                value={field.value || undefined}
+                countryCode={countryCode || undefined}
+                onChange={(next) => {
+                  field.onChange(next);
+                  clearErrors('countryCode');
+                  const city = cities.find((row) => row._id === next);
+                  if (city) setValue('countryCode', city.countryCode.toUpperCase());
+                }}
+                placeholder="Any city"
+                appearance="bar"
+              />
+            )}
+          />
           <div className="sm:col-span-2">
             <FieldError id="hotel-search-location-error" message={errors.countryCode?.message} />
           </div>
         </fieldset>
 
-        <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 lg:col-span-3">
-          <Label htmlFor="hotel-search-dates">Check-in &amp; check-out</Label>
-          <Popover open={datesOpen} onOpenChange={setDatesOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                id="hotel-search-dates"
-                type="button"
-                variant="outline"
-                aria-invalid={Boolean(dateError)}
-                aria-describedby={dateError ? 'hotel-search-dates-error' : undefined}
-                className={cn(
-                  'w-full justify-start gap-2 font-mono text-xs font-normal tabular-nums',
-                  dateError ? 'border-status-danger' : 'border-input',
-                  !selectedRange.from && 'text-muted-foreground',
-                )}
-              >
-                <CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-4 shrink-0 text-primary" />
-                <span className="truncate">
-                  {selectedRange.from && selectedRange.to
-                    ? `${format(selectedRange.from, 'MMM d')} – ${format(selectedRange.to, 'MMM d, yyyy')}`
-                    : selectedRange.from
-                      ? `${format(selectedRange.from, 'MMM d, yyyy')} – check-out?`
-                      : 'Select stay dates'}
-                </span>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start" aria-label="Choose check-in and check-out dates">
-              <KiboCalendar
-                mode="range"
-                resetOnSelect
-                min={1}
-                selected={selectedRange}
-                defaultMonth={selectedRange.from}
-                disabled={{ before: startOfToday() }}
-                className="border-0 bg-transparent"
-                onSelect={(range) => {
-                  clearErrors(['checkIn', 'checkOut']);
-                  setValue('checkIn', range?.from ? toIsoDate(range.from) : '');
-                  setValue('checkOut', range?.to ? toIsoDate(range.to) : '');
-                  if (range?.from && range.to && range.to > range.from) setDatesOpen(false);
-                }}
-              />
-            </PopoverContent>
-          </Popover>
+        <div
+          id="hotel-search-dates"
+          tabIndex={-1}
+          className="min-w-0 bg-card p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring lg:col-span-3"
+        >
+          <DateRangePicker
+            label="Dates"
+            startLabel="Check-in"
+            endLabel="Check-out"
+            nightsLabel="nights"
+            appearance="bar"
+            minDate={today}
+            invalid={Boolean(dateError)}
+            value={{ from: checkIn || undefined, to: checkOut || undefined }}
+            onChange={(next) => {
+              clearErrors(['checkIn', 'checkOut']);
+              setValue('checkIn', next.from ?? '');
+              setValue('checkOut', next.to ?? '');
+            }}
+          />
           <FieldError id="hotel-search-dates-error" message={dateError} />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-2">
-          <span id="hotel-search-guests-label" className="text-sm font-medium leading-none text-foreground">
-            Guests
-          </span>
-          <Controller
-            control={control}
-            name="guests"
-            render={({ field }) => (
-              <CountStepper
-                id="hotel-search-guests"
-                labelId="hotel-search-guests-label"
-                noun="guests"
-                value={field.value}
-                min={1}
-                max={MAX_GUESTS}
-                onChange={field.onChange}
-                invalid={Boolean(errors.guests)}
-                describedBy={errors.guests ? 'hotel-search-guests-error' : undefined}
+        <div className="flex min-w-0 flex-col gap-2 bg-card px-7 py-3 lg:px-4 lg:col-span-3">
+          <div className="flex items-end gap-4">
+            <div className="flex min-w-0 flex-col gap-1">
+              <span
+                id="hotel-search-guests-label"
+                className="text-xs font-medium leading-none text-muted-foreground"
+              >
+                Guests
+              </span>
+              <Controller
+                control={control}
+                name="guests"
+                render={({ field }) => (
+                  <Stepper
+                    id="hotel-search-guests"
+                    label="Guests"
+                    value={field.value}
+                    min={1}
+                    max={MAX_GUESTS}
+                    onChange={field.onChange}
+                    description={errors.guests?.message}
+                  />
+                )}
               />
-            )}
-          />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <span
+                id="hotel-search-rooms-label"
+                className="text-xs font-medium leading-none text-muted-foreground"
+              >
+                Rooms
+              </span>
+              <Controller
+                control={control}
+                name="rooms"
+                render={({ field }) => (
+                  <Stepper
+                    id="hotel-search-rooms"
+                    label="Rooms"
+                    value={field.value}
+                    min={1}
+                    max={MAX_ROOMS}
+                    onChange={field.onChange}
+                    description={errors.rooms?.message}
+                  />
+                )}
+              />
+            </div>
+          </div>
           <FieldError id="hotel-search-guests-error" message={errors.guests?.message} />
+          <FieldError id="hotel-search-rooms-error" message={errors.rooms?.message} />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-2">
-          <span id="hotel-search-rooms-label" className="text-sm font-medium leading-none text-foreground">
-            Rooms
-          </span>
-          <Controller
-            control={control}
-            name="rooms"
-            render={({ field }) => (
-              <CountStepper
-                id="hotel-search-rooms"
-                labelId="hotel-search-rooms-label"
-                noun="rooms"
-                value={field.value}
-                min={1}
-                max={MAX_ROOMS}
-                onChange={field.onChange}
-                invalid={Boolean(errors.rooms)}
-                describedBy={errors.rooms ? 'hotel-search-rooms-error' : undefined}
-              />
-            )}
-          />
-          <FieldError id="hotel-search-rooms-error" message={errors.rooms?.message} />
+        <div className="flex items-center bg-card p-3 lg:col-span-2">
+          <Button type="submit" variant="accent" size="lg" className="w-full" disabled={isPending}>
+            <MagnifyingGlassIcon aria-hidden="true" data-icon="inline-start" />
+            {isPending ? 'Searching…' : 'Search stays'}
+          </Button>
         </div>
       </div>
 
@@ -476,7 +524,7 @@ export function HotelSearchForm({ initial, countries, cities }: HotelSearchFormP
                   autoComplete="off"
                   aria-invalid={Boolean(errors.minPrice)}
                   aria-describedby={errors.minPrice ? 'hotel-search-min-price-error' : undefined}
-                  className="font-mono tabular-nums"
+                  className="h-12 rounded-lg border border-input bg-card px-3 font-mono tabular-nums"
                 />
               )}
             />
@@ -497,35 +545,24 @@ export function HotelSearchForm({ initial, countries, cities }: HotelSearchFormP
                   autoComplete="off"
                   aria-invalid={Boolean(errors.maxPrice)}
                   aria-describedby={errors.maxPrice ? 'hotel-search-max-price-error' : undefined}
-                  className="font-mono tabular-nums"
+                  className="h-12 rounded-lg border border-input bg-card px-3 font-mono tabular-nums"
                 />
               )}
             />
             <FieldError id="hotel-search-max-price-error" message={errors.maxPrice?.message} />
           </div>
 
-          <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-3">
-            <Label htmlFor="hotel-search-rating">Minimum rating</Label>
+          <div className="flex min-w-0 flex-col gap-1.5 lg:col-span-5">
+            <Label id="hotel-search-rating-label">Minimum rating</Label>
             <Controller
               control={control}
               name="minRating"
               render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger
-                    id="hotel-search-rating"
-                    aria-describedby="hotel-search-rating-hint"
-                    aria-invalid={Boolean(errors.minRating)}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {RATING_OPTIONS.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <RatingRadiogroup
+                  value={field.value}
+                  onChange={field.onChange}
+                  describedBy="hotel-search-rating-hint"
+                />
               )}
             />
             <p id="hotel-search-rating-hint" className="text-xs leading-snug text-muted-foreground">
@@ -555,21 +592,7 @@ export function HotelSearchForm({ initial, countries, cities }: HotelSearchFormP
               )}
             />
           </div>
-
-          <div className="flex min-w-0 flex-col justify-end sm:col-span-2 lg:col-span-2 lg:pt-[1.375rem]">
-            <Button type="submit" variant="accent" className="w-full" disabled={isPending}>
-              <MagnifyingGlassIcon aria-hidden="true" data-icon="inline-start" />
-              {isPending ? 'Searching…' : 'Search stays'}
-            </Button>
-          </div>
         </div>
-
-        {!showFilters && (
-          <Button type="submit" variant="accent" className="w-full sm:hidden" disabled={isPending}>
-            <MagnifyingGlassIcon aria-hidden="true" data-icon="inline-start" />
-            {isPending ? 'Searching…' : 'Search stays'}
-          </Button>
-        )}
       </div>
     </form>
   );

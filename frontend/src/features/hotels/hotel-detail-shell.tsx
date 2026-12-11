@@ -81,7 +81,7 @@ export function HotelDetailShell({
 
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl">
+          <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-balance text-foreground sm:text-4xl">
             {hotel.name}
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">

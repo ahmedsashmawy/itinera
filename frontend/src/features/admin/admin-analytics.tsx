@@ -4,13 +4,12 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarBlankIcon, CurrencyCircleDollarIcon, TicketIcon } from '@phosphor-icons/react';
 import {
-  MERIDIAN_CHART_PALETTE,
-  MeridianBarChart,
-} from '@/components/shared/meridian-chart';
+  ITINERA_CHART_PALETTE,
+  ItineraBarChart,
+} from '@/components/shared/itinera-chart';
 import { AnimatedMoney } from '@/components/shared/motion-primitives';
+import { DatePicker } from '@/components/pickers/date-picker';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { formatMoney } from '@/lib/format/money';
 
 export interface AnalyticsProviderView {
@@ -49,7 +48,7 @@ export interface AdminAnalyticsProps {
   errorMessage?: string;
 }
 
-/** BON-01: revenue and bookings per provider, rendered with Meridian tokens. */
+/** BON-01: revenue and bookings per provider, rendered with Itinera tokens. */
 export function AdminAnalytics({
   analytics,
   from,
@@ -104,25 +103,25 @@ export function AdminAnalytics({
         className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:flex-row sm:flex-wrap sm:items-end"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-56">
-          <Label htmlFor="analytics-from">From</Label>
-          <Input
+          <DatePicker
+            label="From"
             id="analytics-from"
-            type="date"
-            value={start}
-            onChange={(event) => {
-              setStart(event.target.value);
+            name="from"
+            value={start || undefined}
+            onChange={(next) => {
+              setStart(next ?? '');
               setValidationError(null);
             }}
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-56">
-          <Label htmlFor="analytics-to">To</Label>
-          <Input
+          <DatePicker
+            label="To"
             id="analytics-to"
-            type="date"
-            value={end}
-            onChange={(event) => {
-              setEnd(event.target.value);
+            name="to"
+            value={end || undefined}
+            onChange={(next) => {
+              setEnd(next ?? '');
               setValidationError(null);
             }}
           />
@@ -195,7 +194,7 @@ export function AdminAnalytics({
           </div>
 
           <div className="grid gap-5 xl:grid-cols-2">
-            <MeridianBarChart
+            <ItineraBarChart
               title="Bookings by provider"
               description="Reservation count per airline or hotel"
               data={chartData}
@@ -205,13 +204,13 @@ export function AdminAnalytics({
                 {
                   dataKey: 'bookings',
                   label: 'Bookings',
-                  color: MERIDIAN_CHART_PALETTE[0],
+                  color: ITINERA_CHART_PALETTE[0],
                 },
               ]}
               formatTooltipValue={(value) => new Intl.NumberFormat().format(value)}
               emptyLabel="No bookings in this period."
             />
-            <MeridianBarChart
+            <ItineraBarChart
               title="Revenue by provider"
               description="Confirmed and Completed revenue in platform currency"
               data={chartData}
@@ -221,7 +220,7 @@ export function AdminAnalytics({
                 {
                   dataKey: 'revenueMinor',
                   label: 'Revenue',
-                  color: MERIDIAN_CHART_PALETTE[1],
+                  color: ITINERA_CHART_PALETTE[1],
                 },
               ]}
               formatTick={formatCurrencyTick}

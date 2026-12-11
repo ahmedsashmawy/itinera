@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 
 export default function HotelNotFound() {
   return (
-    <div className="mx-auto flex max-w-xl flex-col items-start gap-5 px-4 py-24">
+    <div className="mx-auto flex max-w-xl flex-col items-start gap-5 px-4 py-16 sm:px-6">
       <div className="flex size-12 items-center justify-center rounded-full bg-surface-subtle text-primary">
         <BuildingsIcon aria-hidden="true" weight="duotone" className="size-6" />
       </div>

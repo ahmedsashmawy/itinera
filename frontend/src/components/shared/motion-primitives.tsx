@@ -114,7 +114,7 @@ export function RoutePendingIndicator({ className }: { className?: string }) {
     <span
       aria-hidden="true"
       className={cn(
-        'meridian-link-pending inline-block size-1.5 shrink-0 rounded-full bg-accent',
+        'itinera-link-pending inline-block size-1.5 shrink-0 rounded-full bg-accent',
         className,
       )}
     />
@@ -128,7 +128,7 @@ export type ViewTransitionLinkProps = LinkProps &
  * Thin `<Link>` wrapper forwarding React 19.3 / Next 16.5 `transitionTypes`.
  */
 export function ViewTransitionLink({
-  transitionTypes = ['meridian-nav'],
+  transitionTypes = ['itinera-nav'],
   children,
   className,
   ...props

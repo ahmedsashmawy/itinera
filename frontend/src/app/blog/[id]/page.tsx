@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr';
 import { KiboImageZoom, type KiboGalleryImage } from '@/components/kibo/image-zoom';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { publicIsrFetch } from '@/lib/api/server';
 import { formatInTimeZone } from '@/lib/format/dates';
 import { AttachedItineraryPreview } from '@/features/blog/attached-itinerary-preview';
@@ -14,6 +15,13 @@ export const revalidate = 60;
 
 export function generateStaticParams() {
   return [];
+}
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'TR';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 function getPost(id: string) {
@@ -54,22 +62,27 @@ export default async function PublicPostPage({ params }: PageProps<'/blog/[id]'>
         <h1 className="max-w-3xl break-words font-display text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
           {post.title}
         </h1>
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          <span>
-            By{' '}
-            {post.author.id && post.author.name !== 'Deleted user' ? (
-              <Link
-                href={`/authors/${encodeURIComponent(post.author.id)}`}
-                className="break-words font-semibold text-primary underline-offset-4 hover:underline"
-              >
-                {post.author.name}
-              </Link>
-            ) : (
-              post.author.name
-            )}
-          </span>
-          <time dateTime={date}>{formatInTimeZone(date, 'UTC', 'date')}</time>
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Avatar aria-hidden="true" className="size-9">
+            <AvatarFallback>{initialsOf(post.author.name)}</AvatarFallback>
+          </Avatar>
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <span>
+              By{' '}
+              {post.author.id && post.author.name !== 'Deleted user' ? (
+                <Link
+                  href={`/authors/${encodeURIComponent(post.author.id)}`}
+                  className="break-words font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  {post.author.name}
+                </Link>
+              ) : (
+                post.author.name
+              )}
+            </span>
+            <time dateTime={date}>{formatInTimeZone(date, 'UTC', 'date')}</time>
+          </p>
+        </div>
         {post.tags.length > 0 && (
           <ul aria-label="Story tags" className="flex flex-wrap gap-2">
             {post.tags.map((tag) => (
@@ -103,7 +116,7 @@ export default async function PublicPostPage({ params }: PageProps<'/blog/[id]'>
           )}
         </div>
       )}
-      <div className="max-w-[70ch] whitespace-pre-wrap break-words text-base leading-8 text-foreground">
+      <div className="max-w-[68ch] whitespace-pre-wrap break-words text-base leading-8 text-foreground">
         {post.body}
       </div>
       {itineraryId && <AttachedItineraryPreview id={itineraryId} />}

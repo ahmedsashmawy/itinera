@@ -16,9 +16,9 @@ export const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    data-meridian-overlay=""
+    data-itinera-overlay=""
     className={cn(
-      'fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px] data-[state=open]:[animation:meridian-fade-in_180ms_var(--ease-out)] data-[state=closed]:[animation:meridian-fade-out_140ms_var(--ease-out)]',
+      'fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px] data-[state=open]:[animation:itinera-fade-in_180ms_var(--ease-out)] data-[state=closed]:[animation:itinera-fade-out_140ms_var(--ease-out)]',
       className,
     )}
     {...props}
@@ -34,9 +34,9 @@ export const DialogContent = React.forwardRef<
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
-      data-meridian-overlay=""
+      data-itinera-overlay=""
       className={cn(
-        'fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xl origin-center data-[state=open]:[animation:meridian-dialog-in_220ms_var(--ease-out)] data-[state=closed]:[animation:meridian-dialog-out_150ms_var(--ease-out)]',
+        'fixed left-1/2 top-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xl origin-center data-[state=open]:[animation:itinera-dialog-in_220ms_var(--ease-out)] data-[state=closed]:[animation:itinera-dialog-out_150ms_var(--ease-out)]',
         className,
       )}
       {...props}

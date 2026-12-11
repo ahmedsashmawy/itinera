@@ -140,7 +140,7 @@ export function FavouritesList({ initialData, type }: FavouritesListProps) {
           }
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Saved favourites">
+        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Saved favourites">
           {visible.map((favourite) => (
             <FavouriteCard
               key={favourite.id}

@@ -6,7 +6,7 @@ import { BedIcon, MapPinIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Stepper } from '@/components/pickers/stepper';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -49,6 +49,9 @@ export function HotelFinder({
       ? String(groups[0].groupIndex)
       : '';
 
+  const guestCount = Math.max(1, Number(guests) || 1);
+  const roomCount = Math.min(9, Math.max(1, Number(rooms) || 1));
+
   const search = async () => {
     // The button is disabled until the itinerary has a city day.
     if (effectiveGroupIndex === '') return;
@@ -56,8 +59,8 @@ export function HotelFinder({
     try {
       const view = await getItineraryHotels(itineraryId, {
         groupIndex: Number(effectiveGroupIndex),
-        guests: Math.max(1, Number(guests) || 1),
-        rooms: Math.min(9, Math.max(1, Number(rooms) || 1)),
+        guests: guestCount,
+        rooms: roomCount,
       });
       setResult(view);
     } catch (error) {
@@ -95,23 +98,23 @@ export function HotelFinder({
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="hotel-guests">Guests</Label>
-          <Input
+          <Stepper
             id="hotel-guests"
-            type="number"
+            label="Guests"
+            value={guestCount}
             min={1}
-            value={guests}
-            onChange={(event) => setGuests(event.target.value)}
+            onChange={(next) => setGuests(String(next))}
           />
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor="hotel-rooms">Rooms</Label>
-          <Input
+          <Stepper
             id="hotel-rooms"
-            type="number"
+            label="Rooms"
+            value={roomCount}
             min={1}
             max={9}
-            value={rooms}
-            onChange={(event) => setRooms(event.target.value)}
+            onChange={(next) => setRooms(String(next))}
           />
         </div>
         <div className="flex items-end">

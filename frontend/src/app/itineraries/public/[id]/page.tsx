@@ -83,7 +83,7 @@ export default async function PublicItineraryPage({
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
-      <header className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+      <header className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
         <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
           <Link href="/itineraries/explore">
             <CaretLeftIcon data-icon="inline-start" aria-hidden="true" />
@@ -162,7 +162,7 @@ export default async function PublicItineraryPage({
           />
         </div>
 
-        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-6">
+        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-24">
           <CityGroupTimeline groups={itinerary.cityGroups} cities={references.cities} />
           <PublicBudgetPanel
             itineraryId={itinerary._id}

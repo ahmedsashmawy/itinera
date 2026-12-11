@@ -17,9 +17,9 @@ export const SheetOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SheetPrimitive.Overlay
     ref={ref}
-    data-meridian-overlay=""
+    data-itinera-overlay=""
     className={cn(
-      'fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px] data-[state=open]:[animation:meridian-fade-in_180ms_var(--ease-out)] data-[state=closed]:[animation:meridian-fade-out_140ms_var(--ease-out)]',
+      'fixed inset-0 z-50 bg-[var(--scrim)] backdrop-blur-[2px] data-[state=open]:[animation:itinera-fade-in_180ms_var(--ease-out)] data-[state=closed]:[animation:itinera-fade-out_140ms_var(--ease-out)]',
       className,
     )}
     {...props}
@@ -33,10 +33,10 @@ const sheetVariants = cva(
     variants: {
       side: {
         right:
-          'inset-y-0 right-0 h-full w-3/4 max-w-sm border-l pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] data-[state=open]:[animation:meridian-sheet-right-in_280ms_var(--ease-drawer)] data-[state=closed]:[animation:meridian-sheet-right-out_200ms_var(--ease-drawer)]',
-        left: 'inset-y-0 left-0 h-full w-3/4 max-w-sm border-r pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] data-[state=open]:[animation:meridian-sheet-left-in_280ms_var(--ease-drawer)] data-[state=closed]:[animation:meridian-sheet-left-out_200ms_var(--ease-drawer)]',
+          'inset-y-0 right-0 h-full w-3/4 max-w-sm border-l pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] data-[state=open]:[animation:itinera-sheet-right-in_280ms_var(--ease-drawer)] data-[state=closed]:[animation:itinera-sheet-right-out_200ms_var(--ease-drawer)]',
+        left: 'inset-y-0 left-0 h-full w-3/4 max-w-sm border-r pt-[calc(1.5rem+env(safe-area-inset-top,0px))] pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] data-[state=open]:[animation:itinera-sheet-left-in_280ms_var(--ease-drawer)] data-[state=closed]:[animation:itinera-sheet-left-out_200ms_var(--ease-drawer)]',
         bottom:
-          'inset-x-0 bottom-0 max-h-[85dvh] border-t rounded-t-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] data-[state=open]:[animation:meridian-sheet-bottom-in_280ms_var(--ease-drawer)] data-[state=closed]:[animation:meridian-sheet-bottom-out_200ms_var(--ease-drawer)]',
+          'inset-x-0 bottom-0 max-h-[85dvh] border-t rounded-t-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] data-[state=open]:[animation:itinera-sheet-bottom-in_280ms_var(--ease-drawer)] data-[state=closed]:[animation:itinera-sheet-bottom-out_200ms_var(--ease-drawer)]',
       },
     },
     defaultVariants: {
@@ -57,7 +57,7 @@ export const SheetContent = React.forwardRef<
     <SheetOverlay />
     <SheetPrimitive.Content
       ref={ref}
-      data-meridian-overlay=""
+      data-itinera-overlay=""
       className={cn(sheetVariants({ side }), className)}
       {...props}
     >
