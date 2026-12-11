@@ -827,3 +827,13 @@ How should I add the FLT-28 seat-map picker for a traveller's flight booking, wi
 
 How the output was used:
 Added a client SeatMapPicker that loads each active segment's cabin seat map, marks assigned seats unavailable, excludes infants with a clear explanation, sends the active segment's cabinId on PATCH, handles 401, 409 DUPLICATE, 400 VALIDATION_FAILED and 409 FLIGHT_NOT_BOOKABLE, and refreshes the server-rendered passenger table through the SeatMapSlot wrapper. Added Vitest coverage for infant exclusion, round-trip payload accuracy, occupied-seat disabling and duplicate conflicts, and verified typecheck, lint, tests, build and responsive Light/Dark checks at 390, 768 and 1280px.
+
+Date: 2026-12-11
+Student: Tala
+Related Requirement: ITN-09, ITN-14, ITN-18, ITN-20, ITN-21, GEN-04, GEN-05, GEN-09
+
+Prompt:
+How should I build the public itinerary explore search and the cookie-free ISR `/itineraries/public/[id]` plan page in Next.js 16 App Router using the existing Gate A reference selects and pagination, keeping ISR entirely free of cookies/headers, accepting both canonical `search`/`country` and legacy `q`/`countryCode` params, and mounting clone/FX/report islands that stay private to the browser?
+
+How the output was used:
+Added `frontend/src/app/itineraries/explore` and `frontend/src/app/itineraries/public/[id]` with per-route `loading.tsx`/`error.tsx`, an explore filter parser with alias fallback and an inline `minDays > maxDays` block, a client search form, public result cards and filter-preserving pagination. The public route exports `revalidate = 60` and reads only `publicIsrFetch` plus the cookie-free reference loaders; its clone island uses ACC-10 and redirects guests to login, its FX island re-reads `GET /api/itineraries/public/:id?display=` from the browser, and share/report actions mount the shared CopyButton and ReportContentButton. Verified typecheck, lint, unit tests, build, 390/768/1280 light+dark captures with zero horizontal overflow, guest clone redirect, and the FX request.

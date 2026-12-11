@@ -1,0 +1,33 @@
+'use client';
+
+import * as React from 'react';
+import { CopyButton } from '@/components/shared/copy-button';
+import { ReportContentButton } from '@/features/reports/report-content-button';
+
+/**
+ * ITN-21 / GEN-09: share and report controls on the public read-only page. The
+ * page is ISR, so the absolute URL comes from the browser rather than headers.
+ * `useSyncExternalStore` keeps the first client render equal to the server
+ * snapshot, avoiding a hydration mismatch on the copy button.
+ */
+export function PublicShareActions({ itineraryId }: { itineraryId: string }) {
+  const shareUrl = React.useSyncExternalStore(
+    React.useCallback(() => () => {}, []),
+    () => window.location.href,
+    () => '',
+  );
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <CopyButton
+        value={shareUrl}
+        label="Copy link"
+        copiedLabel="Link copied"
+        successMessage="Itinerary link copied."
+        size="sm"
+        ariaLabel="Copy a link to this public itinerary"
+      />
+      <ReportContentButton targetType="itinerary" targetId={itineraryId} size="sm" />
+    </div>
+  );
+}
