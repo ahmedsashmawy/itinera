@@ -90,7 +90,7 @@ export default async function ItineraryDetailPage({
             <CityGroupTimeline groups={itinerary.cityGroups} cities={references.cities} />
             <BudgetSection
               itineraryId={itinerary._id}
-              initialTotals={itinerary.totals}
+              initialItinerary={itinerary}
               currencies={references.currencies}
             />
           </aside>

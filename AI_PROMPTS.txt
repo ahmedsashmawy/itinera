@@ -779,7 +779,6 @@ How should a hotel moderator reply once to a guest review inside a client-side r
 How the output was used:
 Added a canReplyToReview rule (moderator, hotel provider, providerId equal to the review's hotelId, no reply yet) and a reply form that stays collapsed behind a button, trims the text and checks its length with zod before sending, and puts the returned review into the cached list so the reply shows at once. DUPLICATE and NOT_FOUND show a toast and reload the list; FORBIDDEN keeps the form open with a message. I reviewed the code; Vitest tests cover the rule, who sees the form, the request body, and the error cases.
 
-Date: 2026-12-10
 Student: Mohannad
 Related Requirement: HTL-01, HTL-02, HTL-03, HTL-04, HTL-05, HTL-06, HTL-08, HTL-09, HTL-10, GEN-03, GEN-16
 
@@ -790,6 +789,26 @@ How the output was used:
 Added a shared server guard (role moderator with providerType hotel), a workspace tab bar, client forms that PATCH only changed fields, PUT the full policy with unique tier thresholds, and track uploaded image ids so new photos can be removed while older ones are explained. Room actions refresh the server data; delete and deactivate go through ConfirmDialog, delete is disabled for rooms that were reserved before, and ROOM_UNAVAILABLE conflicts list the reserved nights and references. The grid reads the backend status report directly with a sticky room column. I checked every request and response shape against the backend hotel and room DTOs, added Vitest tests for the helpers, room actions, date ranges, policies and grid, and checked the pages against a locally seeded backend at 390, 768 and 1280px in light and dark themes.
 
 Date: 2026-12-10
+Student: Ali
+Related Requirement: FLT-23, FLT-25, FLT-26, GEN-03, GEN-11
+
+Prompt:
+How should the shared /bookings hub and the flight-booking detail route render grouped trips, a downloadable e-ticket and a two-call tier-refund cancellation while the seat-picker and hotel-tab partners were still landing?
+
+How the output was used:
+Built both routes SSR-first with URL-backed tab, group and page state, standalone booking types so the branch compiles before the search-wave PR, explicit fallback slots for the unmerged partners, a blob-based PDF download and a ConfirmDialog that shows the { confirm: false } refund breakdown before sending { confirm: true }. Added param and display-label unit tests and verified the routes at 390/768/1280 px in light and dark.
+
+Date: 2026-12-10
+Student: Deema
+Related Requirement: FLT-01, FLT-03, FLT-04, FLT-05, FLT-06, FLT-08, FLT-09, FLT-29, FLT-30, GEN-06
+
+Prompt:
+How should I build an airline-moderator desk whose server guard resolves the signed-in moderator's airline, where the profile page edits that airline plus its optional logo and baggage and cancellation policies, the fleet page creates and edits flights from each airport's IANA zone, manages cabin capacity and prices, and cancels a flight through a preview-then-confirm endpoint, and the manifest lists each booking with its passengers, seats and cabin availability and streams the CSV export?
+
+How the output was used:
+Added the three SSR routes under /moderator/airline with cached auth, a client profile workspace for the airline fields, logo upload and deletion, baggage policy and refund tiers, a fleet manager with flight and cabin dialogs, a two-step cancellation dialog, and a passenger manifest with occupancy bars and a credentialed CSV download. Wall-clock values are converted through each airport's IANA zone with Intl, the flight-time hint and duration are computed from the UTC instants rather than the local clocks, and cabin capacity errors are mapped onto the edited row. Verified with typecheck, lint, the frontend test suite and a production build, plus Playwright runs at 390, 768 and 1280 pixels in Light and Dark with zero horizontal overflow.
+
+Date: 2026-12-10
 Student: Mohannad
 Related Requirement: BON-02, ITN-28, GEN-03, GEN-16
 
@@ -798,3 +817,43 @@ Help me add favourites and itinerary PDF export to the Next.js 16 frontend: a Fa
 
 How the output was used:
 Added the toggle to the hotel page header; it looks up whether the hotel is already saved by reading the user's favourites of that type, updates at once and rolls back on error, and is disabled with a reason for moderators and admins. The /favourites page checks the session on the server (sign-in redirect with a return path, password-change redirect, notice for non-traveller roles), filters by hotels or itineraries, pages through results, shows a clear card with a Remove button when a saved item was deactivated or made private, and confirms every removal. The PDF button replaced the placeholder in the itinerary toolbar, keeps the chosen display currency, shows a loading state and turns backend errors into a toast. I checked the request and response shapes against the backend favourites and itinerary controllers, added Vitest tests for the toggle, the list, the API helpers and the download, and checked the flows against a locally seeded backend at 390, 768 and 1280px in light and dark themes.
+
+Date: 2026-12-11
+Student: Ali
+Related Requirement: FLT-27, GEN-06, GEN-11
+
+Prompt:
+How should a confirmed flight booking be changed to another flight on the same route and cabin, covering same-fare swaps, lower-fare refunds and higher-fare Stripe settlement inline without leaving the booking detail page?
+
+How the output was used:
+Added a client flight-change drawer with a URL-locked route and passenger composition, airport-local replacement options, fare-delta previews and all three PATCH response branches; the higher-fare path mounts Stripe Elements inline, polls the server after confirmation, and never calls the checkout or payment-creation routes. Pure helpers cover payload shape, outcome classification, error mapping and payment polling, with unit tests and Playwright checks for every fare path at 390, 768 and 1280 pixels in light and dark.
+
+Date: 2026-12-11
+Student: Deema
+Related Requirement: FLT-28
+
+Prompt:
+How should I add the FLT-28 seat-map picker for a traveller's flight booking, with a per-segment cabin map, infant exclusion, and a round-trip-safe seat-assignment payload?
+
+How the output was used:
+Added a client SeatMapPicker that loads each active segment's cabin seat map, marks assigned seats unavailable, excludes infants with a clear explanation, sends the active segment's cabinId on PATCH, handles 401, 409 DUPLICATE, 400 VALIDATION_FAILED and 409 FLIGHT_NOT_BOOKABLE, and refreshes the server-rendered passenger table through the SeatMapSlot wrapper. Added Vitest coverage for infant exclusion, round-trip payload accuracy, occupied-seat disabling and duplicate conflicts, and verified typecheck, lint, tests, build and responsive Light/Dark checks at 390, 768 and 1280px.
+
+Date: 2026-12-11
+Student: Tala
+Related Requirement: ITN-09, ITN-14, ITN-18, ITN-20, ITN-21, GEN-04, GEN-05, GEN-09
+
+Prompt:
+How should I build the public itinerary explore search and the cookie-free ISR `/itineraries/public/[id]` plan page in Next.js 16 App Router using the existing Gate A reference selects and pagination, keeping ISR entirely free of cookies/headers, accepting both canonical `search`/`country` and legacy `q`/`countryCode` params, and mounting clone/FX/report islands that stay private to the browser?
+
+How the output was used:
+Added `frontend/src/app/itineraries/explore` and `frontend/src/app/itineraries/public/[id]` with per-route `loading.tsx`/`error.tsx`, an explore filter parser with alias fallback and an inline `minDays > maxDays` block, a client search form, public result cards and filter-preserving pagination. The public route exports `revalidate = 60` and reads only `publicIsrFetch` plus the cookie-free reference loaders; its clone island uses ACC-10 and redirects guests to login, its FX island re-reads `GET /api/itineraries/public/:id?display=` from the browser, and share/report actions mount the shared CopyButton and ReportContentButton. Verified typecheck, lint, unit tests, build, 390/768/1280 light+dark captures with zero horizontal overflow, guest clone redirect, and the FX request.
+
+Date: 2026-12-11
+Student: Tala
+Related Requirement: ITN-27, ITN-14, ITN-18, PAY-04, GEN-03
+
+Prompt:
+How should I link a traveller's confirmed or completed flight and hotel bookings to itinerary days in Next.js 16 App Router so the booking costs feed the itinerary budget, covering the private booking list reads, the link and unlink mutations with the backend's 400/409/401 error matrix, and the read-only and editor views of the resulting actual spend?
+
+How the output was used:
+Added client link/unlink API helpers, a pure module that loads upcoming and past flight and hotel bookings with a page cap, filters to confirmed/completed rows, excludes already-linked type and id pairs and classifies errors, and a LinkedBookingsPanel mounted on both the detail and editor routes. The panel labels and groups links by day, shows the USD subtotal beside the existing budget breakdown, confirms every unlink with ConfirmDialog using the booking id rather than the embedded subdocument id, and replaces the whole returned itinerary so the server-recomputed totals update without client-side FX or price conversion. 409 refetches the latest itinerary, 400 surfaces the validation message and 401 redirects to login. Added unit tests for status filtering, already-linked exclusion, pagination, exact link payloads, the unlink URL, error classes and the confirmed unlink flow, and verified typecheck, lint, tests, build and responsive Light/Dark checks at 390, 768 and 1280 pixels.

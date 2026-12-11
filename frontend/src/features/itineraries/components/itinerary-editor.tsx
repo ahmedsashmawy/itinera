@@ -51,6 +51,7 @@ import { EditorTransportPanel } from './editor-transport-panel';
 import { FlightFinder } from './flight-finder';
 import { HotelFinder } from './hotel-finder';
 import { ItineraryMetaForm } from './itinerary-meta-form';
+import { LinkedBookingsPanel } from './linked-bookings-panel';
 
 export const MAX_DAYS = 60;
 
@@ -390,6 +391,7 @@ export function ItineraryEditor({
             onDisplayChange={changeDisplayCurrency}
             isSwitching={switchingCurrency}
           />
+          <LinkedBookingsPanel itinerary={itinerary} onItineraryChange={setItinerary} />
         </aside>
       </div>
 

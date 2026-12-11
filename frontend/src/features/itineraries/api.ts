@@ -8,6 +8,7 @@ import type {
   ItineraryHotelsView,
   ItineraryListPage,
   ItineraryVisibility,
+  LinkedBookingType,
   TransportCostInput,
 } from './types';
 
@@ -53,6 +54,23 @@ export function createItinerary(input: ItineraryInput): Promise<Itinerary> {
 /** ITN-03 / ITN-18: `display` re-reads the totals in another currency. */
 export function getItinerary(id: string, display?: string): Promise<Itinerary> {
   return apiFetch<Itinerary>(withQuery(itineraryPath(id), { display }));
+}
+
+/**
+ * ITN-21: cookie-free public read used by the `/itineraries/public/[id]` FX
+ * island. The server-rendered page itself must use `publicIsrFetch` only.
+ */
+export function getPublicItinerary(id: string, display?: string): Promise<Itinerary> {
+  return apiFetch<Itinerary>(
+    withQuery(`/api/itineraries/public/${encodeURIComponent(id)}`, { display }),
+  );
+}
+
+/** ITN-21: creates an independent private copy, attributed to the source author. */
+export function clonePublicItinerary(id: string): Promise<Itinerary> {
+  return apiFetch<Itinerary>(`/api/itineraries/${encodeURIComponent(id)}/clone`, {
+    method: 'POST',
+  });
 }
 
 /** ITN-01 / ITN-20: never send an empty body — the backend rejects `{}`. */
@@ -200,6 +218,33 @@ export function deleteTransportCost(transportId: string): Promise<Itinerary> {
   return apiFetch<Itinerary>(`/api/transport-costs/${encodeURIComponent(transportId)}`, {
     method: 'DELETE',
   });
+}
+
+/* ---------------------------------------------------------- ITN-27 bookings */
+
+export interface LinkBookingInput {
+  dayId: string;
+  bookingType: LinkedBookingType;
+  bookingId: string;
+}
+
+/** ITN-27: amount/currency come from the backend booking, never from here. */
+export function linkBooking(id: string, input: LinkBookingInput): Promise<Itinerary> {
+  return apiFetch<Itinerary>(itineraryPath(id, '/bookings'), {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * ITN-27: always the booking's own id — `link.bookingId`, never the embedded
+ * `link._id`, which the backend ignores when pulling the link out.
+ */
+export function unlinkBooking(id: string, bookingId: string): Promise<Itinerary> {
+  return apiFetch<Itinerary>(
+    itineraryPath(id, `/bookings/${encodeURIComponent(bookingId)}`),
+    { method: 'DELETE' },
+  );
 }
 
 /* ------------------------------------------------------------- finder reads */
