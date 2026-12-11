@@ -837,3 +837,13 @@ How should I build the public itinerary explore search and the cookie-free ISR `
 
 How the output was used:
 Added `frontend/src/app/itineraries/explore` and `frontend/src/app/itineraries/public/[id]` with per-route `loading.tsx`/`error.tsx`, an explore filter parser with alias fallback and an inline `minDays > maxDays` block, a client search form, public result cards and filter-preserving pagination. The public route exports `revalidate = 60` and reads only `publicIsrFetch` plus the cookie-free reference loaders; its clone island uses ACC-10 and redirects guests to login, its FX island re-reads `GET /api/itineraries/public/:id?display=` from the browser, and share/report actions mount the shared CopyButton and ReportContentButton. Verified typecheck, lint, unit tests, build, 390/768/1280 light+dark captures with zero horizontal overflow, guest clone redirect, and the FX request.
+
+Date: 2026-12-11
+Student: Tala
+Related Requirement: ITN-27, ITN-14, ITN-18, PAY-04, GEN-03
+
+Prompt:
+How should I link a traveller's confirmed or completed flight and hotel bookings to itinerary days in Next.js 16 App Router so the booking costs feed the itinerary budget, covering the private booking list reads, the link and unlink mutations with the backend's 400/409/401 error matrix, and the read-only and editor views of the resulting actual spend?
+
+How the output was used:
+Added client link/unlink API helpers, a pure module that loads upcoming and past flight and hotel bookings with a page cap, filters to confirmed/completed rows, excludes already-linked type and id pairs and classifies errors, and a LinkedBookingsPanel mounted on both the detail and editor routes. The panel labels and groups links by day, shows the USD subtotal beside the existing budget breakdown, confirms every unlink with ConfirmDialog using the booking id rather than the embedded subdocument id, and replaces the whole returned itinerary so the server-recomputed totals update without client-side FX or price conversion. 409 refetches the latest itinerary, 400 surfaces the validation message and 401 redirects to login. Added unit tests for status filtering, already-linked exclusion, pagination, exact link payloads, the unlink URL, error classes and the confirmed unlink flow, and verified typecheck, lint, tests, build and responsive Light/Dark checks at 390, 768 and 1280 pixels.
