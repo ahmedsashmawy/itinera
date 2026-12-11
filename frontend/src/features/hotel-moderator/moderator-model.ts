@@ -218,11 +218,12 @@ export function describeNight(night: RoomNightView): NightCell {
     };
   }
   if (night.status === 'blocked') {
-    const reason = describeBlockReason(night.reason);
+    // A plain moderator block has no extra reason worth repeating ("blocked (blocked)").
+    const reason = night.reason && night.reason !== 'blocked' ? describeBlockReason(night.reason) : null;
     return {
       tone: 'blocked',
       label: 'Blocked',
-      description: `${night.date}: blocked (${reason})`,
+      description: reason ? `${night.date}: blocked (${reason})` : `${night.date}: blocked`,
     };
   }
   return {

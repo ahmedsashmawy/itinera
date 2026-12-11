@@ -133,12 +133,17 @@ describe('UI craft & accessibility fixes', () => {
 
   it('KiboDropzone exposes button semantics and appends subsequent file drops up to maxFiles', async () => {
     const onFilesAccepted = vi.fn();
-    render(<KiboDropzone label="Upload property photos" maxFiles={3} onFilesAccepted={onFilesAccepted} />);
+    const { container } = render(
+      <KiboDropzone label="Upload property photos" maxFiles={3} onFilesAccepted={onFilesAccepted} />,
+    );
 
-    const dropButton = screen.getByRole('button', { name: 'Upload property photos' });
+    // Named by its visible content (label, then helper) so the name contains the visible text (WCAG 2.5.3).
+    const dropButton = screen.getByRole('button', { name: /^Upload property photos\b/ });
     expect(dropButton).toBeInTheDocument();
+    // The file input sits outside the button: no nested interactive content.
+    expect(dropButton.querySelector('input[type="file"]')).toBeNull();
 
-    const fileInput = dropButton.querySelector('input[type="file"]') as HTMLInputElement;
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     const first = new File(['aaa'], 'lobby.png', { type: 'image/png', lastModified: 1 });
     const second = new File(['bbb'], 'suite.jpg', { type: 'image/jpeg', lastModified: 2 });
 

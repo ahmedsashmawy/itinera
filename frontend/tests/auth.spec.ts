@@ -55,7 +55,7 @@ async function loginInBrowser(page: Page, email: string, password: string): Prom
 }
 
 async function logoutInBrowser(page: Page, userName: string): Promise<void> {
-  await page.getByRole('button', { name: `Account menu for ${userName}` }).click();
+  await page.getByRole('button', { name: `${userName} account menu` }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 }
@@ -492,7 +492,7 @@ test.describe('M2 P1 Auth & Security Flows', () => {
       await page.setViewportSize(vp);
       for (const route of ['/profile', '/change-password']) {
         await page.goto(route);
-        await page.getByRole('button', { name: /Account menu for/i }).first().waitFor();
+        await page.getByRole('button', { name: / account menu$/i }).first().waitFor();
         await expect(page.locator('h1 >> visible=true')).toHaveCount(1);
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,

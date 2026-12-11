@@ -298,17 +298,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      aria-label={`Account menu for ${user.name}`}
-                      className="flex h-10 items-center gap-2 rounded-full pl-1.5 pr-3"
-                    >
-                      <Avatar className="size-7">
+                    {/* Named by its content (WCAG 2.5.3): the visible name, then a
+                        screen-reader suffix. Below `sm` only the avatar shows, so the
+                        name stays in the accessible tree as sr-only text. */}
+                    <Button variant="ghost" className="flex h-10 items-center gap-2 rounded-full pl-1.5 pr-3">
+                      <Avatar aria-hidden="true" className="size-7">
                         <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
                       </Avatar>
                       <span className="hidden max-w-[120px] truncate text-sm font-medium sm:inline">
                         {user.name}
                       </span>
+                      <span className="sr-only sm:hidden">{user.name}</span>
+                      <span className="sr-only"> account menu</span>
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">

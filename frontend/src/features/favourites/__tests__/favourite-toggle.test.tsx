@@ -63,7 +63,7 @@ describe('FavouriteToggle', () => {
 
     await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'true'));
     const button = toggle();
-    expect(button).toHaveTextContent('Saved');
+    expect(button).toHaveTextContent(/^Save$/);
     expect(apiMock.findFavouriteId).toHaveBeenCalledWith('hotel', hotelId);
 
     fireEvent.click(button);

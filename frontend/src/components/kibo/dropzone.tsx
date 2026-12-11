@@ -100,10 +100,12 @@ export function KiboDropzone({
 
   return (
     <div className={cn('flex flex-col gap-3', className)}>
+      {/* The file input sits outside the button so the button has no nested
+          interactive content; its name comes from the visible label and helper. */}
+      <input {...getInputProps({ 'aria-hidden': true, tabIndex: -1 })} />
       <div
         {...getRootProps({
           role: 'button',
-          'aria-label': label,
         })}
         className={cn(
           'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card p-6 text-center transition-colors duration-150 hover:border-primary hover:bg-surface-subtle/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
@@ -112,7 +114,6 @@ export function KiboDropzone({
           disabled && 'cursor-not-allowed opacity-50',
         )}
       >
-        <input {...getInputProps({ 'aria-hidden': true, tabIndex: -1 })} />
         <div className="flex size-10 items-center justify-center rounded-full bg-surface-subtle text-primary">
           {isDragActive ? (
             <CloudArrowUpIcon aria-hidden="true" weight="duotone" className="size-5" />

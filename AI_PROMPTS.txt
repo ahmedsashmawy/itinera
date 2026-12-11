@@ -857,3 +857,13 @@ How should I link a traveller's confirmed or completed flight and hotel bookings
 
 How the output was used:
 Added client link/unlink API helpers, a pure module that loads upcoming and past flight and hotel bookings with a page cap, filters to confirmed/completed rows, excludes already-linked type and id pairs and classifies errors, and a LinkedBookingsPanel mounted on both the detail and editor routes. The panel labels and groups links by day, shows the USD subtotal beside the existing budget breakdown, confirms every unlink with ConfirmDialog using the booking id rather than the embedded subdocument id, and replaces the whole returned itinerary so the server-recomputed totals update without client-side FX or price conversion. 409 refetches the latest itinerary, 400 surfaces the validation message and 401 redirects to login. Added unit tests for status filtering, already-linked exclusion, pagination, exact link payloads, the unlink URL, error classes and the confirmed unlink flow, and verified typecheck, lint, tests, build and responsive Light/Dark checks at 390, 768 and 1280 pixels.
+
+Date: 2026-12-11
+Student: Mohannad
+Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17, HTL-06, HTL-08, BON-02, ITN-28
+
+Prompt:
+How should I run the final P5 cross-app visual, responsive and accessibility QA pass against a locally seeded backend, checking the key guest, traveller, hotel moderator and admin routes at 390, 768 and 1280px in Light and Dark themes for horizontal overflow, WCAG 2.2 AA Axe violations and console errors, and verifying the P5 Definition of Done flows (room delete 409, availability grid statuses, favourite persistence across reload, itinerary PDF export)?
+
+How the output was used:
+Ran a Playwright sweep of 29 routes across four roles, three widths and both themes, plus scripted DoD checks: the 409 "reserved before, deactivate instead" delete guard, Available / Booked · HB-REF / Held / Blocked on /moderator/hotel/availability, FavouriteToggle persisting on /hotels/[id] and /itineraries/public/[id], and a valid %PDF itinerary download. All routes had zero horizontal overflow; the fixes target the Axe findings. The app-shell account menu, FavouriteToggle and public copy-link button now include their visible text in their accessible names (WCAG 2.5.3); the shared KiboDropzone moves its hidden file input out of the role="button" and takes its name from its visible content; the Held legend hint drops opacity-90 to reach 4.5:1 contrast; the shared Table scroller is keyboard-focusable; and plain moderator blocks no longer read "Blocked / blocked". Updated the affected Vitest and Playwright selectors and verified typecheck, lint, 424 unit tests, build, the theme-a11y and auth Playwright specs, and a clean re-sweep.
