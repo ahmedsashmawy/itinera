@@ -24,7 +24,7 @@ describe('PublicShareActions', () => {
     render(<PublicShareActions itineraryId={itineraryId} />);
 
     expect(
-      screen.getByRole('button', { name: 'Copy a link to this public itinerary' }),
+      screen.getByRole('button', { name: 'Copy link to this public itinerary' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: `Favourite itinerary ${itineraryId}` }),

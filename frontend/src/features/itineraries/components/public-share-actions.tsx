@@ -26,7 +26,7 @@ export function PublicShareActions({ itineraryId }: { itineraryId: string }) {
         copiedLabel="Link copied"
         successMessage="Itinerary link copied."
         size="sm"
-        ariaLabel="Copy a link to this public itinerary"
+        ariaLabel="Copy link to this public itinerary"
       />
       <FavouriteToggle targetType="itinerary" targetId={itineraryId} />
       <ReportContentButton targetType="itinerary" targetId={itineraryId} size="sm" />

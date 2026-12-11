@@ -193,7 +193,7 @@ export function OccupancyGrid({ page, from, to, today }: OccupancyGridProps) {
             className={cn('inline-flex items-center gap-1.5 rounded-md border px-2 py-1', TONE_CLASSES[item.tone])}
           >
             <span className="font-semibold">{item.label}</span>
-            <span className="opacity-90">— {item.hint}</span>
+            <span>— {item.hint}</span>
           </li>
         ))}
       </ul>
@@ -270,7 +270,7 @@ export function OccupancyGrid({ page, from, to, today }: OccupancyGridProps) {
                         {cell.tone === 'booked' && night.reference && (
                           <span className="block font-mono leading-tight">· {night.reference}</span>
                         )}
-                        {cell.tone === 'blocked' && night.reason && (
+                        {cell.tone === 'blocked' && night.reason && night.reason !== 'blocked' && (
                           <span className="block leading-tight">{describeBlockReason(night.reason)}</span>
                         )}
                         <span className="sr-only">{cell.description}</span>
