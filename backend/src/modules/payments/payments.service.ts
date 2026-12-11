@@ -316,7 +316,14 @@ export class PaymentsService {
     });
     if (!payment) return false;
 
-    await this.stripe.cancelIntent(payment.stripePaymentIntentId);
+    const cancelled = await this.stripe.cancelIntent(payment.stripePaymentIntentId);
+    // Stripe refuses to cancel an intent that already succeeded (null here). The
+    // card was charged, so the row must not say failed; the succeeded webhook
+    // still arrives and refunds the expired booking (`refundExpiredPayment`).
+    if (!cancelled) {
+      const intent = await this.stripe.retrieveIntent(payment.stripePaymentIntentId);
+      if (intent?.status === 'succeeded') return true;
+    }
     await this.payments.updateOne(
       { _id: payment._id, status: { $in: ['pending', 'failed'] } },
       { $set: { status: 'failed' } },

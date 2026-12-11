@@ -22,6 +22,7 @@ import { PaymentTransitionsService } from './payment-transitions.service';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { RefundsController } from './refunds.controller';
+import { RefundsRetryScheduler } from './refunds.scheduler';
 import { RefundsService } from './refunds.service';
 import { BOOKINGS } from './ports/bookings.port';
 import { PROVIDER_POLICIES } from './ports/provider-policies.port';
@@ -51,6 +52,7 @@ import { STRIPE } from './ports/stripe.port';
     PaymentsService,
     PaymentTransitionsService,
     RefundsService,
+    RefundsRetryScheduler,
     BookingPoliciesService,
     { provide: BOOKINGS, useClass: LocalBookingsAdapter },
     { provide: PROVIDER_POLICIES, useClass: LocalProviderPoliciesAdapter },

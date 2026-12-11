@@ -23,6 +23,22 @@ import type { StripePort, StripeRefundView } from './ports/stripe.port';
 export const BOOKING_EXPIRED_REASON = 'booking_expired_before_payment';
 export const FLIGHT_CHANGE_EXPIRED_REASON = 'flight_change_expired_before_payment';
 
+/**
+ * PAY-03 recovery schedule for refunds whose Stripe call threw: wait this long
+ * before retry N+1. The whole schedule (about 8.5 h) stays inside Stripe's
+ * 24-hour idempotency-key window, so a retry of a call that actually reached
+ * Stripe returns the same refund instead of creating a second one.
+ */
+export const REFUND_RETRY_DELAYS_MS: readonly number[] = [
+  5 * 60_000,
+  30 * 60_000,
+  2 * 60 * 60_000,
+  6 * 60 * 60_000,
+];
+const REFUND_RETRY_BATCH = 20;
+/** Placeholder `stripeRefundId` prefix for a refund Stripe never received. */
+const FAILED_ID_PREFIX = 'failed_';
+
 export interface CancellationRefundInput {
   bookingType: BookingType;
   bookingId: string;
@@ -395,8 +411,10 @@ export class RefundsService {
       refund.status = refundStatus(stripeRefund);
       await refund.save();
     } catch (error) {
-      refund.stripeRefundId = `failed_${refund._id.toString()}`;
+      refund.stripeRefundId = `${FAILED_ID_PREFIX}${refund._id.toString()}`;
       refund.status = 'failed';
+      refund.retryCount = 0;
+      refund.nextRetryAt = new Date(Date.now() + REFUND_RETRY_DELAYS_MS[0]);
       await refund.save();
       await this.notifications
         .notify(payment.userId, 'refund_issued', {
@@ -418,6 +436,79 @@ export class RefundsService {
       })
       .catch(() => undefined);
     return refund.status;
+  }
+
+  /**
+   * PAY-03 recovery, run by RefundsRetryScheduler: resend refunds whose Stripe
+   * call threw (a `failed_` placeholder id, so Stripe holds no refund for them).
+   * Each row is claimed by moving `nextRetryAt` forward first, so two sweeps
+   * never send the same refund. Success notifies the user; the last failed
+   * attempt leaves the row Failed with no further retry. Returns rows settled.
+   */
+  async retryFailedRefunds(now: Date = new Date()): Promise<number> {
+    const due = await this.refunds
+      .find({
+        status: 'failed',
+        stripeRefundId: { $regex: `^${FAILED_ID_PREFIX}` },
+        nextRetryAt: { $lte: now },
+      })
+      .sort({ nextRetryAt: 1 })
+      .limit(REFUND_RETRY_BATCH)
+      .select({ _id: 1, nextRetryAt: 1 })
+      .lean()
+      .exec();
+
+    let settled = 0;
+    for (const candidate of due) {
+      const refund = await this.refunds.findOneAndUpdate(
+        { _id: candidate._id, status: 'failed', nextRetryAt: candidate.nextRetryAt },
+        { $set: { nextRetryAt: new Date(now.getTime() + REFUND_RETRY_DELAYS_MS[0]) } },
+        { new: true },
+      );
+      if (!refund) continue;
+
+      const payment = await this.payments.findById(refund.paymentId);
+      if (!payment) {
+        await this.refunds.updateOne({ _id: refund._id }, { $unset: { nextRetryAt: 1 } });
+        continue;
+      }
+
+      try {
+        const stripeRefund = await this.stripe.refund({
+          paymentIntentId: payment.stripePaymentIntentId,
+          amountMinor: refund.amountMinor,
+          reason: refund.reason,
+        });
+        const status = refundStatus(stripeRefund);
+        await this.refunds.updateOne(
+          { _id: refund._id },
+          {
+            $set: { stripeRefundId: stripeRefund.id, status },
+            $inc: { retryCount: 1 },
+            $unset: { nextRetryAt: 1 },
+          },
+        );
+        settled += 1;
+        await this.notifications
+          .notify(payment.userId, 'refund_issued', {
+            bookingType: refund.bookingType,
+            bookingId: String(refund.bookingId),
+            amountMinor: refund.amountMinor,
+            status,
+          })
+          .catch(() => undefined);
+      } catch {
+        const attempts = refund.retryCount + 1;
+        const delay = REFUND_RETRY_DELAYS_MS[attempts];
+        await this.refunds.updateOne(
+          { _id: refund._id },
+          delay === undefined
+            ? { $set: { retryCount: attempts }, $unset: { nextRetryAt: 1 } }
+            : { $set: { retryCount: attempts, nextRetryAt: new Date(now.getTime() + delay) } },
+        );
+      }
+    }
+    return settled;
   }
 
   private async issue(input: {
@@ -450,10 +541,12 @@ export class RefundsService {
         bookingType: payment.bookingType,
         amountMinor,
         currency: payment.currency,
-        stripeRefundId: `failed_${failedId.toString()}`,
+        stripeRefundId: `${FAILED_ID_PREFIX}${failedId.toString()}`,
         status: 'failed',
         reason,
         createdAt: new Date(),
+        retryCount: 0,
+        nextRetryAt: new Date(Date.now() + REFUND_RETRY_DELAYS_MS[0]),
       });
       if (notify) {
         await this.notifications

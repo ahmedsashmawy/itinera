@@ -2,6 +2,10 @@ import { Types } from 'mongoose';
 import Stripe from 'stripe';
 import request from 'supertest';
 import { Agent, Harness, createHarness, newAgent, registerUser } from './harness';
+import { STRIPE, type StripePort } from '../../src/modules/payments/ports/stripe.port';
+import { FlightBookingsService } from '../../src/modules/flights/flight-bookings.service';
+import { PaymentsService } from '../../src/modules/payments/payments.service';
+import { REFUND_RETRY_DELAYS_MS, RefundsService } from '../../src/modules/payments/refunds.service';
 
 const WEBHOOK_SECRET = 'whsec_payments_e2e_only';
 const PLATFORM_CURRENCY = 'USD';
@@ -384,6 +388,93 @@ describe('PAY-01 payments (e2e)', () => {
       .toArray();
     expect(notifications).toHaveLength(1);
     expect(notifications[0].payload).toMatchObject({ amountMinor: 25000, status: 'refunded' });
+  });
+
+  describe('PAY-03 recovery: failed refunds are retried', () => {
+    async function failedRefundFixture(overrides: Record<string, unknown> = {}) {
+      const booking = await insertFlightBooking(harness, { userId });
+      const created = await createPayment(booking);
+      const paymentId = new Types.ObjectId(created.paymentId);
+      await harness.connection.collection('payments').updateOne({ _id: paymentId }, { $set: { status: 'succeeded' } });
+      await harness.connection
+        .collection('flight_bookings')
+        .updateOne({ _id: new Types.ObjectId(booking.id) }, { $set: { status: 'cancelled', held: false } });
+      const refundId = new Types.ObjectId();
+      await harness.connection.collection('refunds').insertOne({
+        _id: refundId,
+        paymentId,
+        bookingId: new Types.ObjectId(booking.id),
+        bookingType: 'flight',
+        amountMinor: 10000,
+        currency: PLATFORM_CURRENCY,
+        stripeRefundId: `failed_${refundId.toString()}`,
+        status: 'failed',
+        reason: 'user_cancellation',
+        createdAt: new Date(),
+        retryCount: 0,
+        nextRetryAt: new Date(Date.now() - 1000),
+        ...overrides,
+      });
+      return refundId;
+    }
+
+    it('resends a refund Stripe never received, and leaves a refund Stripe declined alone', async () => {
+      const retried = await failedRefundFixture();
+      const declined = await failedRefundFixture({ stripeRefundId: 're_declined_by_stripe' });
+
+      const settled = await harness.app.get(RefundsService).retryFailedRefunds();
+      expect(settled).toBe(1);
+
+      const resent = await harness.connection.collection('refunds').findOne({ _id: retried });
+      expect(resent).toMatchObject({ status: 'refunded', retryCount: 1 });
+      expect(resent?.stripeRefundId).toMatch(/^re_local_/);
+      expect(resent?.nextRetryAt).toBeUndefined();
+
+      const untouched = await harness.connection.collection('refunds').findOne({ _id: declined });
+      expect(untouched).toMatchObject({ status: 'failed', stripeRefundId: 're_declined_by_stripe', retryCount: 0 });
+    });
+
+    it('backs off while Stripe keeps failing, and gives up after the last attempt', async () => {
+      const stripePort = harness.app.get<StripePort>(STRIPE);
+      const spy = jest.spyOn(stripePort, 'refund').mockRejectedValue(new Error('stripe down'));
+      try {
+        const first = await failedRefundFixture();
+        const last = await failedRefundFixture({ retryCount: REFUND_RETRY_DELAYS_MS.length - 1 });
+
+        const before = Date.now();
+        expect(await harness.app.get(RefundsService).retryFailedRefunds()).toBe(0);
+
+        const backedOff = await harness.connection.collection('refunds').findOne({ _id: first });
+        expect(backedOff).toMatchObject({ status: 'failed', retryCount: 1 });
+        expect(backedOff?.nextRetryAt.getTime()).toBeGreaterThanOrEqual(before + REFUND_RETRY_DELAYS_MS[1]);
+
+        const exhausted = await harness.connection.collection('refunds').findOne({ _id: last });
+        expect(exhausted).toMatchObject({ status: 'failed', retryCount: REFUND_RETRY_DELAYS_MS.length });
+        expect(exhausted?.nextRetryAt).toBeUndefined();
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
+  it('FLT-22: a hold whose intent Stripe cannot cancel waits out the grace period, then expires', async () => {
+    const spy = jest
+      .spyOn(harness.app.get(PaymentsService), 'cancelIntentForBooking')
+      .mockRejectedValue(new Error('stripe down'));
+    try {
+      const recent = await insertFlightBooking(harness, { userId, holdMinutesFromNow: -1 });
+      const stale = await insertFlightBooking(harness, { userId, holdMinutesFromNow: -20 });
+
+      await harness.app.get(FlightBookingsService).expireLapsedHolds();
+
+      const statusOf = async (id: string) =>
+        (await harness.connection.collection('flight_bookings').findOne({ _id: new Types.ObjectId(id) }))
+          ?.status;
+      expect(await statusOf(recent.id)).toBe('pending_payment');
+      expect(await statusOf(stale.id)).toBe('expired');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('closes the reconcile route unless the flag is on', async () => {

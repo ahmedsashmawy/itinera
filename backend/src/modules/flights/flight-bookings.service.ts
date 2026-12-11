@@ -104,6 +104,12 @@ interface AirportRow {
   timeZone: string;
 }
 
+/**
+ * FLT-22 sweep: how long past `holdExpiresAt` a booking waits for Stripe to
+ * accept the intent cancellation before its seats are released anyway.
+ */
+const INTENT_CANCEL_GRACE_MS = 15 * 60 * 1000;
+
 /** A lean read from `flight_bookings`; `_id` is the document id Mongoose adds. */
 type FlightBookingRecord = FlightBookingModel & { _id: Types.ObjectId };
 
@@ -1017,18 +1023,27 @@ export class FlightBookingsService {
   /** FLT-22 sweep: expire lapsed Pending Payment holds and release seats + PaymentIntents. */
   async expireLapsedHolds(now: Date = new Date()): Promise<number> {
     const due = await this.bookings
-      .find({ status: 'pending_payment', holdExpiresAt: { $lte: now } }, { _id: 1 })
-      .lean<Array<{ _id: Types.ObjectId }>>()
+      .find({ status: 'pending_payment', holdExpiresAt: { $lte: now } }, { _id: 1, holdExpiresAt: 1 })
+      .lean<Array<{ _id: Types.ObjectId; holdExpiresAt: Date }>>()
       .exec();
     let expired = 0;
-    for (const { _id } of due) {
-      await this.paymentsService.cancelIntentForBooking('flight', String(_id)).catch((error) =>
+    for (const { _id, holdExpiresAt } of due) {
+      // If Stripe cannot cancel the intent, retry on later sweeps rather than
+      // releasing seats while the customer can still pay. Unlike a hotel night, a
+      // lapsed flight hold still counts as held, so the wait is capped: past the
+      // grace period FLT-22's release wins, and a payment that still lands is
+      // refunded automatically (`refundExpiredPayment`, retried by PAY-03 recovery).
+      try {
+        await this.paymentsService.cancelIntentForBooking('flight', String(_id));
+      } catch (error) {
+        const withinGrace = now.getTime() - holdExpiresAt.getTime() < INTENT_CANCEL_GRACE_MS;
         this.logger.warn(
-          `Intent cancel failed for expired flight hold ${String(_id)}: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        ),
-      );
+          `Could not cancel the PaymentIntent of flight booking ${String(_id)}; ${
+            withinGrace ? 'retrying next sweep' : 'expiring anyway'
+          }: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        if (withinGrace) continue;
+      }
       const moved = await this.transactions.run(async (session) => {
         const res = await this.bookings.updateOne(
           { _id, status: 'pending_payment', holdExpiresAt: { $lte: now } },
