@@ -27,8 +27,9 @@ const NOT_YOURS = 'NOT_FOUND: no such booking, or it is another user\'s (api-con
 
 /**
  * Hotel bookings (P6): the guest's hold, list, details and cancellation, and the
- * moderator's reservation list. Confirmation (HTL-17) has no route here: P7 calls
- * HotelBookingService.confirmAfterPayment once Stripe confirms the payment.
+ * moderator's reservation list. Confirmation (HTL-17) has no route here: only a
+ * verified Stripe payment confirms a booking, through P7's webhook transition
+ * (`PaymentTransitionsService` and `LocalBookingsAdapter`).
  */
 @ApiTags('Hotels')
 @ApiCookieAuth('access')

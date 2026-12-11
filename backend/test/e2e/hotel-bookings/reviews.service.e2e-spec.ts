@@ -59,7 +59,7 @@ async function confirmedStay(userId: Types.ObjectId, hotel: HotelRecord, roomCou
     checkOut: `2030-${month}-12`,
     rooms: rooms.map((room) => ({ roomId: String(room._id), adults: 1, childAges: [] })),
   });
-  await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
+  await kit.confirmPaid(hold.id);
   return hold.id;
 }
 

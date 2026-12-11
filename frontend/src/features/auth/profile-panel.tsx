@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
+import { deactivateAccount } from './deactivate-account-action';
 import { ResendVerificationButton } from './resend-verification-button';
 
 const profileSchema = z.object({
@@ -111,7 +112,15 @@ export function ProfilePanel({
     setDeactivating(true);
     setDeactivateError(null);
     try {
-      await apiFetch<{ success: boolean }>('/api/users/me', { method: 'DELETE' });
+      // Refreshes an expired access cookie first, so the server action below
+      // runs with a live session.
+      await apiFetch<UserProfile>('/api/users/me');
+      const result = await deactivateAccount();
+      if (!result.ok) {
+        setDeactivateOpen(false);
+        setDeactivateError(result.message);
+        return;
+      }
       setUser(null);
       setDeactivateOpen(false);
       toast.success('Your account has been deactivated.');

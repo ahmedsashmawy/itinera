@@ -49,6 +49,24 @@ describe('NotificationWriter & AuditWriter', () => {
     });
   });
 
+  it('tryNotify logs a failed write with the type and booking instead of throwing', async () => {
+    const model = {
+      create: jest.fn().mockRejectedValue(new Error('primary stepped down')),
+    } as unknown as Model<NotificationDocument>;
+    const writer = new NotificationWriter(model);
+    const warn = jest
+      .spyOn((writer as unknown as { logger: { warn: (message: string) => void } }).logger, 'warn')
+      .mockImplementation(() => undefined);
+
+    await expect(
+      writer.tryNotify(actorId, 'schedule_changed', { bookingType: 'flight', bookingId: 'b-1' }),
+    ).resolves.toBeUndefined();
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringMatching(/schedule_changed notification .*booking b-1.*primary stepped down/),
+    );
+  });
+
   it('writes audit entries with flat metadata, optional session, and rejects secrets', async () => {
     const create = jest.fn().mockResolvedValue([]);
     const model = { create } as unknown as Model<AuditLogDocument>;

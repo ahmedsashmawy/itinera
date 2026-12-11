@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { AppError } from '../../common/errors/app-error';
@@ -26,6 +26,7 @@ export interface WriterOptions {
  */
 @Injectable()
 export class NotificationWriter {
+  private readonly logger = new Logger(NotificationWriter.name);
   private onWritten?: () => void;
 
   constructor(
@@ -34,6 +35,28 @@ export class NotificationWriter {
 
   registerHook(hook: () => void): void {
     this.onWritten = hook;
+  }
+
+  /**
+   * For a notification sent after the main action has already committed: a
+   * failure must not undo or fail that action, but it must not vanish either,
+   * so it is logged with the user, type and booking instead of swallowed.
+   */
+  async tryNotify(
+    userId: Types.ObjectId | string,
+    type: NotificationType,
+    payload: NotificationPayload,
+  ): Promise<void> {
+    try {
+      await this.notify(userId, type, payload);
+    } catch (error) {
+      this.logger.warn(
+        `Could not record a ${type} notification for user ${String(userId)}` +
+          `${payload.bookingId ? ` (booking ${payload.bookingId})` : ''}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+      );
+    }
   }
 
   async notify(
