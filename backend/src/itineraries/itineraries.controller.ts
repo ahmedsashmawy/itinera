@@ -176,7 +176,12 @@ export class ItinerariesController {
 
   @Get(':id')
   @ApiCookieAuth('access')
-  @ApiOperation({ summary: 'ITN-03 - Open one of my itineraries' })
+  @ApiOperation({
+    summary: 'ITN-03 - Open one of my itineraries',
+    description:
+      'Owner only (ACC-11). An admin may open another user\'s itinerary only once it has been ' +
+      'reported or hidden (GEN-10), and never sees its linked bookings. Otherwise 403.',
+  })
   get(
     @CurrentAuth() user: AuthContext,
     @Param('id', ParseObjectIdPipe) id: string,

@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
 import { deleteItinerary } from '../api';
+import { revalidatePublicItinerary } from '../public-revalidation';
 
 /**
  * ITN-01 / GEN-03: delete always passes through `<ConfirmDialog />`.
@@ -37,6 +38,7 @@ export function DeleteItineraryButton({
     setIsPending(true);
     try {
       await deleteItinerary(itineraryId);
+      await revalidatePublicItinerary(itineraryId).catch(() => false);
       toast.success(`"${title}" deleted`);
       setOpen(false);
       if (redirectTo) {

@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AirportSchema, CitySchema, CountrySchema } from '../database/schemas/reference.schemas';
 import { User, UserSchema } from '../database/schemas/user.schema';
+import { Report, ReportSchema } from '../modules/reports/schemas/report.schema';
 import { FlightsModule } from '../modules/flights/flights.module';
 import { FxModule } from '../modules/fx/fx.module';
 import { HotelBookingsModule } from '../hotel-bookings/hotel-bookings.module';
@@ -43,6 +44,8 @@ import { Itinerary, ItinerarySchema } from './schemas/itinerary.schema';
       { name: 'City', schema: CitySchema },
       { name: 'Airport', schema: AirportSchema },
       { name: User.name, schema: UserSchema },
+      // ACC-11 / GEN-10: an admin may read a private itinerary only once it is reported.
+      { name: Report.name, schema: ReportSchema },
       // ITN-27 reads a confirmed hotel booking's owner, status and total. The
       // flight booking model comes from FlightsModule's exported MongooseModule.
       { name: HOTEL_BOOKING_MODEL, schema: HotelBookingSchema },

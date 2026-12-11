@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
 import { EyeSlashIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react';
@@ -15,6 +16,7 @@ import { PaginationBar } from '@/components/shared/pagination-bar';
 import { apiFetch } from '@/lib/api/client';
 import type { PageMeta } from '@/lib/api/types';
 import type { ReportDecision, ReportStatus, ReportTargetType, ReportView } from './admin-data-types';
+import { revalidateModeratedContent } from './moderation-revalidation';
 
 export interface ReportsTableProps {
   rows: ReportView[];
@@ -69,6 +71,9 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
         method: 'PATCH',
         body: JSON.stringify({ action }),
       });
+      if (action !== 'dismiss') {
+        await revalidateModeratedContent(report.targetType).catch(() => false);
+      }
       toast.success(
         action === 'dismiss'
           ? 'Report dismissed. The content remains visible.'
@@ -94,6 +99,7 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
       await apiFetch(target.action === 'hide' ? `${path}/hide` : path, {
         method: target.action === 'hide' ? 'PATCH' : 'DELETE',
       });
+      await revalidateModeratedContent(target.targetType).catch(() => false);
       toast.success(target.action === 'hide' ? 'Content hidden.' : 'Content deleted.');
       setDirect(null);
       setDirectId('');
@@ -129,6 +135,14 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
             <span className="truncate text-xs text-muted-foreground">
               {row.original.target.preview ?? (row.original.target.exists ? 'No preview' : 'Content removed')}
             </span>
+            {row.original.targetType === 'itinerary' && row.original.target.exists ? (
+              <Link
+                href={`/admin/reports/itinerary/${encodeURIComponent(row.original.target._id)}`}
+                className="text-xs font-medium text-primary underline-offset-4 hover:underline"
+              >
+                View itinerary
+              </Link>
+            ) : null}
           </div>
         ),
       },

@@ -1,6 +1,14 @@
 import { Types } from 'mongoose';
 
-import { Agent, Harness, createHarness, newAgent, registerUser, resetDatabase } from './harness';
+import {
+  Agent,
+  Harness,
+  createAdmin,
+  createHarness,
+  newAgent,
+  registerUser,
+  resetDatabase,
+} from './harness';
 
 /** The read view this suite asserts; only the fields it touches. */
 interface DayView {
@@ -174,6 +182,38 @@ describe('itineraries (P8): ITN-01, 03, 05, 07, 08, 09, 10, 12, 14, 16, 18, 20, 
     expect(forbidden.body.error).toBe('FORBIDDEN');
 
     await other.agent.get(`/api/itineraries/${new Types.ObjectId().toHexString()}`).expect(404);
+  });
+
+  it('ACC-11: an admin reads a private itinerary only once it is reported or hidden', async () => {
+    const owner = await registerUser(h);
+    const admin = await createAdmin(h, `admin-${new Types.ObjectId().toHexString()}@travel.local`);
+    const created = await createItinerary(owner.agent);
+    const id = created.body._id as string;
+
+    const blocked = await admin.get(`/api/itineraries/${id}`).expect(403);
+    expect(blocked.body.error).toBe('FORBIDDEN');
+    await admin.get(`/api/itineraries/${id}/pdf`).expect(403);
+
+    await h.connection.collection('reports').insertOne({
+      reporterId: new Types.ObjectId(),
+      targetType: 'itinerary',
+      targetId: new Types.ObjectId(id),
+      reason: 'Spam',
+      status: 'open',
+      createdAt: new Date(),
+    });
+    const reported = await admin.get(`/api/itineraries/${id}`).expect(200);
+    expect(reported.body._id).toBe(id);
+    for (const day of reported.body.days ?? []) {
+      expect(day.linkedBookings ?? []).toEqual([]);
+    }
+
+    const hiddenOne = await createItinerary(owner.agent);
+    await admin.get(`/api/itineraries/${hiddenOne.body._id}`).expect(403);
+    await h.connection
+      .collection('itineraries')
+      .updateOne({ _id: new Types.ObjectId(hiddenOne.body._id as string) }, { $set: { isHidden: true } });
+    await admin.get(`/api/itineraries/${hiddenOne.body._id}`).expect(200);
   });
 
   /* ---------------------------------------------------------- ITN-05/07/08/09 */

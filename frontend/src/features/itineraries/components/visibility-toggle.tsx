@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
 import { updateItinerary } from '../api';
+import { revalidatePublicItinerary } from '../public-revalidation';
 import type { ItineraryVisibility } from '../types';
 
 /**
@@ -32,6 +33,7 @@ export function VisibilityToggle({
     setPending(true);
     try {
       await updateItinerary(itineraryId, { visibility: next });
+      if (next === 'private') await revalidatePublicItinerary(itineraryId).catch(() => false);
       toast.success(
         next === 'public'
           ? 'Now public — listed in shared search and open to clones'

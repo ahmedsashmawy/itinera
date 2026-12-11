@@ -17,6 +17,7 @@ import {
 } from '../common/pagination/pagination';
 import { Airport, City, Country } from '../database/schemas/reference.schemas';
 import { User } from '../database/schemas/user.schema';
+import { Report } from '../modules/reports/schemas/report.schema';
 import { SearchFlightsQueryDto } from '../modules/flights/dto/search-flights.dto';
 import { FlightSearchService, SearchFlight } from '../modules/flights/flight-search.service';
 import { FxService, RatesSnapshot } from '../modules/fx/fx.service';
@@ -135,6 +136,7 @@ export class ItinerariesService {
     @InjectModel('City') private readonly cities: Model<City>,
     @InjectModel('Airport') private readonly airports: Model<Airport>,
     @InjectModel(User.name) private readonly users: Model<User>,
+    @InjectModel(Report.name) private readonly reports: Model<Report>,
     private readonly currency: CurrencyService,
     private readonly fx: FxService,
     private readonly flightSearch: FlightSearchService,
@@ -193,11 +195,15 @@ export class ItinerariesService {
     const doc = await this.model.findById(id).lean().exec();
     // Absent -> 404; present but private to someone else -> 403 (P8 §6 "private itinerary 403").
     if (!doc) throw this.notFound('Itinerary');
-    if (String(doc.userId) !== String(caller.userId) && caller.role !== 'admin') {
+    const isOwner = String(doc.userId) === String(caller.userId);
+    if (!isOwner && !(await this.adminMayModerate(caller, doc))) {
       throw new AppError('FORBIDDEN', 'This itinerary is private.');
     }
-    const [reconciled] = await this.reconcileLinkedBookings([doc as unknown as StoredItinerary]);
-    const computed = this.view(reconciled, await this.quote(query.display, caller));
+    // An admin moderates the plan, not the owner's bookings (ACC-11).
+    const prepared = isOwner
+      ? (await this.reconcileLinkedBookings([doc as unknown as StoredItinerary]))[0]
+      : this.stripLinkedBookings(doc as unknown as StoredItinerary);
+    const computed = this.view(prepared, await this.quote(query.display, caller));
     const names = await this.userNamesByIds(
       computed.sourceAuthorId ? [computed.sourceAuthorId] : [],
     );
@@ -553,16 +559,17 @@ export class ItinerariesService {
     const doc = await this.model.findById(id).lean().exec();
     if (!doc) throw this.notFound('Itinerary');
 
-    const isOwnerOrAdmin =
-      String(doc.userId) === String(caller.userId) || caller.role === 'admin';
-    if (!isOwnerOrAdmin) {
+    const isOwner = String(doc.userId) === String(caller.userId);
+    if (!isOwner) {
       const isPublic =
         doc.visibility === 'public' && !doc.isHidden && (await this.ownerIsActive(doc.userId));
-      if (!isPublic) throw new AppError('FORBIDDEN', 'This itinerary is private.');
+      if (!isPublic && !(await this.adminMayModerate(caller, doc))) {
+        throw new AppError('FORBIDDEN', 'This itinerary is private.');
+      }
     }
 
     const quote = await this.quote(query.display, caller);
-    const prepared = isOwnerOrAdmin
+    const prepared = isOwner
       ? (await this.reconcileLinkedBookings([doc as unknown as StoredItinerary]))[0]
       : this.stripLinkedBookings(doc as unknown as StoredItinerary);
     const computed = this.view(prepared, quote);
@@ -584,7 +591,7 @@ export class ItinerariesService {
           amount: this.currency.format(row.plannedMinor, computed.totals.displayCurrency),
         });
       }
-      if (isOwnerOrAdmin && row.actualMinor > 0) {
+      if (isOwner && row.actualMinor > 0) {
         totals.push({
           label: `${humaniseLabel(row.category)} (linked bookings)`,
           amount: this.currency.format(row.actualMinor, this.platformCurrency),
@@ -726,7 +733,8 @@ export class ItinerariesService {
     if (!doc || (!isPrivileged && (doc.isHidden || !(await this.ownerIsActive(doc.userId))))) {
       throw this.notFound('Public itinerary');
     }
-    const sanitized = isPrivileged
+    // Only the owner sees their linked bookings; an admin moderating sees the plan.
+    const sanitized = viewer !== undefined && String(doc.userId) === viewer.userId
       ? (doc as unknown as StoredItinerary)
       : this.stripLinkedBookings(doc as unknown as StoredItinerary);
     const computed = this.view(sanitized, await this.quote(query.display, viewer));
@@ -1401,6 +1409,19 @@ export class ItinerariesService {
       rateDate: snapshot.date,
       available: true,
     };
+  }
+
+  /**
+   * ACC-11 with GEN-10: a private itinerary is the owner's alone. An admin may
+   * read one only to moderate it, so only once it is hidden or has been reported.
+   */
+  private async adminMayModerate(
+    caller: AuthContext,
+    doc: { _id: unknown; isHidden?: boolean },
+  ): Promise<boolean> {
+    if (caller.role !== 'admin') return false;
+    if (doc.isHidden) return true;
+    return Boolean(await this.reports.exists({ targetType: 'itinerary', targetId: doc._id }));
   }
 
   private async ownerIsActive(userId: unknown): Promise<boolean> {
