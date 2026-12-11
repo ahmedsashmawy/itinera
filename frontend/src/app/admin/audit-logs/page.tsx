@@ -32,6 +32,9 @@ const AUDIT_ACTIONS = [
   'moderator_created',
   'admin_password_reset',
   'report_decided',
+  'content_hidden',
+  'account_reactivated',
+  'provider_reactivated',
 ] as const;
 
 const FILTER_FIELDS = [

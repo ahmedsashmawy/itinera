@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
-import { BuildingsIcon, PowerIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { PowerIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,8 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError, type PageMeta } from '@/lib/api/types';
+import { CreateAirlineDialog } from '@/features/airline-moderator/create-airline-dialog';
+import { CreateHotelDialog } from '@/features/hotel-moderator/create-hotel-dialog';
 import { AdminFilterToolbar } from './admin-filter-toolbar';
 import type { ProviderListItem } from './types';
 
@@ -171,16 +173,9 @@ export function ProvidersTable({ rows, meta }: ProvidersTableProps) {
           {rows.length} of {meta.total} providers shown
         </p>
         <div className="flex flex-wrap gap-2">
-          {/* TODO(P3): replace with <CreateAirlineDialog onCreated={router.refresh} /> once merged. */}
-          <Button type="button" variant="outline" size="sm" disabled title="Airline creation arrives with the P3 moderator lane">
-            <BuildingsIcon aria-hidden="true" data-icon="inline-start" />
-            Add airline (P3)
-          </Button>
-          {/* TODO(P5): replace with <CreateHotelDialog onCreated={router.refresh} /> once merged. */}
-          <Button type="button" variant="outline" size="sm" disabled title="Hotel creation arrives with the P5 moderator lane">
-            <BuildingsIcon aria-hidden="true" data-icon="inline-start" />
-            Add hotel (P5)
-          </Button>
+          {/* FLT-01 / HTL-01: admin creates the provider profile here. */}
+          <CreateAirlineDialog onCreated={() => router.refresh()} />
+          <CreateHotelDialog onCreated={() => router.refresh()} />
         </div>
       </div>
 

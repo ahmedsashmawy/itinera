@@ -40,7 +40,10 @@
                 "provider_deactivated",
                 "moderator_created",
                 "admin_password_reset",
-                "report_decided"
+                "report_decided",
+                "content_hidden",
+                "account_reactivated",
+                "provider_reactivated"
               ]
             }
           },
@@ -3571,6 +3574,7 @@
                     "likeCount": 4,
                     "commentCount": 2,
                     "score": 6,
+                    "isHidden": false,
                     "author": {
                       "id": "66f1c0a1b2c3d4e5f6071801",
                       "name": "Omar Abd El Hady"
@@ -3655,6 +3659,7 @@
                         "likeCount": 4,
                         "commentCount": 2,
                         "score": 6,
+                        "isHidden": false,
                         "author": {
                           "id": "66f1c0a1b2c3d4e5f6071801",
                           "name": "Omar Abd El Hady"
@@ -3721,6 +3726,7 @@
                         "likeCount": 4,
                         "commentCount": 2,
                         "score": 6,
+                        "isHidden": false,
                         "author": {
                           "id": "66f1c0a1b2c3d4e5f6071801",
                           "name": "Omar Abd El Hady"
@@ -4364,6 +4370,7 @@
                         "likeCount": 4,
                         "commentCount": 2,
                         "score": 6,
+                        "isHidden": false,
                         "author": {
                           "id": "66f1c0a1b2c3d4e5f6071801",
                           "name": "Omar Abd El Hady"
@@ -4443,6 +4450,7 @@
                           "likeCount": 4,
                           "commentCount": 2,
                           "score": 6,
+                          "isHidden": false,
                           "author": {
                             "id": "66f1c0a1b2c3d4e5f6071801",
                             "name": "Omar Abd El Hady"
@@ -5751,7 +5759,7 @@
     },
     "/api/admin/providers/{type}/{id}/reactivate": {
       "patch": {
-        "description": "Reverses the search and booking rules only. No notification or audit row: the closed vocabularies in modules.md 8 have no reactivation literal. Idempotent.",
+        "description": "Reverses the search and booking rules only and writes a `provider_reactivated` audit row when the state changes (GEN-07). No notification. Idempotent.",
         "operationId": "AdminController_reactivateProvider",
         "parameters": [
           {
@@ -6083,7 +6091,7 @@
     },
     "/api/admin/content/{type}/{id}/hide": {
       "patch": {
-        "description": "Sets `isHidden` on the named item without a report. Hiding a review recalculates the parent hotel rating aggregates. Hidden content is visible only to its author and admins (P7/P8 reads).",
+        "description": "Sets `isHidden` on the named item without a report. Hiding a review recalculates the parent hotel rating aggregates. Hidden content is visible only to its author and admins (P7/P8 reads). Writes the `content_hidden` audit row (GEN-07).",
         "operationId": "AdminReportsController_hideContent",
         "parameters": [
           {
@@ -7297,7 +7305,7 @@
     },
     "/api/activities/{id}/images/{imageId}": {
       "delete": {
-        "description": "The media row and its file go together; someone else's image is 404.",
+        "description": "`imageId` is the media id from the upload response or the filename of a URL in `activity.images`. The media row and its file go together; someone else's image is 404.",
         "operationId": "ActivitiesController_removeImage",
         "parameters": [
           {

@@ -247,7 +247,7 @@ export class AdminController {
   @ApiOperation({
     summary: 'ACC-15 - Reactivate an airline or hotel',
     description:
-      'Reverses the search and booking rules only. No notification or audit row: the closed vocabularies in modules.md 8 have no reactivation literal. Idempotent.',
+      'Reverses the search and booking rules only and writes a `provider_reactivated` audit row when the state changes (GEN-07). No notification. Idempotent.',
   })
   @ApiOkResponse({
     type: ProviderStatusView,
@@ -257,10 +257,11 @@ export class AdminController {
   })
   @ApiNotFoundResponse({ description: 'NOT_FOUND (provider not found).' })
   reactivateProvider(
+    @CurrentAuth() admin: AuthContext,
     @Param('type', new ParseEnumParamPipe(PROVIDER_TYPES, 'type')) type: ProviderType,
     @Param('id', ParseObjectIdPipe) id: string,
   ): Promise<ProviderStatusView> {
-    return this.admin.reactivateProvider(type, parseObjectId(id));
+    return this.admin.reactivateProvider(parseObjectId(admin.userId), type, parseObjectId(id));
   }
 
   @Get('analytics')

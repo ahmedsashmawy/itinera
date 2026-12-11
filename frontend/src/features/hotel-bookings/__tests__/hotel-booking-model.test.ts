@@ -10,6 +10,7 @@ import {
   reservationsQuery,
   roomNumbers,
   type HotelReview,
+  REFUND_STATUS_LABELS,
 } from '../hotel-booking-model';
 import { normalizeReservationFilters } from '../reservation-search-params';
 
@@ -109,5 +110,13 @@ describe('moderator reservations (HTL-22)', () => {
       to: '2027-04-01',
       page: 3,
     });
+  });
+});
+
+describe('REFUND_STATUS_LABELS (PAY-03)', () => {
+  it('labels every refund status the backend emits', () => {
+    expect(REFUND_STATUS_LABELS.pending).toBe('Refund processing');
+    expect(REFUND_STATUS_LABELS.refunded).toBe('Refunded');
+    expect(REFUND_STATUS_LABELS.failed).toMatch(/failed/i);
   });
 });

@@ -1651,7 +1651,7 @@ export interface paths {
         head?: never;
         /**
          * ACC-15 - Reactivate an airline or hotel
-         * @description Reverses the search and booking rules only. No notification or audit row: the closed vocabularies in modules.md 8 have no reactivation literal. Idempotent.
+         * @description Reverses the search and booking rules only and writes a `provider_reactivated` audit row when the state changes (GEN-07). No notification. Idempotent.
          */
         patch: operations["AdminController_reactivateProvider"];
         trace?: never;
@@ -1751,7 +1751,7 @@ export interface paths {
         head?: never;
         /**
          * GEN-10 - Hide any post, comment, review or itinerary directly
-         * @description Sets `isHidden` on the named item without a report. Hiding a review recalculates the parent hotel rating aggregates. Hidden content is visible only to its author and admins (P7/P8 reads).
+         * @description Sets `isHidden` on the named item without a report. Hiding a review recalculates the parent hotel rating aggregates. Hidden content is visible only to its author and admins (P7/P8 reads). Writes the `content_hidden` audit row (GEN-07).
          */
         patch: operations["AdminReportsController_hideContent"];
         trace?: never;
@@ -2152,7 +2152,7 @@ export interface paths {
         post?: never;
         /**
          * ITN-12 - Remove an image from an activity
-         * @description The media row and its file go together; someone else's image is 404.
+         * @description `imageId` is the media id from the upload response or the filename of a URL in `activity.images`. The media row and its file go together; someone else's image is 404.
          */
         delete: operations["ActivitiesController_removeImage"];
         options?: never;
@@ -3270,7 +3270,7 @@ export interface operations {
                 /** @description Starts at 1. Page size is fixed at 10. */
                 page?: number;
                 actorId?: string;
-                action?: "account_suspended" | "content_deleted" | "provider_deactivated" | "moderator_created" | "admin_password_reset" | "report_decided";
+                action?: "account_suspended" | "content_deleted" | "provider_deactivated" | "moderator_created" | "admin_password_reset" | "report_decided" | "content_hidden" | "account_reactivated" | "provider_reactivated";
                 targetType?: string;
                 from?: string;
                 to?: string;

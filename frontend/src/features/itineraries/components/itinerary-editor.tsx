@@ -35,6 +35,7 @@ import {
   updateBudget,
   updateDay,
   updateItinerary,
+  updateTransportCost,
 } from '../api';
 import type {
   ActivityInput,
@@ -405,6 +406,11 @@ export function ItineraryEditor({
         onAdd={(input: TransportCostInput) =>
           runMutation(() => addTransportCost(itinerary._id, input)).then((result) => {
             if (!result) throw new Error('The transport cost could not be added.');
+          })
+        }
+        onUpdate={(transportId: string, input: TransportCostInput) =>
+          runMutation(() => updateTransportCost(transportId, input)).then((result) => {
+            if (!result) throw new Error('The transport cost could not be saved.');
           })
         }
         onDelete={(transportId: string) =>

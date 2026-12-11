@@ -21,7 +21,8 @@ export type HotelBookingStatus = (typeof BOOKING_STATUSES)[number];
 export const BOOKING_GROUPS = ['upcoming', 'past', 'cancelled'] as const;
 export type BookingGroup = (typeof BOOKING_GROUPS)[number];
 
-export type RefundStatus = 'pending' | 'succeeded' | 'failed';
+/** Mirrors the backend `REFUND_STATUSES` (PAY-03): Pending, Refunded, Failed. */
+export type RefundStatus = 'pending' | 'refunded' | 'failed';
 
 export interface GuestCount {
   adults: number;
@@ -122,7 +123,7 @@ export const GROUP_LABELS: Record<BookingGroup, string> = {
 
 export const REFUND_STATUS_LABELS: Record<RefundStatus, string> = {
   pending: 'Refund processing',
-  succeeded: 'Refunded',
+  refunded: 'Refunded',
   failed: 'Refund failed, our team will follow up',
 };
 

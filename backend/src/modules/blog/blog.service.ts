@@ -40,6 +40,8 @@ export interface PostSummaryView {
   likeCount: number;
   commentCount: number;
   score: number;
+  /** GEN-10: true only on the author's own list (`/posts/mine`); public lists never include hidden posts. */
+  isHidden: boolean;
   author: AuthorView;
   createdAt: Date;
   updatedAt: Date;
@@ -636,6 +638,7 @@ export class BlogService {
       likeCount: post.likeCount,
       commentCount: post.commentCount,
       score: post.score,
+      isHidden: post.isHidden === true,
       author: author ?? { id: String(post.authorId), name: DELETED_USER },
       createdAt: post.createdAt,
       updatedAt: post.updatedAt,
@@ -728,6 +731,8 @@ function rawSummary(post: RawPostRow): PostSummaryView {
     likeCount: post.likeCount,
     commentCount: post.commentCount,
     score: post.score,
+    // The public search pipeline already excludes hidden posts.
+    isHidden: false,
     author: { id: String(post.author._id), name: post.author.name },
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,

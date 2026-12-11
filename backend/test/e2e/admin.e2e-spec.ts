@@ -86,6 +86,11 @@ describe('Admin accounts (P2: ACC-13, ACC-14, ACC-15, ACC-16)', () => {
     // Reactivation restores active; the previous session stays revoked.
     const reactivated = await admin.patch(`/api/admin/accounts/${user.id}/reactivate`).expect(200);
     expect(reactivated.body.status).toBe('active');
+    // GEN-07: reactivation is auditable like suspension.
+    const reactivationAudit = await harness.connection
+      .collection('audit_logs')
+      .findOne({ action: 'account_reactivated', targetId: new Types.ObjectId(user.id) });
+    expect(reactivationAudit).toMatchObject({ targetType: 'user', metadata: { previousStatus: 'suspended' } });
     const loginAgain = await newAgent(harness)
       .post('/api/auth/login')
       .send({ email: user.email, password: user.password });

@@ -209,9 +209,16 @@ export class ReportsService {
     return view;
   }
 
-  async hideContent(type: ReportTargetType, id: Types.ObjectId): Promise<ContentActionView> {
+  /** GEN-10 direct hide; GEN-07 records it like a direct delete. */
+  async hideContent(
+    admin: AuthContext,
+    type: ReportTargetType,
+    id: Types.ObjectId,
+  ): Promise<ContentActionView> {
+    const actorId = parseObjectId(admin.userId, 'userId');
     await this.transactions.run(async (session) => {
       await this.setHidden(type, id, session);
+      await this.audit.record(actorId, 'content_hidden', type, id, { contentType: type }, { session });
     });
     return { _id: id.toString(), type, isHidden: true };
   }

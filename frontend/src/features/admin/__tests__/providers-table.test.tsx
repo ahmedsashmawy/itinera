@@ -72,6 +72,13 @@ describe('ProvidersTable', () => {
     vi.restoreAllMocks();
   });
 
+  it('offers enabled admin create actions for airlines and hotels (FLT-01, HTL-01)', () => {
+    renderTable([provider({})]);
+
+    expect(screen.getByRole('button', { name: /add airline/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /add hotel/i })).toBeEnabled();
+  });
+
   it('uses destructive confirmation for deactivate and default for reactivate', async () => {
     renderTable([
       provider({ id: 'provider-a', name: 'Sky Air', isActive: true }),

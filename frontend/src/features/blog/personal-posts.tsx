@@ -29,17 +29,22 @@ export function PersonalPosts({ posts }: { posts: PagedResponse<PersonalPost> })
         <ul className="divide-y divide-border">
           {posts.data.map((post) => {
             const isPublic = post.status === 'published';
+            // GEN-10: a hidden post is gone from the public page, so its author opens it in the editor.
+            const isHidden = post.isHidden === true;
             return (
               <li key={post.id} className="flex flex-wrap justify-between gap-4 py-5">
                 <div className="min-w-0 flex-1 basis-64 space-y-2">
-                  <KiboStatus
-                    label={isPublic ? 'Published' : 'Draft'}
-                    tone={isPublic ? 'confirmed' : 'neutral'}
-                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <KiboStatus
+                      label={isPublic ? 'Published' : 'Draft'}
+                      tone={isPublic ? 'confirmed' : 'neutral'}
+                    />
+                    {isHidden && <KiboStatus label="Hidden by a moderator" tone="danger" />}
+                  </div>
                   <h2 className="break-words font-display text-2xl">
                     <Link
                       className="rounded-sm underline-offset-4 hover:underline"
-                      href={isPublic ? `/blog/${post.id}` : `/blog/${post.id}/edit`}
+                      href={isPublic && !isHidden ? `/blog/${post.id}` : `/blog/${post.id}/edit`}
                     >
                       {post.title}
                     </Link>
@@ -53,6 +58,11 @@ export function PersonalPosts({ posts }: { posts: PagedResponse<PersonalPost> })
                       {post.commentCount} {post.commentCount === 1 ? 'comment' : 'comments'}
                     </span>
                   </p>
+                  {isHidden && (
+                    <p className="text-sm text-muted-foreground">
+                      Only you and administrators can see this post. Open it to review or edit it.
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                   <Button asChild size="sm" variant="outline">

@@ -46,7 +46,10 @@ export type AuditAction =
   | 'provider_deactivated'
   | 'moderator_created'
   | 'admin_password_reset'
-  | 'report_decided';
+  | 'report_decided'
+  | 'content_hidden'
+  | 'account_reactivated'
+  | 'provider_reactivated';
 
 export interface AuditLogRow {
   _id: string;

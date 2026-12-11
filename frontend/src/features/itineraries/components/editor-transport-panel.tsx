@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { ArrowsLeftRightIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { ArrowsLeftRightIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,7 +16,7 @@ import {
 import { CitySelect, CurrencySelect } from '@/components/shared/reference-selects';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import type { CityRow, CurrencyRow } from '@/lib/api/types';
-import { formatMoney, toMinorUnits } from '@/lib/format/money';
+import { currencyExponent, formatMoney, toMinorUnits } from '@/lib/format/money';
 import type { ItineraryDay, TransportCost, TransportCostInput } from '../types';
 import { TRANSPORT_MODES, transportSchema } from '../editor-validation';
 
@@ -32,6 +32,7 @@ export function EditorTransportPanel({
   busy,
   cityName,
   onAdd,
+  onUpdate,
   onDelete,
 }: {
   transports: TransportCost[];
@@ -41,6 +42,7 @@ export function EditorTransportPanel({
   busy: boolean;
   cityName: (cityId: string) => string;
   onAdd: (input: TransportCostInput) => Promise<void>;
+  onUpdate: (transportId: string, input: TransportCostInput) => Promise<void>;
   onDelete: (transportId: string) => Promise<void>;
 }) {
   const [mode, setMode] = React.useState<string>(TRANSPORT_MODES[0]);
@@ -52,6 +54,27 @@ export function EditorTransportPanel({
   const [saving, setSaving] = React.useState(false);
   const [deleteTransportId, setDeleteTransportId] = React.useState<string | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setMode(TRANSPORT_MODES[0]);
+    setFromCityId('');
+    setToCityId('');
+    setAmount('');
+  };
+
+  /** ITN-16: load a saved leg into the form so it can be edited in place. */
+  const startEdit = (transport: TransportCost) => {
+    const exponent = currencyExponent(transport.currency);
+    setEditingId(transport._id);
+    setMode(transport.mode);
+    setFromCityId(transport.fromCityId);
+    setToCityId(transport.toCityId);
+    setAmount((transport.amountMinor / 10 ** exponent).toFixed(exponent));
+    setCurrency(transport.currency);
+    setDayId(transport.dayId);
+  };
 
   const effectiveDayId = days.some((day) => day._id === dayId)
     ? dayId
@@ -74,18 +97,25 @@ export function EditorTransportPanel({
 
     setSaving(true);
     try {
-      await onAdd({
+      const input: TransportCostInput = {
         mode: parsed.data.mode,
         fromCityId: parsed.data.fromCityId,
         toCityId: parsed.data.toCityId,
         amountMinor: toMinorUnits(Number(parsed.data.amount), parsed.data.currency),
         currency: parsed.data.currency,
         dayId: parsed.data.dayId,
-      });
-      toast.success('Transport cost added');
-      setAmount('');
+      };
+      if (editingId) {
+        await onUpdate(editingId, input);
+        toast.success('Transport cost saved');
+        resetForm();
+      } else {
+        await onAdd(input);
+        toast.success('Transport cost added');
+        setAmount('');
+      }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not add transport.');
+      toast.error(error instanceof Error ? error.message : 'Could not save transport.');
     } finally {
       setSaving(false);
     }
@@ -136,6 +166,16 @@ export function EditorTransportPanel({
                 <span className="font-mono tabular-nums text-foreground">
                   {formatMoney(transport.amountMinor, transport.currency)}
                 </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => startEdit(transport)}
+                  disabled={busy || saving}
+                  aria-label={`Edit ${transport.mode} from ${cityName(transport.fromCityId)} to ${cityName(transport.toCityId)}`}
+                >
+                  <PencilSimpleIcon className="size-4" aria-hidden="true" />
+                </Button>
                 <Button
                   type="button"
                   variant="ghost"
@@ -235,11 +275,18 @@ export function EditorTransportPanel({
           />
         </div>
 
-        <div className="sm:col-span-2 lg:col-span-3">
+        <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">
           <Button type="submit" size="sm" disabled={busy || saving || days.length === 0}>
-            <PlusIcon data-icon="inline-start" aria-hidden="true" />
-            {saving ? 'Adding…' : 'Add transport cost'}
+            {editingId ? null : <PlusIcon data-icon="inline-start" aria-hidden="true" />}
+            {editingId
+              ? saving ? 'Saving…' : 'Save transport cost'
+              : saving ? 'Adding…' : 'Add transport cost'}
           </Button>
+          {editingId ? (
+            <Button type="button" size="sm" variant="ghost" onClick={resetForm} disabled={saving}>
+              Cancel edit
+            </Button>
+          ) : null}
         </div>
       </form>
 

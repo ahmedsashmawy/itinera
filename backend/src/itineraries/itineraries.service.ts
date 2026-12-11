@@ -929,15 +929,29 @@ export class ItinerariesService {
     return { image, images };
   }
 
-  /** ITN-12: the media row and the file go together; the activity keeps the rest. */
+  /**
+   * ITN-12: the media row and the file go together; the activity keeps the rest.
+   * `imageId` is the Media `_id` returned by the upload, or the filename of a
+   * stored URL (the read model exposes URLs only, so a reloaded editor removes
+   * an image by its filename, the same rule as blog images).
+   */
   async removeActivityImage(
     caller: AuthContext,
     activityId: string,
     imageId: string,
   ): Promise<{ deleted: true; images: string[] }> {
     const { doc, day, activity } = await this.findActivity(caller, activityId);
-    await this.media.remove('activity', String(activity._id), imageId);
-    const images = await this.media.urlsFor('activity', String(activity._id));
+    const ownerId = String(activity._id);
+    let images: string[];
+    if (ID_RE.test(imageId)) {
+      await this.media.remove('activity', ownerId, imageId);
+      images = await this.media.urlsFor('activity', ownerId);
+    } else {
+      const url = (activity.images ?? []).find((stored) => urlFilename(stored) === imageId);
+      if (!url) throw this.notFound('Image');
+      await this.media.removeByUrl('activity', ownerId, url);
+      images = (activity.images ?? []).filter((stored) => stored !== url);
+    }
     await this.saveImages(caller, doc, day, activity, images);
     return { deleted: true, images };
   }
@@ -1497,6 +1511,16 @@ export class ItinerariesService {
 /** A keyword is matched literally, never as a regular expression. */
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The last path segment of a stored media URL (`/uploads/activity/<id>/<file>`). */
+function urlFilename(url: string): string {
+  try {
+    const segments = new URL(url, 'http://localhost').pathname.split('/').filter(Boolean);
+    return segments[segments.length - 1] ?? url;
+  } catch {
+    return url;
+  }
 }
 
 function humaniseLabel(value: string): string {

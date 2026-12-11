@@ -49,6 +49,7 @@ const POST_EXAMPLE: PostSummaryView = {
   likeCount: 4,
   commentCount: 2,
   score: 6,
+  isHidden: false,
   author: { id: '66f1c0a1b2c3d4e5f6071801', name: 'Omar Abd El Hady' },
   createdAt: new Date('2026-11-19T09:00:00.000Z'),
   updatedAt: new Date('2026-11-19T09:00:00.000Z'),
