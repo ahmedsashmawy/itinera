@@ -7,9 +7,6 @@ import {
   AirplaneTiltIcon,
   BookOpenIcon,
   BriefcaseIcon,
-  CompassIcon,
-  HeartIcon,
-  ListIcon,
   MonitorIcon,
   MoonIcon,
   ShieldIcon,
@@ -17,13 +14,18 @@ import {
   SunIcon,
   UserIcon,
 } from '@phosphor-icons/react';
+import { CompassIcon } from '@/components/icons/compass-icon';
+import { HeartIcon } from '@/components/icons/heart-icon';
+import { MenuIcon } from '@/components/icons/menu-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/lib/auth/auth-context';
 import { useTheme, type ThemeMode } from '@/lib/theme/theme-context';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RoutePendingIndicator } from '@/components/shared/motion-primitives';
+import { RoutePendingIndicator, SlidingPill } from '@/components/shared/motion-primitives';
+import { CommandPalette } from '@/components/shared/command-palette';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import {
@@ -94,6 +96,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { mode, setMode } = useTheme();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const firstMobileLinkRef = React.useRef<HTMLAnchorElement>(null);
+  const { ref: menuRef, triggerProps: menuTriggerProps } = useIconTrigger();
+  const { ref: itinerariesRef, triggerProps: itinerariesTriggerProps } = useIconTrigger();
+  const { ref: favouritesRef, triggerProps: favouritesTriggerProps } = useIconTrigger();
 
   const roleWorkspace = React.useMemo(() => {
     if (!user) return null;
@@ -129,8 +134,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     size="icon"
                     className="relative size-9 min-[375px]:size-10 before:absolute before:-inset-1 before:content-['']"
                     aria-label="Open menu"
+                    {...menuTriggerProps}
                   >
-                    <ListIcon aria-hidden="true" className="size-4.5 sm:size-5" />
+                    <MenuIcon
+                      ref={menuRef}
+                      trigger="manual"
+                      size={20}
+                      strokeWidth={1.65}
+                      aria-hidden="true"
+                      className="size-4.5 sm:size-5"
+                    />
                   </Button>
                 </SheetTrigger>
                 <SheetContent
@@ -252,23 +265,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
 
-            <nav aria-label="Main navigation" className="hidden items-center gap-1 md:flex">
-              {PUBLIC_NAV.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={isActive(item.href) ? 'page' : undefined}
-                  className={cn(
-                    'relative rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                    isActive(item.href)
-                      ? 'bg-surface-subtle text-foreground'
-                      : 'text-muted-foreground hover:bg-surface-subtle/60 hover:text-foreground',
-                  )}
-                >
-                  {item.label}
-                  <RoutePendingIndicator className="pointer-events-none absolute inset-x-2.5 bottom-0.5 h-0.5 w-auto rounded-full bg-accent" />
-                </Link>
-              ))}
+            <nav aria-label="Main navigation" className="isolate hidden items-center gap-1 md:flex">
+              {PUBLIC_NAV.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'relative z-0 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
+                      active
+                        ? 'text-foreground'
+                        : 'text-muted-foreground hover:bg-surface-subtle/60 hover:text-foreground',
+                    )}
+                  >
+                    {active ? (
+                      <SlidingPill
+                        layoutId="main-nav-active-pill"
+                        className="bg-surface-subtle shadow-none"
+                      />
+                    ) : null}
+                    {item.label}
+                    <RoutePendingIndicator className="pointer-events-none absolute inset-x-2.5 bottom-0.5 h-0.5 w-auto rounded-full bg-accent" />
+                  </Link>
+                );
+              })}
               {roleWorkspace && (
                 <Link
                   href={roleWorkspace.href}
@@ -289,6 +311,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <CommandPalette />
             <ThemeToggle />
             {user ? (
               <>
@@ -325,8 +348,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/itineraries">
-                          <CompassIcon aria-hidden="true" className="size-4" />
+                        <Link href="/itineraries" {...itinerariesTriggerProps}>
+                          <CompassIcon
+                            ref={itinerariesRef}
+                            trigger="manual"
+                            size={16}
+                            strokeWidth={1.65}
+                            aria-hidden="true"
+                            className="size-4"
+                          />
                           <span>My Itineraries</span>
                         </Link>
                       </DropdownMenuItem>
@@ -337,8 +367,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/favourites">
-                          <HeartIcon aria-hidden="true" className="size-4" />
+                        <Link href="/favourites" {...favouritesTriggerProps}>
+                          <HeartIcon
+                            ref={favouritesRef}
+                            trigger="manual"
+                            size={16}
+                            strokeWidth={1.65}
+                            aria-hidden="true"
+                            className="size-4"
+                          />
                           <span>Favourites</span>
                         </Link>
                       </DropdownMenuItem>

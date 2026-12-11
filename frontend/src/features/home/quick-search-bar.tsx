@@ -11,10 +11,11 @@ import {
   ArrowsLeftRightIcon,
   BuildingsIcon,
   CalendarBlankIcon,
-  CompassIcon,
   MinusIcon,
   PlusIcon,
 } from '@phosphor-icons/react';
+import { CompassIcon as SnapCompassIcon } from '@/components/icons/compass-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,6 +24,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { KiboCalendar } from '@/components/kibo/calendar';
 import { KiboCombobox, type ComboboxOption } from '@/components/kibo/combobox';
+import { SlidingPill } from '@/components/shared/motion-primitives';
 import type { AirportRow, CityRow, CountryRow } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
 
@@ -176,6 +178,11 @@ export function QuickSearchBar({
 
   const [itineraryQuery, setItineraryQuery] = React.useState('');
   const [itineraryCountry, setItineraryCountry] = React.useState('');
+  const {
+    ref: compassRef,
+    start: spinCompass,
+    triggerProps: compassTriggerProps,
+  } = useIconTrigger();
 
   const airportOptions = React.useMemo<ComboboxOption[]>(() => {
     if (airports.length > 0) {
@@ -279,7 +286,7 @@ export function QuickSearchBar({
     id: SearchTab;
     label: string;
     shortLabel: string;
-    Icon: typeof AirplaneTiltIcon;
+    Icon?: typeof AirplaneTiltIcon;
   }> = [
     { id: 'flights', label: 'Flights', shortLabel: 'Flights', Icon: AirplaneTiltIcon },
     { id: 'hotels', label: 'Hotels', shortLabel: 'Hotels', Icon: BuildingsIcon },
@@ -287,14 +294,22 @@ export function QuickSearchBar({
       id: 'itineraries',
       label: 'Public Itineraries',
       shortLabel: 'Itineraries',
-      Icon: CompassIcon,
     },
   ];
 
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-dock)] sm:p-6">
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as SearchTab)}>
-        <TabsList className="grid w-full grid-cols-3 sm:inline-flex sm:w-auto">
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => {
+          const next = v as SearchTab;
+          setActiveTab(next);
+          if (next === 'itineraries') {
+            spinCompass();
+          }
+        }}
+      >
+        <TabsList className="isolate grid w-full grid-cols-3 sm:inline-flex sm:w-auto">
           {tabs.map(({ id, label, shortLabel, Icon }) => {
             const isSelected = activeTab === id;
             return (
@@ -302,13 +317,27 @@ export function QuickSearchBar({
                 key={id}
                 value={id}
                 aria-label={label}
-                className="px-1.5 text-xs sm:px-3 sm:text-sm"
+                className="relative z-0 px-1.5 text-xs data-[state=active]:bg-transparent data-[state=active]:shadow-none sm:px-3 sm:text-sm"
+                {...(id === 'itineraries' ? compassTriggerProps : undefined)}
               >
-                <Icon
-                  aria-hidden="true"
-                  weight={isSelected ? 'duotone' : 'regular'}
-                  className="hidden size-3.5 min-[360px]:inline-block sm:size-4"
-                />
+                {isSelected ? <SlidingPill layoutId="quick-search-tab-pill" /> : null}
+                {id === 'itineraries' ? (
+                  <SnapCompassIcon
+                    ref={compassRef}
+                    trigger="manual"
+                    size={16}
+                    strokeWidth={1.65}
+                    filled={isSelected ? 'light' : false}
+                    aria-hidden="true"
+                    className="hidden size-3.5 min-[360px]:inline-block sm:size-4"
+                  />
+                ) : Icon ? (
+                  <Icon
+                    aria-hidden="true"
+                    weight={isSelected ? 'duotone' : 'regular'}
+                    className="hidden size-3.5 min-[360px]:inline-block sm:size-4"
+                  />
+                ) : null}
                 <span className="sm:hidden">{shortLabel}</span>
                 <span className="hidden sm:inline">{label}</span>
               </TabsTrigger>

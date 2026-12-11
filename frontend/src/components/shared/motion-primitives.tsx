@@ -3,7 +3,14 @@
 import * as React from 'react';
 import Link, { useLinkStatus, type LinkProps } from 'next/link';
 import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
-import { m, stagger, useReducedMotion } from 'motion/react';
+import {
+  AnimatePresence,
+  motion,
+  stagger,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from 'motion/react';
 import { currencyExponent } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 
@@ -178,7 +185,7 @@ export function StaggerList({
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <m.div
+    <motion.div
       variants={shouldReduceMotion ? reducedListVariants : listVariants}
       initial="hidden"
       whileInView="visible"
@@ -186,7 +193,7 @@ export function StaggerList({
       className={className}
     >
       {children}
-    </m.div>
+    </motion.div>
   );
 }
 
@@ -200,8 +207,139 @@ export function StaggerItem({
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <m.div variants={shouldReduceMotion ? reducedItemVariants : itemVariants} className={className}>
+    <motion.div variants={shouldReduceMotion ? reducedItemVariants : itemVariants} className={className}>
       {children}
-    </m.div>
+    </motion.div>
+  );
+}
+
+/**
+ * Shared-layout (`layoutId`) active background pill for tabs, filter chips, and nav links.
+ */
+export function SlidingPill({
+  layoutId,
+  className,
+}: {
+  layoutId: string;
+  className?: string;
+}) {
+  return (
+    <motion.span
+      layoutId={layoutId}
+      aria-hidden="true"
+      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+      className={cn(
+        'pointer-events-none absolute inset-0 -z-10 rounded-md bg-card shadow-2xs',
+        className,
+      )}
+    />
+  );
+}
+
+/**
+ * Reflowing list wrapper (`layout` + `AnimatePresence`) for filtered/sorted results
+ * (flights, hotels, itinerary stops). Do not wrap `@dnd-kit` `useSortable` rows.
+ */
+export function AnimatedList({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <motion.div layout className={className}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        {children}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+export function AnimatedListItem({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const shouldReduceMotion = useReducedMotion();
+
+  return (
+    <motion.div
+      layout
+      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+      animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
+      transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+      className={className}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/**
+ * Subtle vertical scroll parallax (`useScroll` + `useTransform`) for editorial hero/gallery frames.
+ */
+export function ScrollDepthFrame({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const shouldReduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ['start end', 'end start'],
+  });
+  const y = useTransform(scrollYProgress, [0, 1], [-10, 10]);
+
+  return (
+    <div ref={ref} className={cn('relative overflow-hidden rounded-xl', className)}>
+      <motion.div style={shouldReduceMotion ? undefined : { y }}>
+        {children}
+      </motion.div>
+    </div>
+  );
+}
+
+/**
+ * Sticky booking rail wrapper that subtly elevates its dock shadow and scale as the page scrolls.
+ */
+export function StickyBookingShell({
+  children,
+  ariaLabel = 'Book a stay',
+  className,
+}: {
+  children: React.ReactNode;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  const ref = React.useRef<HTMLElement>(null);
+  const shouldReduceMotion = useReducedMotion();
+  const { scrollY } = useScroll();
+  const shadowOpacity = useTransform(scrollY, [160, 420], [0, 1]);
+  const scale = useTransform(scrollY, [160, 420], [1, 0.995]);
+
+  return (
+    <motion.aside
+      ref={ref}
+      aria-label={ariaLabel}
+      style={shouldReduceMotion ? undefined : { scale }}
+      className={cn(
+        'relative flex min-w-0 flex-col gap-4 rounded-2xl lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:self-start',
+        className,
+      )}
+    >
+      <motion.span
+        aria-hidden="true"
+        style={shouldReduceMotion ? undefined : { opacity: shadowOpacity }}
+        className="pointer-events-none absolute inset-0 -z-10 rounded-2xl shadow-[var(--shadow-dock)]"
+      />
+      {children}
+    </motion.aside>
   );
 }

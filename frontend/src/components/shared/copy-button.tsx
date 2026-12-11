@@ -1,8 +1,10 @@
 'use client';
 
 import * as React from 'react';
-import { AnimatePresence, m, useReducedMotion } from 'motion/react';
-import { CheckIcon, CopyIcon } from '@phosphor-icons/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { CheckIcon } from '@phosphor-icons/react';
+import { CopyIcon } from '@/components/icons/copy-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { toast } from 'sonner';
 import { Button, type ButtonProps } from '@/components/ui/button';
 
@@ -31,6 +33,7 @@ export function CopyButton({
   ariaLabel,
 }: CopyButtonProps) {
   const shouldReduceMotion = useReducedMotion();
+  const { ref: copyRef, triggerProps: copyTriggerProps } = useIconTrigger();
   const [copied, setCopied] = React.useState(false);
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -70,10 +73,11 @@ export function CopyButton({
       className={className}
       aria-label={ariaLabel}
       onClick={handleCopy}
+      {...copyTriggerProps}
     >
       <span className="relative inline-flex items-center justify-center">
         <AnimatePresence mode="popLayout" initial={false}>
-          <m.span
+          <motion.span
             key={copied ? 'copied' : 'copy'}
             initial={
               shouldReduceMotion
@@ -100,11 +104,18 @@ export function CopyButton({
               </>
             ) : (
               <>
-                <CopyIcon aria-hidden="true" className="size-4" />
+                <CopyIcon
+                  ref={copyRef}
+                  trigger="manual"
+                  size={16}
+                  strokeWidth={1.65}
+                  aria-hidden="true"
+                  className="size-4"
+                />
                 <span>{label}</span>
               </>
             )}
-          </m.span>
+          </motion.span>
         </AnimatePresence>
       </span>
     </Button>
