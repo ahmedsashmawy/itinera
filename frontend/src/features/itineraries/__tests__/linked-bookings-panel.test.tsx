@@ -158,6 +158,20 @@ describe('LinkedBookingsPanel (ITN-27)', () => {
     );
   });
 
+  it('offers an inline Try again button when the booking load fails', async () => {
+    candidatesMock.loadBookingCandidates
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ flights: [], hotels: [] });
+    render(<LinkedBookingsPanel itinerary={itinerary} onItineraryChange={vi.fn()} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your bookings could not be loaded.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
   it('disables linking when the itinerary has no days', async () => {
     render(
       <LinkedBookingsPanel

@@ -66,7 +66,7 @@ export function LinkedBookingsPanel({
         redirectToLogin();
         return;
       }
-      setLoadError('Your bookings could not be loaded. Close and reopen to try again.');
+      setLoadError('Your bookings could not be loaded.');
     } finally {
       setLoading(false);
     }
@@ -250,10 +250,19 @@ export function LinkedBookingsPanel({
       )}
 
       {loadError && (
-        <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
           <WarningIcon className="size-4 shrink-0" aria-hidden="true" />
-          {loadError}
-        </p>
+          <span>{loadError}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="text-foreground"
+            onClick={() => void load()}
+          >
+            Try again
+          </Button>
+        </div>
       )}
 
       <div className="flex flex-col gap-2">

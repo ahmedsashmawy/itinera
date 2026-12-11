@@ -14,9 +14,11 @@ import { useDisplayCurrency } from './display-currency';
 /**
  * ITN-18 / ITN-27: the display switch re-reads `GET /api/itineraries/:id?display=`
  * so every converted amount comes from the backend's cached rates, never from a
- * client-side FX calculation. Linking or unlinking replaces the whole itinerary
- * with the server's recomputed totals, so the breakdown and the booked-actual
- * subtotal update together (PAY-04 keeps actuals in USD).
+ * client-side FX calculation. Linking/unlinking returns the recomputed itinerary
+ * in the platform currency, so when a different display currency is active we
+ * re-read it with `?display=` before showing the new totals — otherwise USD
+ * minor units would be formatted as JPY/EUR. The booked-actual subtotal still
+ * comes straight from the server and stays in USD (PAY-04).
  */
 export function BudgetSection({
   itineraryId,
@@ -54,6 +56,36 @@ export function BudgetSection({
     }
   };
 
+  /**
+   * ITN-27: the booking endpoints answer in platform USD regardless of the
+   * active `?display=`. Keep the chosen currency truthful by asking the backend
+   * to convert the freshly linked/unlinked totals; fall back to the response's
+   * own currency if that read fails.
+   */
+  const handleItineraryChange = React.useCallback(
+    async (updated: Itinerary) => {
+      if (updated.totals.displayCurrency === displayCurrency) {
+        setItinerary(updated);
+        return;
+      }
+      try {
+        const converted = await getItinerary(itineraryId, displayCurrency);
+        setItinerary(converted);
+        if (converted.totals.displayCurrency !== displayCurrency) {
+          setDisplayCurrency(converted.totals.displayCurrency);
+        }
+      } catch (error) {
+        if (error instanceof ApiRequestError && error.status === 401) {
+          redirectToLogin();
+        }
+        // Never format USD minor units as the previously chosen currency.
+        setItinerary(updated);
+        setDisplayCurrency(updated.totals.displayCurrency);
+      }
+    },
+    [displayCurrency, itineraryId, redirectToLogin, setDisplayCurrency],
+  );
+
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <BudgetBreakdownPanel
@@ -62,7 +94,7 @@ export function BudgetSection({
         onDisplayChange={changeDisplay}
         isSwitching={isSwitching}
       />
-      <LinkedBookingsPanel itinerary={itinerary} onItineraryChange={setItinerary} />
+      <LinkedBookingsPanel itinerary={itinerary} onItineraryChange={handleItineraryChange} />
     </div>
   );
 }
