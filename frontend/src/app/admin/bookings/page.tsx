@@ -48,8 +48,8 @@ const FILTER_FIELDS = [
       { value: 'cancelled', label: 'Cancelled' },
     ],
   },
-  { key: 'from', label: 'From', type: 'date' as const },
-  { key: 'to', label: 'To', type: 'date' as const },
+  { key: 'from', label: 'Travel from', type: 'date' as const },
+  { key: 'to', label: 'Travel to', type: 'date' as const },
 ];
 
 function bookingDates(row: AdminBookingView): string {
@@ -97,7 +97,7 @@ export default async function AdminBookingsPage({
       <div className="flex flex-col gap-1.5">
         <h2 className="font-display text-xl font-semibold text-foreground">All bookings</h2>
         <p className="text-sm text-muted-foreground">
-          Read-only flight and hotel reservations. Filter by type, status and booking date.
+          Read-only flight and hotel reservations. Filter by type, status and travel date.
         </p>
       </div>
 

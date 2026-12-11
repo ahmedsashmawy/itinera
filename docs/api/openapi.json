@@ -3868,6 +3868,115 @@
         ]
       }
     },
+    "/api/posts/{id}/comments": {
+      "get": {
+        "description": "Public for a published, visible post; a draft or hidden post is readable by its author and an admin. Hidden comments stay visible only to their own author and admins.",
+        "operationId": "BlogController_listComments",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Starts at 1. Page size is fixed at 10.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most ten comments, oldest first, with the shared page meta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "data": [
+                      {
+                        "id": "66f1c0a1b2c3d4e5f6071850",
+                        "body": "I would add the Philosopher’s Path at dawn.",
+                        "author": {
+                          "id": "66f1c0a1b2c3d4e5f6071801",
+                          "name": "Omar Abd El Hady"
+                        },
+                        "createdAt": "2026-11-19T10:00:00.000Z",
+                        "updatedAt": "2026-11-19T10:00:00.000Z"
+                      }
+                    ],
+                    "meta": {
+                      "page": 1,
+                      "limit": 10,
+                      "total": 1,
+                      "totalPages": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (absent, a draft or hidden post for other viewers, or a deactivated author)"
+          }
+        },
+        "summary": "BLG-05, GEN-05: read one page of a post’s comments, oldest first",
+        "tags": [
+          "Blog"
+        ]
+      },
+      "post": {
+        "operationId": "BlogController_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The comment and its author."
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (body is 1-500 characters)"
+          },
+          "404": {
+            "description": "NOT_FOUND (absent, a draft or hidden)"
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "BLG-05: comment on a published post",
+        "tags": [
+          "Blog"
+        ]
+      }
+    },
     "/api/posts/{id}/itinerary": {
       "patch": {
         "operationId": "BlogController_attachItinerary",
@@ -3919,51 +4028,6 @@
           }
         ],
         "summary": "BLG-13: attach or detach an itinerary on your own post",
-        "tags": [
-          "Blog"
-        ]
-      }
-    },
-    "/api/posts/{id}/comments": {
-      "post": {
-        "operationId": "BlogController_comment",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateCommentDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The comment and its author."
-          },
-          "400": {
-            "description": "VALIDATION_FAILED (body is 1-500 characters)"
-          },
-          "404": {
-            "description": "NOT_FOUND (absent, a draft or hidden)"
-          }
-        },
-        "security": [
-          {
-            "access": []
-          }
-        ],
-        "summary": "BLG-05: comment on a published post",
         "tags": [
           "Blog"
         ]
@@ -5495,7 +5559,7 @@
     },
     "/api/admin/bookings": {
       "get": {
-        "description": "Read-only. Each row carries reference, user, provider, dates, totalMinor, status and the booking date. Filter by `?type=flight|hotel`, `?status=` and an inclusive `?from=`/`?to=` range on the booking date. Uses $unionWith when type is omitted.",
+        "description": "Read-only. Each row carries reference, user, provider, dates, totalMinor, status and the booking date. Filter by `?type=flight|hotel`, `?status=` and an inclusive `?from=`/`?to=` range on the travel date (flight departure / hotel stay). Uses $unionWith when type is omitted.",
         "operationId": "AdminController_listBookings",
         "parameters": [
           {
@@ -5543,6 +5607,7 @@
             "name": "from",
             "required": false,
             "in": "query",
+            "description": "Travel date lower bound (flight departure / hotel stay); inclusive.",
             "schema": {
               "example": "2026-11-01T00:00:00.000Z",
               "type": "string"
@@ -5552,6 +5617,7 @@
             "name": "to",
             "required": false,
             "in": "query",
+            "description": "Travel date upper bound (flight departure / hotel stay); inclusive.",
             "schema": {
               "example": "2026-11-30T23:59:59.999Z",
               "type": "string"

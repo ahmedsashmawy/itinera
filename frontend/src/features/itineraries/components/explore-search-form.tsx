@@ -6,6 +6,7 @@ import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { FieldError } from '@/components/shared/field-error';
 import { CitySelect, CountrySelect } from '@/components/shared/reference-selects';
 import type { CityRow, CountryRow } from '@/lib/api/types';
 import { exploreHref, type ExploreFilters } from '../explore-filters';
@@ -39,28 +40,38 @@ export function ExploreSearchForm({
   const [city, setCity] = React.useState(initial.city ?? '');
   const [minDays, setMinDays] = React.useState(dayValue(initial.minDays));
   const [maxDays, setMaxDays] = React.useState(dayValue(initial.maxDays));
-  const [formError, setFormError] = React.useState<string | null>(durationError ?? null);
+  const [minDaysError, setMinDaysError] = React.useState<string | null>(null);
+  const [maxDaysError, setMaxDaysError] = React.useState<string | null>(durationError ?? null);
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    setFormError(null);
 
     const parsedMin = minDays.trim() === '' ? undefined : Number(minDays);
     const parsedMax = maxDays.trim() === '' ? undefined : Number(maxDays);
 
-    const invalid = [parsedMin, parsedMax].some(
-      (value) =>
-        value !== undefined &&
-        (!Number.isInteger(value) || value < 1 || value > MAX_DAY_FILTER),
-    );
-    if (invalid) {
-      setFormError(`Enter whole day counts between 1 and ${MAX_DAY_FILTER}.`);
-      return;
+    const dayInvalid = (value: number | undefined) =>
+      value !== undefined &&
+      (!Number.isInteger(value) || value < 1 || value > MAX_DAY_FILTER);
+
+    const nextMinError = dayInvalid(parsedMin)
+      ? `Enter whole day counts between 1 and ${MAX_DAY_FILTER}.`
+      : null;
+    let nextMaxError = dayInvalid(parsedMax)
+      ? `Enter whole day counts between 1 and ${MAX_DAY_FILTER}.`
+      : null;
+    if (
+      !nextMinError &&
+      !nextMaxError &&
+      parsedMin !== undefined &&
+      parsedMax !== undefined &&
+      parsedMin > parsedMax
+    ) {
+      nextMaxError = 'Max days must be at least Min days.';
     }
-    if (parsedMin !== undefined && parsedMax !== undefined && parsedMin > parsedMax) {
-      setFormError('Minimum days must be less than or equal to maximum days.');
-      return;
-    }
+
+    setMinDaysError(nextMinError);
+    setMaxDaysError(nextMaxError);
+    if (nextMinError || nextMaxError) return;
 
     const filters: ExploreFilters = {
       search: search.trim() || undefined,
@@ -82,7 +93,8 @@ export function ExploreSearchForm({
     setCity('');
     setMinDays('');
     setMaxDays('');
-    setFormError(null);
+    setMinDaysError(null);
+    setMaxDaysError(null);
     startTransition(() => {
       router.push('/itineraries/explore');
     });
@@ -91,6 +103,7 @@ export function ExploreSearchForm({
   return (
     <form
       onSubmit={submit}
+      noValidate
       className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5"
       aria-label="Search public itineraries"
     >
@@ -146,9 +159,15 @@ export function ExploreSearchForm({
               min={1}
               max={MAX_DAY_FILTER}
               value={minDays}
-              onChange={(event) => setMinDays(event.target.value)}
+              onChange={(event) => {
+                setMinDays(event.target.value);
+                setMinDaysError(null);
+              }}
               placeholder="1"
+              aria-invalid={minDaysError ? true : undefined}
+              aria-describedby={minDaysError ? 'explore-min-days-error' : undefined}
             />
+            <FieldError id="explore-min-days-error" message={minDaysError} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="explore-max-days">Max days</Label>
@@ -159,18 +178,18 @@ export function ExploreSearchForm({
               min={1}
               max={MAX_DAY_FILTER}
               value={maxDays}
-              onChange={(event) => setMaxDays(event.target.value)}
+              onChange={(event) => {
+                setMaxDays(event.target.value);
+                setMaxDaysError(null);
+              }}
               placeholder={`${MAX_DAY_FILTER}`}
+              aria-invalid={maxDaysError ? true : undefined}
+              aria-describedby={maxDaysError ? 'explore-max-days-error' : undefined}
             />
+            <FieldError id="explore-max-days-error" message={maxDaysError} />
           </div>
         </div>
       </div>
-
-      {formError && (
-        <p role="alert" className="text-sm text-destructive">
-          {formError}
-        </p>
-      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={isPending}>

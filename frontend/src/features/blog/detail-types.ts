@@ -1,4 +1,4 @@
-import type { PagedResponse } from '@/lib/api/types';
+import type { PagedResponse, PageMeta } from '@/lib/api/types';
 import type { PostSummary } from './post-summary';
 
 export interface PostComment {
@@ -12,7 +12,12 @@ export interface PostComment {
 export interface PostDetail extends PostSummary {
   body: string;
   updatedAt: string;
+  /** GEN-05/BLG-05: the first page (10 oldest) of the post's visible comments. */
   comments: PostComment[];
+  /** GEN-05: page meta for `comments`; later pages come from `GET /posts/:id/comments`. */
+  commentsMeta: PageMeta;
+  /** BLG-06: whether the viewer already likes this post (false for guests). */
+  likedByViewer: boolean;
 }
 
 export interface PublicPostResponse extends PostDetail {

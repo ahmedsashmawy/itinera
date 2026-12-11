@@ -169,7 +169,7 @@ export class AdminController {
   @ApiOperation({
     summary: 'ACC-17 - Read every flight and hotel booking (page size 10)',
     description:
-      'Read-only. Each row carries reference, user, provider, dates, totalMinor, status and the booking date. Filter by `?type=flight|hotel`, `?status=` and an inclusive `?from=`/`?to=` range on the booking date. Uses $unionWith when type is omitted.',
+      'Read-only. Each row carries reference, user, provider, dates, totalMinor, status and the booking date. Filter by `?type=flight|hotel`, `?status=` and an inclusive `?from=`/`?to=` range on the travel date (flight departure / hotel stay). Uses $unionWith when type is omitted.',
   })
   @ApiOkResponse({
     description: 'One page of the flight and hotel union, newest booking first.',

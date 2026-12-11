@@ -251,6 +251,60 @@ describe('comments (BLG-05, BLG-07)', () => {
       .send({ body: 'Hello?' })
       .expect(404);
   });
+
+  it('pages comments ten at a time, oldest first, and inlines the first page (GEN-05)', async () => {
+    const post = await createPost(author, { title: 'Many comments', status: 'published' });
+    const createdIds: string[] = [];
+    for (let index = 0; index < 12; index += 1) {
+      const response = await reader
+        .post(`/api/posts/${post.id}/comments`)
+        .send({ body: `Comment ${index}` })
+        .expect(201);
+      createdIds.push(response.body.id);
+    }
+
+    const first = await newAgent(harness)
+      .get(`/api/posts/${post.id}/comments`)
+      .expect(200);
+    expect(first.body.meta).toEqual({ page: 1, limit: 10, total: 12, totalPages: 2 });
+    expect(first.body.data.map((row: { id: string }) => row.id)).toEqual(createdIds.slice(0, 10));
+    expect(first.body.data[0].body).toBe('Comment 0');
+
+    const second = await newAgent(harness)
+      .get(`/api/posts/${post.id}/comments?page=2`)
+      .expect(200);
+    expect(second.body.meta).toEqual({ page: 2, limit: 10, total: 12, totalPages: 2 });
+    expect(second.body.data.map((row: { id: string }) => row.id)).toEqual(createdIds.slice(10));
+
+    const detail = await newAgent(harness).get(`/api/posts/${post.id}`).expect(200);
+    expect(detail.body.comments.map((row: { id: string }) => row.id)).toEqual(
+      createdIds.slice(0, 10),
+    );
+    expect(detail.body.commentsMeta).toEqual({ page: 1, limit: 10, total: 12, totalPages: 2 });
+    expect(detail.body.commentCount).toBe(12);
+  });
+
+  it('applies the hidden-comment rule to the paged endpoint too (GEN-10)', async () => {
+    const post = await createPost(author, { title: 'Moderated comments', status: 'published' });
+    const comment = await reader
+      .post(`/api/posts/${post.id}/comments`)
+      .send({ body: 'Hidden soon' })
+      .expect(201);
+    await harness.connection
+      .collection('comments')
+      .updateOne({ _id: new Types.ObjectId(comment.body.id) }, { $set: { isHidden: true } });
+
+    const guestView = await newAgent(harness)
+      .get(`/api/posts/${post.id}/comments`)
+      .expect(200);
+    expect(guestView.body.data).toEqual([]);
+    expect(guestView.body.meta.total).toBe(0);
+
+    const authorView = await reader.get(`/api/posts/${post.id}/comments`).expect(200);
+    expect(authorView.body.data.map((row: { id: string }) => row.id)).toEqual([
+      comment.body.id,
+    ]);
+  });
 });
 
 describe('likes (BLG-06)', () => {
@@ -280,6 +334,22 @@ describe('likes (BLG-06)', () => {
 
     const again = await reader.delete(`/api/posts/${postId}/like`).expect(404);
     expect(again.body.error).toBe('NOT_FOUND');
+  });
+
+  it('tells each viewer whether they already like the post (BLG-06)', async () => {
+    const guest = newAgent(harness);
+    const post = await createPost(author, { title: 'Liked state', status: 'published' });
+
+    const before = await guest.get(`/api/posts/${post.id}`).expect(200);
+    expect(before.body).toMatchObject({ likedByViewer: false, likeCount: 0 });
+
+    await reader.post(`/api/posts/${post.id}/like`).expect(201);
+
+    const asLiker = await reader.get(`/api/posts/${post.id}`).expect(200);
+    expect(asLiker.body).toMatchObject({ likedByViewer: true, likeCount: 1 });
+
+    const asGuest = await guest.get(`/api/posts/${post.id}`).expect(200);
+    expect(asGuest.body).toMatchObject({ likedByViewer: false, likeCount: 1 });
   });
 });
 

@@ -6,6 +6,7 @@ One entry per prompt or per conversation that materially contributed to the proj
 
 Date: YYYY-MM-DD
 Student: <full name>
+Tool: <AI tool and model, e.g. Claude Code (Claude Opus 5.5)>
 Related Requirement: <requirement ID, e.g. FLT-22; use "M1 planning" only for non-code work>
 
 Prompt:
@@ -867,3 +868,14 @@ How should I run the final P5 cross-app visual, responsive and accessibility QA 
 
 How the output was used:
 Ran a Playwright sweep of 29 routes across four roles, three widths and both themes, plus scripted DoD checks: the 409 "reserved before, deactivate instead" delete guard, Available / Booked · HB-REF / Held / Blocked on /moderator/hotel/availability, FavouriteToggle persisting on /hotels/[id] and /itineraries/public/[id], and a valid %PDF itinerary download. All routes had zero horizontal overflow; the fixes target the Axe findings. The app-shell account menu, FavouriteToggle and public copy-link button now include their visible text in their accessible names (WCAG 2.5.3); the shared KiboDropzone moves its hidden file input out of the role="button" and takes its name from its visible content; the Held legend hint drops opacity-90 to reach 4.5:1 contrast; the shared Table scroller is keyboard-focusable; and plain moderator blocks no longer read "Blocked / blocked". Updated the affected Vitest and Playwright selectors and verified typecheck, lint, 424 unit tests, build, the theme-a11y and auth Playwright specs, and a clean re-sweep.
+
+Date: 2026-12-11
+Student: Sayed
+Tool: Claude Code (Claude Opus 5.5) orchestrating OpenCode workers (DeepSeek V4.1 Flash)
+Related Requirement: GEN-05, BLG-05, BLG-06, HTL-23, GEN-02, ACC-17
+
+Prompt:
+Check and audit the whole project against the project description and Requirements.xlsx, orchestrating per-module audit workers, and make the project fully compliant with the requirements.
+
+How the output was used:
+Eight read-only workers audited ACC, FLT, HTL, PAY, ITN, BLG, GEN and endpoints/bonus/structure clause by clause; every candidate gap was re-checked by hand. Fixed: paged post comments with a new GET /api/posts/:id/comments (GEN-05), likedByViewer on the post detail (BLG-06), date-based hotel completion (HTL-23), field-level errors on the admin direct-moderation form and the public itinerary search (GEN-02), travel-date filtering of the admin bookings list (ACC-17), and documented SEED_RESET_ADMIN and the dev SMTP test inbox. Reviewed every diff, regenerated the OpenAPI contract and ran backend lint, build, unit and E2E plus frontend typecheck, lint, Vitest and build. Findings are in docs/audit/requirements-audit-2026-12-11-pass2.md.

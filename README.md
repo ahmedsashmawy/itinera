@@ -43,7 +43,7 @@ npm run seed                       # idempotent reference data + admin + demo ca
 npm run start:dev                  # API at http://localhost:3000/api, Swagger at /api/docs
 ```
 
-All 26 backend environment variables live in [`.env.example`](.env.example). Notice `CORS_ORIGIN=http://localhost:3001,http://localhost:3000` allows both Swagger and the local Next.js origin.
+All 27 backend environment variables live in [`.env.example`](.env.example). Notice `CORS_ORIGIN=http://localhost:3001,http://localhost:3000` allows both Swagger and the local Next.js origin.
 
 ### 2. Start the Frontend (`http://localhost:3001`)
 

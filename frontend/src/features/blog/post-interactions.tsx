@@ -7,10 +7,11 @@ import { HeartIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { CopyButton } from "@/components/shared/copy-button";
+import { PaginationBar } from "@/components/shared/pagination-bar";
 import { Button } from "@/components/ui/button";
 import { ReportContentButton } from "@/features/reports/report-content-button";
 import { apiFetch } from "@/lib/api/client";
-import { ApiRequestError } from "@/lib/api/types";
+import { ApiRequestError, type PagedResponse } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatInTimeZone } from "@/lib/format/dates";
 import { CommentForm } from "./comment-form";
@@ -32,9 +33,12 @@ function InteractionPanel({ post }: { post: PostDetail }) {
   const router = useRouter();
   const cache = useQueryClient();
   const key = ["blog-interactions", post.id, user?.id ?? null] as const;
+  const commentsKey = ["blog-comments", post.id, user?.id ?? null] as const;
   const postPath = `/blog/${encodeURIComponent(post.id)}`;
   const apiPath = `/api/posts/${encodeURIComponent(post.id)}`;
-  const [liked, setLiked] = useState<boolean | null>(null);
+  // BLG-06: null until the viewer toggles; until then the cookie-aware detail says.
+  const [likedOverride, setLiked] = useState<boolean | null>(null);
+  const [commentPage, setCommentPage] = useState(1);
   const [editing, setEditing] = useState<string | null>(null);
   const [removal, setRemoval] = useState<Removal | null>(null);
   const [notice, setNotice] = useState("");
@@ -48,6 +52,22 @@ function InteractionPanel({ post }: { post: PostDetail }) {
     retry: false,
   });
   const data = detail.data;
+  const liked = likedOverride ?? data.likedByViewer ?? null;
+  // GEN-05/BLG-05: page 1 is inlined in the detail; later pages load on demand.
+  const commentPages = useQuery({
+    queryKey: [...commentsKey, commentPage],
+    queryFn: ({ signal }) =>
+      apiFetch<PagedResponse<PostComment>>(
+        `${apiPath}/comments?page=${commentPage}`,
+        { signal, cache: "no-store" },
+      ),
+    enabled: commentPage > 1,
+    retry: false,
+  });
+  const comments =
+    commentPage === 1 ? data.comments : (commentPages.data?.data ?? []);
+  // The visible comment total is a constant across pages; only the page moves.
+  const commentsMeta = { ...data.commentsMeta, page: commentPage };
   const owner = Boolean(user && user.id === data.author.id);
   const shareUrl =
     typeof window === "undefined"
@@ -116,6 +136,7 @@ function InteractionPanel({ post }: { post: PostDetail }) {
             comments: previous.comments.filter((item) => item.id !== target.id),
           },
       );
+      void cache.invalidateQueries({ queryKey: commentsKey });
       void detail.refetch();
     },
     onError: (error) => {
@@ -126,19 +147,41 @@ function InteractionPanel({ post }: { post: PostDetail }) {
 
   async function saved(comment: PostComment) {
     setEditing(null);
+    const isNew =
+      !data.comments.some((item) => item.id === comment.id) &&
+      !(commentPages.data?.data ?? []).some((item) => item.id === comment.id);
     await cache.cancelQueries({ queryKey: key });
     cache.setQueryData<PostDetail>(key, (previous) => {
       if (!previous) return previous;
-      const exists = previous.comments.some((item) => item.id === comment.id);
+      if (!isNew) {
+        return {
+          ...previous,
+          comments: previous.comments.map((item) =>
+            item.id === comment.id ? comment : item,
+          ),
+        };
+      }
+      const total = previous.commentsMeta.total + 1;
       return {
         ...previous,
-        comments: exists
-          ? previous.comments.map((item) =>
-              item.id === comment.id ? comment : item,
-            )
-          : [...previous.comments, comment],
+        // GEN-05: page 1 never holds more than 10 rows.
+        comments:
+          previous.comments.length < previous.commentsMeta.limit
+            ? [...previous.comments, comment]
+            : previous.comments,
+        commentsMeta: {
+          ...previous.commentsMeta,
+          total,
+          totalPages: Math.ceil(total / previous.commentsMeta.limit),
+        },
       };
     });
+    if (isNew) {
+      // BLG-05: comments are oldest first, so a new one lands on the last page.
+      const limit = data.commentsMeta.limit || 10;
+      setCommentPage(Math.max(1, Math.ceil((data.commentsMeta.total + 1) / limit)));
+    }
+    void cache.invalidateQueries({ queryKey: commentsKey });
     void detail.refetch();
   }
 
@@ -208,13 +251,21 @@ function InteractionPanel({ post }: { post: PostDetail }) {
           id={`comments-${post.id}`}
           className="font-display text-2xl font-semibold"
         >
-          Comments ({data.comments.length})
+          Comments ({commentsMeta.total})
         </h2>
-        {data.comments.length === 0 ? (
+        {commentPage > 1 && commentPages.isPending ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading comments…
+          </p>
+        ) : commentPage > 1 && commentPages.isError ? (
+          <p role="alert" className="text-sm text-status-danger">
+            We couldn’t load page {commentPage} of the comments.
+          </p>
+        ) : comments.length === 0 ? (
           <p className="text-sm text-muted-foreground">No comments yet.</p>
         ) : (
           <ol className="divide-y divide-border">
-            {data.comments.map((comment) => (
+            {comments.map((comment) => (
               <li key={comment.id} className="min-w-0 space-y-2 py-4">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span className="break-words font-semibold [overflow-wrap:anywhere]">
@@ -284,6 +335,7 @@ function InteractionPanel({ post }: { post: PostDetail }) {
             ))}
           </ol>
         )}
+        <PaginationBar meta={commentsMeta} onPageChange={setCommentPage} />
         <CommentForm postId={post.id} onSaved={saved} />
       </section>
       <ConfirmDialog
