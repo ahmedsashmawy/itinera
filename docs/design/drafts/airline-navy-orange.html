@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Draft: Airline palette (navy and booking orange)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;600;700&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+  :root {
+    --background: #F8FAFC; --card: #FFFFFF; --surface-subtle: #EEF2F7; --foreground: #0F172A; --muted-foreground: #475569;
+    --border: #DCE3EC; --input: #64748B; --primary: #1E3A8A; --primary-hover: #1E40AF; --on-primary: #FFFFFF;
+    --accent: #EA580C; --accent-hover: #F97316; --on-accent: #000000;
+    --hero: #1E3A8A; --hero-deep: #172F70; --hero-ink: #FFFFFF; --hero-muted: #BFDBFE;
+    --route: #EA580C; --route-on-dark: #FB923C; --stub: #F8FAFC; --ring: #1E3A8A; --shadow: rgba(15, 23, 42, 0.12);
+    --placeholder: #E2E8F0; --placeholder-ink: #475569;
+    --status-pending-bg: #FEF3C7; --status-pending-fg: #92400E; --status-pending-border: #FCD34D;
+    --radius-card: 16px; --radius-field: 12px;
+    --font-display: 'Schibsted Grotesk', system-ui, sans-serif;
+    --font-sans: 'Onest', system-ui, sans-serif; --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    color-scheme: light;
+  }
+  :root.dark {
+    --background: #0F172A; --card: #111827; --surface-subtle: #1A2333; --foreground: #F8FAFC; --muted-foreground: #CBD5E1;
+    --border: #2A3648; --input: #64748B; --primary: #60A5FA; --primary-hover: #93C5FD; --on-primary: #0F172A;
+    --accent: #FB923C; --accent-hover: #FDBA74; --on-accent: #0F172A;
+    --hero: #1E3A8A; --hero-deep: #172F70; --hero-ink: #F8FAFC; --hero-muted: #BFDBFE;
+    --route: #FB923C; --route-on-dark: #FB923C; --stub: #172033; --ring: #60A5FA; --shadow: rgba(0, 0, 0, 0.5);
+    --placeholder: #1E293B; --placeholder-ink: #CBD5E1;
+    --status-pending-bg: #3B2A0B; --status-pending-fg: #FCD34D; --status-pending-border: #78530F;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { scrollbar-color: var(--input) var(--background); }
+  body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 16px; line-height: 1.5; caret-color: var(--accent); }
+  ::selection { background: var(--primary); color: var(--on-primary); }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  a { color: inherit; text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  button { font: inherit; cursor: pointer; transition: background-color 150ms var(--ease-out), transform 150ms var(--ease-out); }
+  button:active { transform: scale(0.98); }
+
+  .site-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 24px; background: var(--card); border-bottom: 1px solid var(--border); }
+  .brand { font-family: var(--font-display); font-weight: 700; color: var(--primary); display: inline-flex; align-items: center; gap: 8px; font-size: 18px; }
+  .site-nav { display: flex; gap: 20px; align-items: center; font-size: 15px; color: var(--muted-foreground); }
+  .btn-outline { border: 1px solid var(--primary); color: var(--primary); border-radius: 999px; padding: 7px 16px; font-weight: 500; }
+  .btn-outline:hover { background: var(--surface-subtle); text-decoration: none; }
+  .btn-accent { background: var(--accent); color: var(--on-accent); border: 0; font-weight: 600; border-radius: 999px; }
+  .btn-accent:hover { background: var(--accent-hover); }
+
+  /* Hero */
+  .hero { position: relative; background: var(--hero); color: var(--hero-ink); overflow: hidden; }
+  .hero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero-copy { position: relative; max-width: 1120px; margin: 0 auto; padding: 56px 24px 104px; }
+  .hero-copy h1 { margin: 0; font-size: clamp(2.125rem, 4.5vw, 3.5rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; max-width: 16ch; }
+  .hero-copy p { margin: 14px 0 0; color: var(--hero-muted); font-size: 17px; max-width: 46ch; }
+  .art-mobile { display: none; }
+
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* Hold banner (home) */
+  .hold-banner { position: relative; z-index: 1; margin-top: -72px; margin-bottom: 12px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--status-pending-bg); color: var(--foreground); border: 1px solid var(--status-pending-border); border-radius: 14px; padding: 10px 12px 10px 16px; }
+  .hold-banner .clock { color: var(--status-pending-fg); display: inline-flex; }
+  .hold-banner p { margin: 0; flex: 1; min-width: 220px; font-size: 15px; }
+  .hold-banner strong { color: var(--status-pending-fg); font-weight: 600; }
+  .hold-banner a { color: var(--status-pending-fg); font-weight: 600; border: 1px solid currentColor; border-radius: 999px; padding: 6px 14px; white-space: nowrap; }
+
+  /* Booking panel */
+  .booking-panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: 0 12px 32px var(--shadow); }
+  .tabs { display: flex; gap: 4px; padding: 0 12px; border-bottom: 1px solid var(--border); }
+  .tabs [role="tab"] { position: relative; display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; padding: 16px 14px; font-size: 15px; font-weight: 500; color: var(--muted-foreground); }
+  .tabs [role="tab"]:hover { color: var(--foreground); }
+  .tabs [role="tab"][aria-selected="true"] { color: var(--primary); font-weight: 600; }
+  .tabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 0; border-top: 2px dashed var(--route); }
+  .tabs [role="tab"][aria-selected="true"]::before { content: ""; position: absolute; right: 10px; bottom: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--route); }
+  .panel-body { padding: 18px 20px 20px; }
+  .panel-body[hidden] { display: none; }
+  .trip-type { display: flex; gap: 8px; margin-bottom: 14px; }
+  .trip-type button { font-size: 14px; border-radius: 999px; padding: 6px 14px; border: 1px solid var(--input); background: transparent; color: var(--muted-foreground); }
+  .trip-type button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .grid-search { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1.3fr); gap: 8px; align-items: stretch; }
+  .grid-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(200px, auto); gap: 8px; margin-top: 8px; align-items: stretch; }
+  .hotel-row1 { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.3fr); }
+  .field { display: block; border: 1px solid var(--input); border-radius: var(--radius-field); padding: 8px 12px; background: var(--card); min-width: 0; }
+  .field > span, .field legend { display: block; font-size: 13px; color: var(--muted-foreground); padding: 0; }
+  .field input, .field select { width: 100%; border: 0; padding: 2px 0 0; background: transparent; color: var(--foreground); font: inherit; font-size: 16px; min-width: 0; }
+  .field input:focus, .field select:focus { outline: none; }
+  .field:focus-within { outline: 2px solid var(--ring); outline-offset: 1px; }
+  fieldset.field { margin: 0; min-inline-size: 0; }
+  .field legend { float: left; width: 100%; }
+  .field legend + * { clear: both; }
+  .dates { display: flex; align-items: center; gap: 6px; }
+  .dates input { flex: 1; }
+  .swap { align-self: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--input); background: var(--card); color: var(--primary); display: grid; place-items: center; }
+  .swap:hover { background: var(--surface-subtle); }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper button { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--input); background: transparent; color: var(--foreground); display: grid; place-items: center; }
+  .stepper output { min-width: 3ch; font-size: 16px; }
+  .search-btn { min-height: 56px; padding: 0 24px; font-size: 16px; }
+
+  /* Screen divider between the two draft screens */
+  .screen-label { display: flex; align-items: center; gap: 12px; margin: 56px 0 20px; color: var(--muted-foreground); font-size: 14px; }
+  .screen-label::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
+
+  /* Booking page */
+  .page-title { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 4px; }
+  .page-sub { margin: 0 0 18px; color: var(--muted-foreground); }
+  .boarding-pass { display: grid; grid-template-columns: minmax(0, 1fr) 248px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; }
+  .bp-main { padding: 20px 22px; min-width: 0; }
+  .bp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: var(--muted-foreground); }
+  .bp-head .mono { color: var(--foreground); }
+  .status { border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; background: var(--status-pending-bg); color: var(--status-pending-fg); }
+  .legs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; margin-top: 18px; }
+  .code { margin: 0; font-size: 34px; line-height: 1; }
+  .sub { margin: 6px 0 0; font-size: 14px; color: var(--muted-foreground); }
+  .arrive { text-align: right; }
+  .flight-line { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; color: var(--muted-foreground); white-space: nowrap; }
+  .flight-line .track { position: relative; width: 100%; height: 10px; }
+  .flight-line .track::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 0; border-top: 2px dashed var(--route); }
+  .flight-line .track::after { content: ""; position: absolute; right: -2px; top: 0; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--route); background: var(--card); }
+  .facts { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 18px; font-size: 14px; color: var(--muted-foreground); }
+  .facts b { color: var(--foreground); font-weight: 500; }
+  .bp-stub { position: relative; border-left: 2px dashed var(--border); background: var(--stub); padding: 20px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+  .timer { margin: 0; font-size: 32px; color: var(--status-pending-fg); line-height: 1.1; }
+  .total { margin: 0; font-size: 14px; color: var(--muted-foreground); }
+  .total .mono { color: var(--foreground); font-size: 18px; }
+  .pay-btn { height: 48px; font-size: 16px; }
+  .ghost-btn { background: none; border: 0; color: var(--muted-foreground); font-size: 14px; padding: 6px; text-decoration: underline; text-underline-offset: 3px; }
+  .ghost-btn:hover { color: var(--foreground); }
+
+  /* Itinerary day strip: the differentiator */
+  .trip-strip { margin-top: 12px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 16px 20px 18px; }
+  .trip-strip header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .trip-strip h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .trip-strip header a { color: var(--primary); font-weight: 500; font-size: 15px; }
+  .days { list-style: none; margin: 16px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; }
+  .days::before { content: ""; position: absolute; left: 10%; right: 10%; top: 11px; height: 0; border-top: 2px dashed var(--route); }
+  .days li { position: relative; text-align: center; font-size: 13px; color: var(--muted-foreground); }
+  .days .dot { display: block; width: 24px; height: 24px; margin: 0 auto 6px; border-radius: 50%; background: var(--card); border: 2px solid var(--input); }
+  .days .current .dot { border-color: var(--route); background: var(--route); color: var(--on-accent); display: grid; place-items: center; }
+  .days .current { color: var(--foreground); font-weight: 600; }
+  .days b { display: block; font-weight: 500; color: var(--foreground); }
+
+  /* Destinations */
+  .section-title { font-size: 22px; font-weight: 600; letter-spacing: -0.01em; margin: 48px 0 14px; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-bottom: 64px; }
+  .dest { background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .dest .photo-slot { aspect-ratio: 16 / 9; background: var(--placeholder); color: var(--placeholder-ink); display: grid; place-items: center; font-size: 13px; }
+  .dest .body { padding: 12px 14px 14px; }
+  .dest h3 { margin: 0; font-size: 17px; font-weight: 600; }
+  .dest a { display: inline-block; margin-top: 4px; color: var(--primary); font-size: 15px; font-weight: 500; }
+
+
+  /* Booking bar: every field is a picker (JAL browse + Qatar compact bar) */
+  .bar { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.3fr) auto; gap: 8px; align-items: stretch; }
+  .seg { min-width: 0; }
+  .route-seg { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; }
+  .pick { position: relative; min-width: 0; }
+  .trigger { width: 100%; min-height: 60px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; border: 1px solid var(--input); border-radius: var(--radius-field); background: var(--card); color: var(--foreground); padding: 8px 12px; }
+  .trigger:hover { border-color: var(--primary); }
+  .trigger[aria-expanded="true"] { outline: 2px solid var(--ring); outline-offset: 1px; }
+  .t-label { font-size: 13px; color: var(--muted-foreground); }
+  .t-value { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-value b { font-weight: 500; }
+  .pop { position: absolute; z-index: 20; top: calc(100% + 8px); left: 0; background: var(--card); color: var(--foreground); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 16px 40px var(--shadow); padding: 14px; transform-origin: top left; animation: pop-in 160ms var(--ease-out); }
+  @keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+  .pop-airport { width: 380px; }
+  .pop-dates { width: 640px; }
+  .pop-pax { width: 340px; right: 0; left: auto; transform-origin: top right; }
+  .pop-search { width: 100%; border: 1px solid var(--input); border-radius: 10px; padding: 10px 12px; font: inherit; background: var(--card); color: var(--foreground); }
+  .pop-sub { margin: 12px 0 6px; font-size: 13px; color: var(--muted-foreground); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--border); background: var(--surface-subtle); color: var(--foreground); border-radius: 999px; padding: 4px 10px; font-size: 14px; }
+  .chip:hover { border-color: var(--primary); }
+  .region-tabs { display: flex; gap: 4px; margin-top: 12px; border-bottom: 1px solid var(--border); }
+  .region-tabs button { background: none; border: 0; padding: 8px 10px; font-size: 14px; color: var(--muted-foreground); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .region-tabs button[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--route); font-weight: 600; }
+  .options { list-style: none; margin: 6px 0 0; padding: 0; max-height: 236px; overflow-y: auto; }
+  .options li { display: grid; grid-template-columns: 48px 1fr; gap: 2px 10px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+  .options li .mono { grid-row: span 2; align-self: center; font-size: 15px; color: var(--primary); }
+  .options li small { color: var(--muted-foreground); font-size: 13px; }
+  .options li[aria-selected="true"], .options li:hover { background: var(--surface-subtle); }
+  .options .empty { display: block; color: var(--muted-foreground); cursor: default; }
+  .cal-head { display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--muted-foreground); }
+  .icon-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); color: var(--foreground); font-size: 18px; }
+  .icon-btn:disabled { opacity: 0.4; cursor: default; }
+  .cal-months { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 8px; }
+  .cal-months h3 { margin: 0 0 8px; text-align: center; font-size: 15px; font-weight: 600; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px 0; text-align: center; font-size: 14px; }
+  .cal-grid .dow { font-size: 12px; color: var(--muted-foreground); padding-bottom: 4px; }
+  .cal-grid button { height: 38px; border: 0; background: none; color: var(--foreground); border-radius: 0; font-variant-numeric: tabular-nums; }
+  .cal-grid button:disabled { color: var(--muted-foreground); opacity: 0.45; cursor: default; }
+  .cal-grid button.in-range { background: var(--surface-subtle); }
+  .cal-grid button.edge { background: var(--primary); color: var(--on-primary); border-radius: 999px; font-weight: 600; }
+  .cal-grid button.today { text-decoration: underline; text-underline-offset: 4px; }
+  .pop-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
+  .foot-actions { display: flex; gap: 8px; align-items: center; }
+  .muted { color: var(--muted-foreground); }
+  .btn-primary { background: var(--primary); color: var(--on-primary); border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 600; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .pax-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .pax-row b { display: block; font-weight: 600; font-size: 15px; }
+  .pax-row small { color: var(--muted-foreground); font-size: 13px; }
+  .stepper button:disabled { opacity: 0.35; cursor: default; }
+  .pax-note { margin: 8px 0 0; font-size: 13px; }
+  .cabins { border: 0; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .cabins legend { font-size: 13px; color: var(--muted-foreground); margin-bottom: 6px; padding: 0; }
+  .cabins label { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; font-size: 14px; cursor: pointer; }
+  .cabins label:has(input:checked) { border-color: var(--primary); background: var(--surface-subtle); font-weight: 600; }
+  .cabins input { accent-color: var(--primary); margin: 0; }
+  @media (max-width: 960px) {
+    .bar { grid-template-columns: 1fr 1fr; }
+    .bar .route-seg, .bar .search-btn { grid-column: 1 / -1; }
+    .pop-dates { width: min(640px, calc(100vw - 48px)); }
+  }
+  @media (max-width: 600px) {
+    .bar { grid-template-columns: 1fr; }
+    .route-seg { grid-template-columns: 1fr; position: relative; }
+    .route-seg .swap { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); z-index: 1; background: var(--card); }
+    .pop { position: fixed; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 85vh; overflow-y: auto; border-radius: 18px 18px 0 0; animation: sheet-in 220ms var(--ease-out); }
+    @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
+    .cal-months { grid-template-columns: 1fr; }
+    .cal-months > div:nth-child(2) { display: none; }
+    .pop::before { content: attr(aria-label); display: block; font-family: var(--font-display); font-weight: 600; font-size: 18px; margin: 0 0 12px; }
+    body.has-pop::after { content: ""; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); z-index: 15; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
+  @media (max-width: 960px) {
+    .grid-search { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    .grid-search .dates-field { grid-column: 1 / -1; }
+    .hotel-row1 { grid-template-columns: 1fr; }
+    .grid-row2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .grid-row2 .search-btn { grid-column: 1 / -1; }
+  }
+  @media (max-width: 720px) {
+    .site-nav a:not(.btn-outline) { display: none; }
+    .boarding-pass { grid-template-columns: 1fr; }
+    .bp-stub { border-left: 0; border-top: 2px dashed var(--border); }
+    .cards { grid-template-columns: 1fr; }
+    .art-desktop { display: none; }
+    .art-mobile { display: block; }
+    .hero-copy { padding: 40px 20px 96px; }
+    .wrap { padding: 0 16px; }
+  }
+  @media (max-width: 480px) {
+    .art-mobile .route { display: none; }
+    .grid-search:not(.hotel-row1) { grid-template-columns: 1fr; position: relative; }
+    .grid-search:not(.hotel-row1) .swap { position: absolute; right: 14px; top: 47px; z-index: 1; background: var(--card); }
+    .grid-search:not(.hotel-row1) > .field:first-child, .grid-search:not(.hotel-row1) > .field:nth-child(3) { padding-right: 60px; }
+    .legs { grid-template-columns: 1fr; gap: 10px; }
+    .arrive { text-align: left; }
+    .flight-line { flex-direction: row; justify-content: flex-start; }
+    .flight-line .track { width: 56px; flex: none; }
+    .days { grid-template-columns: repeat(5, minmax(48px, 1fr)); }
+    .days small { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+    button:active { transform: none; }
+  }
+</style>
+<script>if (new URLSearchParams(location.search).get('theme') === 'dark') document.documentElement.classList.add('dark');</script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 16l20-6-9 11-2-6-9 1z"/></svg>Your brand</a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="#">Flights</a><a href="#">Hotels</a><a href="#">Itineraries</a><a href="#">My bookings</a>
+      <a class="btn-outline" href="#">Sign in</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <svg class="art-desktop" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M0 250 Q300 215 640 238 T1200 222 V300 H0Z" fill="var(--hero-deep)"/>
+        <path d="M720 190 Q900 40 1110 96" fill="none" stroke="var(--route-on-dark)" stroke-width="2" stroke-dasharray="6 8"/>
+        <circle cx="720" cy="190" r="5" fill="var(--route-on-dark)"/>
+        <circle cx="1110" cy="96" r="6" fill="none" stroke="var(--route-on-dark)" stroke-width="2"/>
+      </svg>
+      <svg class="art-mobile" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M0 262 Q120 240 220 254 T400 246 V300 H0Z" fill="var(--hero-deep)"/>
+        <g class="route"><path d="M250 70 Q330 20 384 60" fill="none" stroke="var(--route-on-dark)" stroke-width="2" stroke-dasharray="5 7"/>
+        <circle cx="250" cy="70" r="4" fill="var(--route-on-dark)"/></g>
+      </svg>
+      <div class="hero-copy">
+        <h1 id="hero-title">Your whole trip, one itinerary</h1>
+        <p>Book flights and stays, then plan and budget each day in the same place.</p>
+      </div>
+    </section>
+
+    <div class="wrap">
+      <aside class="hold-banner" aria-label="Seats on hold">
+        <span class="clock"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        <p>Your seats on <span class="mono">CAI</span>–<span class="mono">NRT</span> are held until <strong class="mono">10:52</strong> Cairo time. Pay before then to keep them.</p>
+        <a href="#booking">Pay now</a>
+      </aside>
+
+      <section class="booking-panel" aria-label="Search">
+        <div class="tabs" role="tablist" aria-label="What to search">
+          <button role="tab" id="tab-flights" aria-selected="true" aria-controls="panel-flights" tabindex="0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 16l20-6-9 11-2-6-9 1z"/></svg>Flights</button>
+          <button role="tab" id="tab-hotels" aria-selected="false" aria-controls="panel-hotels" tabindex="-1"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 21V7l9-4 9 4v14M9 21v-6h6v6"/></svg>Hotels</button>
+        </div>
+
+        <form class="panel-body" id="panel-flights" role="tabpanel" aria-labelledby="tab-flights" onsubmit="return false">
+          <div class="trip-type" role="group" aria-label="Trip type">
+            <button type="button" aria-pressed="true" data-trip="return">Return</button>
+            <button type="button" aria-pressed="false" data-trip="oneway">One way</button>
+          </div>
+          <div class="bar">
+            <div class="seg route-seg">
+              <div class="pick" data-pop="pop-from">
+                <button type="button" class="trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-from" id="trg-from">
+                  <span class="t-label">From</span><span class="t-value"><b class="mono" data-code>CAI</b> <span data-city>Cairo</span></span>
+                </button>
+                <div class="pop pop-airport" id="pop-from" role="dialog" aria-label="Choose departure airport" hidden></div>
+              </div>
+              <button type="button" class="swap" id="swap" aria-label="Swap origin and destination"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button>
+              <div class="pick" data-pop="pop-to">
+                <button type="button" class="trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-to" id="trg-to">
+                  <span class="t-label">To</span><span class="t-value"><b class="mono" data-code>NRT</b> <span data-city>Tokyo</span></span>
+                </button>
+                <div class="pop pop-airport" id="pop-to" role="dialog" aria-label="Choose arrival airport" hidden></div>
+              </div>
+            </div>
+            <div class="seg pick" data-pop="pop-dates">
+              <button type="button" class="trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-dates" id="trg-dates">
+                <span class="t-label">Depart – Return</span><span class="t-value" id="dates-value">Fri 12 Mar – Fri 26 Mar</span>
+              </button>
+              <div class="pop pop-dates" id="pop-dates" role="dialog" aria-label="Choose travel dates" hidden>
+                <div class="cal-head"><button type="button" class="icon-btn" id="cal-prev" aria-label="Previous month">‹</button><span id="cal-hint">Choose your departure date</span><button type="button" class="icon-btn" id="cal-next" aria-label="Next month">›</button></div>
+                <div class="cal-months" id="cal-months"></div>
+                <div class="pop-foot"><span id="cal-summary" class="muted"></span><span class="foot-actions"><button type="button" class="ghost-btn" id="cal-reset">Reset</button><button type="button" class="btn-primary" data-close>Done</button></span></div>
+              </div>
+            </div>
+            <div class="seg pick" data-pop="pop-pax">
+              <button type="button" class="trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-pax" id="trg-pax">
+                <span class="t-label">Travellers and cabin</span><span class="t-value" id="pax-value">2 adults · Economy</span>
+              </button>
+              <div class="pop pop-pax" id="pop-pax" role="dialog" aria-label="Travellers and cabin" hidden>
+                <div class="pax-row"><div><b>Adults</b><small>12 and over</small></div><div class="stepper" data-pax="adult"><button type="button" aria-label="Fewer adults" data-d="-1">−</button><output>2</output><button type="button" aria-label="More adults" data-d="1">+</button></div></div>
+                <div class="pax-row"><div><b>Children</b><small>2 to 11</small></div><div class="stepper" data-pax="child"><button type="button" aria-label="Fewer children" data-d="-1">−</button><output>0</output><button type="button" aria-label="More children" data-d="1">+</button></div></div>
+                <div class="pax-row"><div><b>Infants</b><small>Under 2, on an adult's lap</small></div><div class="stepper" data-pax="infant"><button type="button" aria-label="Fewer infants" data-d="-1">−</button><output>0</output><button type="button" aria-label="More infants" data-d="1">+</button></div></div>
+                <p class="pax-note muted" id="pax-note">Up to 9 travellers per booking.</p>
+                <fieldset class="cabins"><legend>Cabin</legend>
+                  <label><input type="radio" name="cabin" value="Economy" checked> Economy</label>
+                  <label><input type="radio" name="cabin" value="Premium economy"> Premium economy</label>
+                  <label><input type="radio" name="cabin" value="Business"> Business</label>
+                  <label><input type="radio" name="cabin" value="First"> First</label>
+                </fieldset>
+                <div class="pop-foot"><span></span><button type="button" class="btn-primary" data-close>Done</button></div>
+              </div>
+            </div>
+            <button class="btn-accent search-btn" type="submit">Search flights</button>
+          </div>
+        </form>
+
+        <form class="panel-body" id="panel-hotels" role="tabpanel" aria-labelledby="tab-hotels" hidden onsubmit="return false">
+          <div class="grid-search hotel-row1">
+            <label class="field"><span>City or hotel</span><input value="Tokyo"></label>
+            <fieldset class="field dates-field"><legend>Check-in – check-out</legend>
+              <div class="dates"><input type="date" aria-label="Check-in" value="2027-03-13"><span aria-hidden="true">–</span><input type="date" aria-label="Check-out" value="2027-03-20"></div>
+            </fieldset>
+          </div>
+          <div class="grid-row2">
+            <label class="field"><span>Guests</span><select><option>2 guests</option><option>1 guest</option><option>3 guests</option></select></label>
+            <label class="field"><span>Rooms</span><select><option>1 room</option><option>2 rooms</option></select></label>
+            <button class="btn-accent search-btn" type="submit">Search hotels</button>
+          </div>
+        </form>
+      </section>
+
+      <h2 class="section-title">Where to next</h2>
+      <div class="cards" style="padding-bottom:0">
+        <article class="dest"><div class="photo-slot" role="img" aria-label="Kyoto temple in spring">Licensed photo: Kyoto</div><div class="body"><h3>Kyoto in spring</h3><a href="#">7-day itinerary</a></div></article>
+        <article class="dest"><div class="photo-slot" role="img" aria-label="Doha skyline at dusk">Licensed photo: Doha</div><div class="body"><h3>Doha stopover</h3><a href="#">Flights from <span class="mono">$412</span></a></div></article>
+        <article class="dest"><div class="photo-slot" role="img" aria-label="Singapore hawker centre">Licensed photo: Singapore</div><div class="body"><h3>Singapore food trail</h3><a href="#">Read the story</a></div></article>
+      </div>
+
+      <p class="screen-label">Next screen: booking page</p>
+
+      <section id="booking" aria-labelledby="booking-title" style="padding-bottom:64px">
+        <h2 class="page-title" id="booking-title">Cairo to Tokyo</h2>
+        <p class="page-sub">Booking <span class="mono">TRV-8K2Q4M</span> · 2 travellers</p>
+
+        <article class="boarding-pass" aria-label="Flight MR 204">
+          <div class="bp-main">
+            <div class="bp-head"><span>Flight <span class="mono">MR 204</span> · Economy</span><span class="status">Pending payment</span></div>
+            <div class="legs">
+              <div><p class="code mono">CAI</p><p class="sub">Cairo · <span class="mono">09:40</span> EET · Fri 12 Mar</p></div>
+              <div class="flight-line"><span class="track" aria-hidden="true"></span><span>13h 05m nonstop</span></div>
+              <div class="arrive"><p class="code mono">NRT</p><p class="sub">Tokyo · <span class="mono">06:45</span> JST · Sat 13 Mar</p></div>
+            </div>
+            <div class="facts"><span>Seats <b class="mono">23A 23B</b></span><span>Bags <b>1 checked each</b></span></div>
+          </div>
+          <div class="bp-stub">
+            <p class="total" style="margin:0">Seats held for</p>
+            <p class="timer mono" aria-hidden="true" id="timer">07:42</p>
+            <p class="sr-only" aria-live="polite" id="timer-announce">Seats held for 7 minutes.</p>
+            <p class="total">Released at <span class="mono">10:52</span> EET if unpaid</p>
+            <p class="total">Total <span class="mono">$1,284.00</span></p>
+            <button class="btn-accent pay-btn" type="button">Pay <span class="mono">$1,284.00</span></button>
+            <button class="ghost-btn" type="button">Release seats</button>
+          </div>
+        </article>
+
+        <section class="trip-strip" aria-labelledby="trip-title">
+          <header><h2 id="trip-title">Part of “Japan in spring”</h2><a href="#">Open itinerary</a></header>
+          <ol class="days">
+            <li class="current"><span class="dot" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M2 16l20-6-9 11-2-6-9 1z"/></svg></span>Day 1<b>Arrive Tokyo</b><small>This flight</small></li>
+            <li><span class="dot" aria-hidden="true"></span>Day 2<b>Asakusa</b></li>
+            <li><span class="dot" aria-hidden="true"></span>Day 3<b>Hakone</b></li>
+            <li><span class="dot" aria-hidden="true"></span>Day 4<b>Kyoto</b></li>
+            <li><span class="dot" aria-hidden="true"></span>Day 5<b>Nara</b></li>
+          </ol>
+        </section>
+      </section>
+    </div>
+  </main>
+
+<script>
+  // Tabs: roving tabindex + arrow keys
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function selectTab(t) {
+    tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = !on; });
+    t.focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(t));
+    t.addEventListener('keydown', e => {
+      const n = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (n) { e.preventDefault(); selectTab(tabs[(i + n + tabs.length) % tabs.length]); }
+      if (e.key === 'Home') { e.preventDefault(); selectTab(tabs[0]); }
+      if (e.key === 'End') { e.preventDefault(); selectTab(tabs[tabs.length - 1]); }
+    });
+  });
+  // ---- Pickers: one open at a time, Esc / outside click closes, focus returns to the trigger
+  let openPop = null;
+  function closePop(restore = true) {
+    if (!openPop) return;
+    const trg = document.querySelector(`[aria-controls="${openPop.id}"]`);
+    openPop.hidden = true; trg.setAttribute('aria-expanded', 'false'); document.body.classList.remove('has-pop');
+    if (restore) trg.focus();
+    openPop = null;
+  }
+  function openPopById(id) {
+    closePop(false);
+    const pop = document.getElementById(id), trg = document.querySelector(`[aria-controls="${id}"]`);
+    pop.hidden = false; trg.setAttribute('aria-expanded', 'true'); openPop = pop; document.body.classList.add('has-pop');
+    if (pop.classList.contains('pop-airport')) renderAirport(pop); else if (id === 'pop-dates') renderCal();
+    (pop.querySelector('input.pop-search, .edge, input:checked, button') || pop).focus();
+  }
+  document.querySelectorAll('.trigger').forEach(t => t.addEventListener('click', () => {
+    const id = t.getAttribute('aria-controls'); openPop && openPop.id === id ? closePop() : openPopById(id);
+  }));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && openPop) { e.preventDefault(); closePop(); } });
+  document.addEventListener('pointerdown', e => { if (openPop && !e.target.closest('.pick')) closePop(false); });
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closePop()));
+
+  // ---- Airport picker: type-ahead + recent + browse by region (JAL)
+  const AIRPORTS = [
+    ['CAI','Cairo','Cairo International','Middle East and Africa'],['HBE','Alexandria','Borg El Arab','Middle East and Africa'],
+    ['DOH','Doha','Hamad International','Middle East and Africa'],['DXB','Dubai','Dubai International','Middle East and Africa'],
+    ['RUH','Riyadh','King Khalid International','Middle East and Africa'],['NBO','Nairobi','Jomo Kenyatta','Middle East and Africa'],
+    ['NRT','Tokyo','Narita International','Asia and Oceania'],['HND','Tokyo','Haneda','Asia and Oceania'],
+    ['KIX','Osaka','Kansai International','Asia and Oceania'],['SIN','Singapore','Changi','Asia and Oceania'],['SYD','Sydney','Kingsford Smith','Asia and Oceania'],
+    ['LHR','London','Heathrow','Europe'],['CDG','Paris','Charles de Gaulle','Europe'],['FCO','Rome','Fiumicino','Europe'],['IST','Istanbul','Istanbul Airport','Europe'],
+    ['JFK','New York','John F. Kennedy','Americas'],['YYZ','Toronto','Pearson','Americas'],['GRU','São Paulo','Guarulhos','Americas'],
+  ];
+  const REGIONS = ['All','Middle East and Africa','Asia and Oceania','Europe','Americas'];
+  const RECENT = ['CAI','DOH','NRT'];
+  const state = { region: { 'pop-from': 'All', 'pop-to': 'All' }, q: { 'pop-from': '', 'pop-to': '' } };
+  function renderAirport(pop) {
+    const id = pop.id, q = state.q[id].toLowerCase(), reg = state.region[id];
+    const list = AIRPORTS.filter(a => (q ? (a[0] + ' ' + a[1] + ' ' + a[2]).toLowerCase().includes(q) : reg === 'All' || a[3] === reg));
+    const lid = id + '-list';
+    pop.innerHTML = `
+      <input class="pop-search" type="search" role="combobox" aria-expanded="true" aria-controls="${lid}" aria-autocomplete="list" placeholder="Search city or airport (optional)" value="${state.q[id]}">
+      ${q ? '' : `<p class="pop-sub">Recent</p><div class="chips">${RECENT.map(c => { const a = AIRPORTS.find(x => x[0] === c); return `<button type="button" class="chip" data-code="${c}">${a[1]} <span class="mono">${c}</span></button>`; }).join('')}</div>
+      <div class="region-tabs" role="tablist" aria-label="Browse by region">${REGIONS.map(r => `<button type="button" role="tab" aria-selected="${r === reg}" data-region="${r}">${r === 'Middle East and Africa' ? 'Middle East' : r === 'Asia and Oceania' ? 'Asia' : r}</button>`).join('')}</div>`}
+      <ul class="options" id="${lid}" role="listbox" aria-label="Airports">${list.length ? list.map((a, i) => `<li role="option" id="${lid}-${i}" aria-selected="${i === 0}" data-code="${a[0]}"><span class="mono">${a[0]}</span><span>${a[1]}</span><small>${a[2]}</small></li>`).join('') : '<li class="empty">No airports match. Try a city name.</li>'}</ul>`;
+    const input = pop.querySelector('.pop-search');
+    input.addEventListener('input', () => { state.q[id] = input.value; const pos = input.selectionStart; renderAirport(pop); const n = pop.querySelector('.pop-search'); n.focus(); n.setSelectionRange(pos, pos); });
+    input.addEventListener('keydown', e => {
+      const opts = [...pop.querySelectorAll('[role="option"]')]; let i = opts.findIndex(o => o.getAttribute('aria-selected') === 'true');
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); i = (i + (e.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length; opts.forEach((o, j) => o.setAttribute('aria-selected', j === i)); opts[i].scrollIntoView({ block: 'nearest' }); input.setAttribute('aria-activedescendant', opts[i].id); }
+      if (e.key === 'Enter' && opts[i]) { e.preventDefault(); choose(id, opts[i].dataset.code); }
+    });
+    pop.querySelectorAll('[data-region]').forEach(b => b.addEventListener('click', () => { state.region[id] = b.dataset.region; renderAirport(pop); pop.querySelector(`[data-region="${b.dataset.region}"]`).focus(); }));
+    pop.querySelectorAll('[data-code]').forEach(el => el.addEventListener('click', () => choose(id, el.dataset.code)));
+  }
+  function setAirport(trg, code) { const a = AIRPORTS.find(x => x[0] === code); trg.querySelector('[data-code]').textContent = a[0]; trg.querySelector('[data-city]').textContent = a[1]; }
+  function choose(id, code) {
+    setAirport(document.querySelector(`[aria-controls="${id}"]`), code); state.q[id] = ''; closePop();
+    if (id === 'pop-from') setTimeout(() => openPopById('pop-to'), 0); else if (id === 'pop-to') setTimeout(() => openPopById('pop-dates'), 0);
+  }
+  document.getElementById('swap').addEventListener('click', () => {
+    const f = document.getElementById('trg-from'), t = document.getElementById('trg-to');
+    const fc = f.querySelector('[data-code]').textContent; setAirport(f, t.querySelector('[data-code]').textContent); setAirport(t, fc);
+  });
+
+  // ---- Range calendar: two months, past disabled, Reset / Done (JAL)
+  const TODAY = new Date(2026, 11, 11);
+  const cal = { view: new Date(2027, 2, 1), start: new Date(2027, 2, 12), end: new Date(2027, 2, 26), oneWay: false };
+  const fmt = d => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const same = (a, b) => a && b && a.toDateString() === b.toDateString();
+  function monthHTML(m) {
+    const first = new Date(m.getFullYear(), m.getMonth(), 1), days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+    const lead = (first.getDay() + 6) % 7; let h = `<div><h3>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h3><div class="cal-grid" role="grid">`;
+    h += ['Mo','Tu','We','Th','Fr','Sa','Su'].map(d => `<span class="dow" aria-hidden="true">${d}</span>`).join('') + '<span></span>'.repeat(lead);
+    for (let d = 1; d <= days; d++) {
+      const dt = new Date(m.getFullYear(), m.getMonth(), d), past = dt < TODAY && !same(dt, TODAY);
+      const edge = same(dt, cal.start) || same(dt, cal.end), inR = cal.start && cal.end && dt > cal.start && dt < cal.end;
+      h += `<button type="button" data-d="${dt.toISOString()}" ${past ? 'disabled' : ''} class="${edge ? 'edge' : ''} ${inR ? 'in-range' : ''} ${same(dt, TODAY) ? 'today' : ''}" aria-pressed="${edge}" aria-label="${dt.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}">${d}</button>`;
+    }
+    return h + '</div></div>';
+  }
+  function renderCal() {
+    const m2 = new Date(cal.view.getFullYear(), cal.view.getMonth() + 1, 1);
+    document.getElementById('cal-months').innerHTML = monthHTML(cal.view) + monthHTML(m2);
+    document.getElementById('cal-prev').disabled = cal.view <= new Date(TODAY.getFullYear(), TODAY.getMonth(), 1);
+    const nights = cal.start && cal.end ? Math.round((cal.end - cal.start) / 864e5) : 0;
+    document.getElementById('cal-hint').textContent = !cal.start || (cal.end && !cal.oneWay) ? 'Choose your departure date' : cal.oneWay ? 'One way' : 'Now choose your return date';
+    document.getElementById('cal-summary').textContent = cal.start ? (cal.oneWay ? fmt(cal.start) : `${fmt(cal.start)}${cal.end ? ' – ' + fmt(cal.end) + ` · ${nights} night${nights === 1 ? '' : 's'}` : ''}`) : '';
+    document.getElementById('dates-value').textContent = cal.start ? (cal.oneWay ? fmt(cal.start) : `${fmt(cal.start)} – ${cal.end ? fmt(cal.end) : 'Add return'}`) : 'Add dates';
+    document.querySelectorAll('#cal-months [data-d]').forEach(b => b.addEventListener('click', () => {
+      const d = new Date(b.dataset.d);
+      if (cal.oneWay) { cal.start = d; cal.end = null; }
+      else if (!cal.start || cal.end || d < cal.start) { cal.start = d; cal.end = null; }
+      else cal.end = d;
+      renderCal(); const same2 = document.querySelector(`#cal-months [data-d="${b.dataset.d}"]`); same2 && same2.focus();
+    }));
+  }
+  document.getElementById('cal-prev').addEventListener('click', () => { cal.view = new Date(cal.view.getFullYear(), cal.view.getMonth() - 1, 1); renderCal(); });
+  document.getElementById('cal-next').addEventListener('click', () => { cal.view = new Date(cal.view.getFullYear(), cal.view.getMonth() + 1, 1); renderCal(); });
+  document.getElementById('cal-reset').addEventListener('click', () => { cal.start = cal.end = null; renderCal(); });
+  document.querySelectorAll('[data-trip]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-trip]').forEach(x => x.setAttribute('aria-pressed', x === b));
+    cal.oneWay = b.dataset.trip === 'oneway'; if (cal.oneWay) cal.end = null;
+    document.querySelector('#trg-dates .t-label').textContent = cal.oneWay ? 'Depart' : 'Depart – Return'; renderCal();
+  }));
+
+  // ---- Travellers and cabin (Qatar): max 9 seats, infants <= adults
+  const pax = { adult: 2, child: 0, infant: 0 };
+  function renderPax() {
+    const seats = pax.adult + pax.child;
+    document.querySelectorAll('[data-pax]').forEach(s => {
+      const k = s.dataset.pax; s.querySelector('output').value = pax[k];
+      const min = k === 'adult' ? 1 : 0, max = k === 'infant' ? pax.adult : 9 - seats + pax[k];
+      s.querySelector('[data-d="-1"]').disabled = pax[k] <= min; s.querySelector('[data-d="1"]').disabled = pax[k] >= max;
+    });
+    document.getElementById('pax-note').textContent = pax.infant >= pax.adult ? 'Each infant travels on an adult\u2019s lap, so add an adult first.' : seats >= 9 ? 'Up to 9 travellers per booking. For larger groups, make two bookings.' : 'Up to 9 travellers per booking.';
+    const parts = [`${pax.adult} adult${pax.adult > 1 ? 's' : ''}`]; if (pax.child) parts.push(`${pax.child} child${pax.child > 1 ? 'ren' : ''}`); if (pax.infant) parts.push(`${pax.infant} infant${pax.infant > 1 ? 's' : ''}`);
+    const total = pax.adult + pax.child + pax.infant, cabin = document.querySelector('[name="cabin"]:checked').value;
+    const v = document.getElementById('pax-value'); v.textContent = `${pax.child || pax.infant ? total + ' travellers' : parts[0]} · ${cabin}`; v.title = `${parts.join(', ')} · ${cabin}`;
+  }
+  document.querySelectorAll('[data-pax] button').forEach(b => b.addEventListener('click', () => {
+    const k = b.closest('[data-pax]').dataset.pax; pax[k] += Number(b.dataset.d); if (pax.infant > pax.adult) pax.infant = pax.adult; renderPax();
+  }));
+  document.querySelectorAll('[name="cabin"]').forEach(r => r.addEventListener('change', renderPax));
+  renderPax();
+  // Hold timer: visual every second, announced only at thresholds
+  let left = 7 * 60 + 42; const timer = document.getElementById('timer'), say = document.getElementById('timer-announce');
+  const marks = { 300: 'Five minutes left to pay.', 60: 'One minute left to pay.', 0: 'Hold expired. Seats released.' };
+  setInterval(() => { if (left <= 0) return; left--; timer.textContent = String(Math.floor(left / 60)).padStart(2, '0') + ':' + String(left % 60).padStart(2, '0'); if (marks[left]) say.textContent = marks[left]; }, 1000);
+</script>
+</body>
+</html>

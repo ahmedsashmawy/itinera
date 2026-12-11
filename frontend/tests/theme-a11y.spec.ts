@@ -11,7 +11,7 @@ async function scanWcag(page: import('@playwright/test').Page, label: string) {
   ).toEqual([]);
 }
 
-test.describe('Meridian Craft, Obsidian Atlas Dark Mode & WCAG 2.2 AA', () => {
+test.describe('Itinera Craft, Obsidian Atlas Dark Mode & WCAG 2.2 AA', () => {
   test('persists Light / Dark / System theme via cookie with zero localStorage or sessionStorage', async ({
     page,
   }) => {
@@ -36,7 +36,7 @@ test.describe('Meridian Craft, Obsidian Atlas Dark Mode & WCAG 2.2 AA', () => {
     }));
     expect(storage.localLength).toBe(0);
     expect(storage.sessionLength).toBe(0);
-    expect(storage.cookie).toContain('meridian-theme=dark');
+    expect(storage.cookie).toContain('itinera-theme=dark');
 
     await page.getByRole('button', { name: /Color theme/i }).click();
     await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute(
@@ -250,7 +250,7 @@ test.describe('Meridian Craft, Obsidian Atlas Dark Mode & WCAG 2.2 AA', () => {
     page,
   }) => {
     await page.goto('/register');
-    const consentBox = page.getByRole('checkbox', { name: /I agree to the Meridian Terms/i });
+    const consentBox = page.getByRole('checkbox', { name: /I agree to the Itinera Terms/i });
     await expect(consentBox).toBeVisible();
     const consentTarget = await consentBox.boundingBox();
     expect(consentTarget?.width ?? 0).toBeGreaterThanOrEqual(24);
@@ -295,10 +295,10 @@ test.describe('Meridian Craft, Obsidian Atlas Dark Mode & WCAG 2.2 AA', () => {
     await page.getByRole('menuitemradio', { name: 'Light' }).click();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.getByRole('button', { name: /Color theme/i }).click();
-    const reducedOverlayAnim = await page.locator('[data-meridian-overlay][role="menu"]').evaluate(
+    const reducedOverlayAnim = await page.locator('[data-itinera-overlay][role="menu"]').evaluate(
       (el) => getComputedStyle(el).animationName,
     );
-    expect(reducedOverlayAnim).toBe('meridian-fade-in');
+    expect(reducedOverlayAnim).toBe('itinera-fade-in');
     await page.keyboard.press('Escape');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
 
@@ -332,7 +332,7 @@ test.describe('Meridian Craft, Obsidian Atlas Dark Mode & WCAG 2.2 AA', () => {
         await page.getByRole('button', { name: 'Open menu' }).click();
         await page.waitForTimeout(220);
         const scrimRgb = await page.evaluate(() => {
-          const overlays = Array.from(document.querySelectorAll('[data-meridian-overlay]'));
+          const overlays = Array.from(document.querySelectorAll('[data-itinera-overlay]'));
           const backdrop = overlays.find((el) => getComputedStyle(el).position === 'fixed' && el.className.includes('inset-0'));
           if (!backdrop) return null;
           const m = getComputedStyle(backdrop).backgroundColor.match(/\d+/g);

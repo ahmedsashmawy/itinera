@@ -4,7 +4,7 @@ import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { UserPlusIcon, WarningCircleIcon } from '@phosphor-icons/react';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { CopyButton } from '@/components/shared/copy-button';
@@ -22,6 +22,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
@@ -89,7 +90,6 @@ export function ModeratorCreateForm() {
   });
 
   const providerType = useWatch({ control: form.control, name: 'providerType' });
-  const providerTypeField = form.register('providerType');
   const matchingProviders = React.useMemo(
     () => providers.filter((provider) => provider.type === providerType),
     [providers, providerType],
@@ -201,20 +201,31 @@ export function ModeratorCreateForm() {
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="moderator-providerType">Provider type</Label>
-            <select
-              id="moderator-providerType"
-              className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              aria-invalid={Boolean(form.formState.errors.providerType)}
-              {...providerTypeField}
-              onChange={(event) => {
-                providerTypeField.onChange(event);
-                // A provider from the old type is never valid for the new one.
-                form.setValue('providerId', '');
-              }}
-            >
-              <option value="airline">Airline</option>
-              <option value="hotel">Hotel</option>
-            </select>
+            <Controller
+              control={form.control}
+              name="providerType"
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={(next) => {
+                    field.onChange(next);
+                    // A provider from the old type is never valid for the new one.
+                    form.setValue('providerId', '');
+                  }}
+                >
+                  <SelectTrigger
+                    id="moderator-providerType"
+                    aria-invalid={Boolean(form.formState.errors.providerType)}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="airline">Airline</SelectItem>
+                    <SelectItem value="hotel">Hotel</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
             {form.formState.errors.providerType ? (
               <p role="alert" className="text-xs text-destructive">
                 {form.formState.errors.providerType.message}
@@ -225,27 +236,50 @@ export function ModeratorCreateForm() {
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="moderator-providerId">Assigned provider</Label>
-          <select
-            id="moderator-providerId"
-            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            disabled={providersLoading || providersError}
-            aria-invalid={Boolean(form.formState.errors.providerId)}
-            {...form.register('providerId')}
-          >
-            <option value="">
-              {providersLoading
-                ? 'Loading providers…'
-                : providersError
-                  ? 'Providers unavailable'
-                  : `Select a ${providerType}…`}
-            </option>
-            {matchingProviders.map((provider) => (
-              <option key={provider.id} value={provider.id}>
-                {provider.name}
-                {provider.code ? ` · ${provider.code}` : ''}
-              </option>
-            ))}
-          </select>
+          <Controller
+            control={form.control}
+            name="providerId"
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onValueChange={field.onChange}
+                disabled={providersLoading || providersError}
+              >
+                <SelectTrigger
+                  id="moderator-providerId"
+                  aria-invalid={Boolean(form.formState.errors.providerId)}
+                >
+                  <SelectValue
+                    placeholder={
+                      providersLoading
+                        ? 'Loading providers…'
+                        : providersError
+                          ? 'Providers unavailable'
+                          : `Select a ${providerType}…`
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {matchingProviders.length > 0 ? (
+                    matchingProviders.map((provider) => (
+                      <SelectItem key={provider.id} value={provider.id}>
+                        {provider.name}
+                        {provider.code ? ` · ${provider.code}` : ''}
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <SelectItem value="__none__" disabled>
+                      {providersLoading
+                        ? 'Loading providers…'
+                        : providersError
+                          ? 'Providers unavailable'
+                          : `No ${providerType} providers`}
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            )}
+          />
           {form.formState.errors.providerId ? (
             <p role="alert" className="text-xs text-destructive">
               {form.formState.errors.providerId.message}

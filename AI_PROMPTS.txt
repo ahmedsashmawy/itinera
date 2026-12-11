@@ -879,3 +879,14 @@ Check and audit the whole project against the project description and Requiremen
 
 How the output was used:
 Eight read-only workers audited ACC, FLT, HTL, PAY, ITN, BLG, GEN and endpoints/bonus/structure clause by clause; every candidate gap was re-checked by hand. Fixed: paged post comments with a new GET /api/posts/:id/comments (GEN-05), likedByViewer on the post detail (BLG-06), date-based hotel completion (HTL-23), field-level errors on the admin direct-moderation form and the public itinerary search (GEN-02), travel-date filtering of the admin bookings list (ACC-17), and documented SEED_RESET_ADMIN and the dev SMTP test inbox. Reviewed every diff, regenerated the OpenAPI contract and ran backend lint, build, unit and E2E plus frontend typecheck, lint, Vitest and build. Findings are in docs/audit/requirements-audit-2026-12-11-pass2.md.
+
+Date: 2026-12-11
+Student: Sayed
+Tool: Claude Code (Claude Opus 5.5) orchestrating OpenCode workers (DeepSeek V4.1 Flash)
+Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17
+
+Prompt:
+Rebrand the frontend as Itinera with a clean logo, the best UI/UX (better than the JAL, Qatar Airways and Singapore Airlines sites we studied), pickers instead of typed fields, nothing generic, and perfect spacing and detail; start the foundation.
+
+How the output was used:
+Built the Itinera logo set (wordmark from Figtree 700 with softened corners, "i" symbol with a dashed route into a hollow ring) with reproducible scripts in docs/brand/, plus favicons and app icons. Replaced the design tokens with the navy and booking-orange system (every text pairing checked for WCAG AA), switched fonts to Schibsted Grotesk / Onest / JetBrains Mono, renamed Meridian to Itinera across the frontend (theme cookie is now itinera-theme), rewrote DESIGN.md, and added a desktop mega-menu header and grouped phone menu. Four workers built the shared pickers (airport, date range, date, travellers, stepper, country, city, phone); I reviewed each, fixed Enter-to-select, country-name grouping, fixed-height phone sheets and an always-on limit note, and checked them in the browser. Verified typecheck, lint (0 errors), 472 Vitest tests and a production build.

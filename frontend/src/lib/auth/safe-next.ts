@@ -16,8 +16,8 @@ export function sanitizeNextPath(
   if (/[\r\n\0\\]/.test(trimmed)) return fallback;
 
   try {
-    const parsed = new URL(trimmed, 'https://meridian.local');
-    if (parsed.origin !== 'https://meridian.local') return fallback;
+    const parsed = new URL(trimmed, 'https://itinera.local');
+    if (parsed.origin !== 'https://itinera.local') return fallback;
     if (parsed.pathname.startsWith('//') || parsed.pathname.startsWith('/\\')) return fallback;
     const decodedPath = decodeURIComponent(parsed.pathname);
     if (decodedPath.startsWith('//') || decodedPath.startsWith('/\\')) return fallback;

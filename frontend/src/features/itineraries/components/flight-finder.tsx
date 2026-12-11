@@ -6,7 +6,9 @@ import { AirplaneTiltIcon, ArrowsLeftRightIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { AirportPicker } from '@/components/pickers/airport-picker';
+import { DatePicker } from '@/components/pickers/date-picker';
+import { Stepper } from '@/components/pickers/stepper';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -98,7 +100,6 @@ function FlightRow({ flight, cabinClass }: { flight: SearchFlight; cabinClass: s
  */
 export function FlightFinder({
   itineraryId,
-  airports,
   hasDays,
   defaultDate,
 }: {
@@ -121,12 +122,13 @@ export function FlightFinder({
     Partial<Record<'origin' | 'returnDate' | 'passengers', string>>
   >({});
 
+  const adultCount = Math.max(1, Number(adults) || 1);
+  const childCount = Math.max(0, Number(children) || 0);
+  const infantCount = Math.max(0, Number(infants) || 0);
+
   const search = async () => {
     // The button is disabled without days, and the heading already says why.
     if (!hasDays) return;
-    const adultCount = Math.max(1, Number(adults) || 1);
-    const childCount = Math.max(0, Number(children) || 0);
-    const infantCount = Math.max(0, Number(infants) || 0);
 
     // GEN-02: every problem is shown under its field, all at once.
     const next: typeof errors = {};
@@ -173,23 +175,14 @@ export function FlightFinder({
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         <div className="flex flex-col gap-1">
-          <Label htmlFor="flight-origin">From airport</Label>
-          <select
+          <AirportPicker
             id="flight-origin"
-            value={originAirportId}
-            onChange={(event) => setOriginAirportId(event.target.value)}
-            aria-invalid={Boolean(errors.origin)}
-            aria-describedby={errors.origin ? 'flight-origin-error' : undefined}
-            className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            label="From airport"
+            value={originAirportId || undefined}
+            onChange={setOriginAirportId}
+            invalid={Boolean(errors.origin)}
             disabled={loading}
-          >
-            <option value="">Choose an airport</option>
-            {airports.map((airport) => (
-              <option key={airport._id} value={airport._id}>
-                {airport.name} ({airport._id})
-              </option>
-            ))}
-          </select>
+          />
           <FieldError id="flight-origin-error" message={errors.origin} />
         </div>
 
@@ -226,25 +219,20 @@ export function FlightFinder({
         </div>
 
         <div className="flex flex-col gap-1">
-          <Label htmlFor="flight-outbound">Outbound date</Label>
-          <Input
-            id="flight-outbound"
-            type="date"
+          <DatePicker
+            label="Outbound date"
             value={outboundDate}
-            onChange={(event) => setOutboundDate(event.target.value)}
+            onChange={(value) => setOutboundDate(value ?? '')}
           />
         </div>
 
         {direction === 'round_trip' && (
           <div className="flex flex-col gap-1">
-            <Label htmlFor="flight-return">Return date</Label>
-            <Input
-              id="flight-return"
-              type="date"
+            <DatePicker
+              label="Return date"
               value={returnDate}
-              onChange={(event) => setReturnDate(event.target.value)}
-              aria-invalid={Boolean(errors.returnDate)}
-              aria-describedby={errors.returnDate ? 'flight-return-error' : undefined}
+              onChange={(value) => setReturnDate(value ?? '')}
+              invalid={Boolean(errors.returnDate)}
             />
             <FieldError id="flight-return-error" message={errors.returnDate} />
           </div>
@@ -253,37 +241,35 @@ export function FlightFinder({
         <div className="grid grid-cols-3 gap-2">
           <div className="flex flex-col gap-1">
             <Label htmlFor="flight-adults">Adults</Label>
-            <Input
+            <Stepper
               id="flight-adults"
-              type="number"
+              label="Adults"
+              value={adultCount}
               min={1}
               max={MAX_ADULTS_AND_CHILDREN}
-              value={adults}
-              onChange={(event) => setAdults(event.target.value)}
+              onChange={(next) => setAdults(String(next))}
             />
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="flight-children">Children</Label>
-            <Input
+            <Stepper
               id="flight-children"
-              type="number"
+              label="Children"
+              value={childCount}
               min={0}
               max={MAX_ADULTS_AND_CHILDREN}
-              value={children}
-              onChange={(event) => setChildren(event.target.value)}
+              onChange={(next) => setChildren(String(next))}
             />
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor="flight-infants">Infants</Label>
-            <Input
+            <Stepper
               id="flight-infants"
-              type="number"
+              label="Infants"
+              value={infantCount}
               min={0}
               max={MAX_ADULTS_AND_CHILDREN}
-              value={infants}
-              onChange={(event) => setInfants(event.target.value)}
-              aria-invalid={Boolean(errors.passengers)}
-              aria-describedby={errors.passengers ? 'flight-passengers-error' : undefined}
+              onChange={(next) => setInfants(String(next))}
             />
           </div>
           <div className="col-span-3">

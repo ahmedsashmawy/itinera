@@ -144,7 +144,7 @@ describe('PageLoading', () => {
 
 describe('DynamicRouteLoading', () => {
   it.each([
-    { path: '/', expectedVariant: 'home', expectedText: 'Preparing Meridian atlas…' },
+    { path: '/', expectedVariant: 'home', expectedText: 'Preparing Itinera atlas…' },
     { path: '/login', expectedVariant: 'auth', expectedText: 'Preparing sign in…' },
     { path: '/flights', expectedVariant: 'search', expectedText: 'Searching scheduled flights…' },
     { path: '/admin', expectedVariant: 'dashboard', expectedText: 'Loading admin analytics…' },

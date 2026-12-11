@@ -16,9 +16,9 @@ export const TooltipContent = React.forwardRef<
     <TooltipPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
-      data-meridian-overlay=""
+      data-itinera-overlay=""
       className={cn(
-        'z-50 overflow-hidden rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-md origin-[var(--radix-tooltip-content-transform-origin)] data-[state=delayed-open]:[animation:meridian-pop-in_140ms_var(--ease-out)] data-[state=closed]:[animation:meridian-pop-out_100ms_var(--ease-out)] data-[state=instant-open]:animate-none',
+        'z-50 overflow-hidden rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs font-medium text-popover-foreground shadow-md origin-[var(--radix-tooltip-content-transform-origin)] data-[state=delayed-open]:[animation:itinera-pop-in_140ms_var(--ease-out)] data-[state=closed]:[animation:itinera-pop-out_100ms_var(--ease-out)] data-[state=instant-open]:animate-none',
         className,
       )}
       {...props}

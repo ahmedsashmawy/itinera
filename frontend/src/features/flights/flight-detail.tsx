@@ -328,7 +328,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <div className="flex flex-col gap-1">
-                <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Cabin allowance
                 </span>
                 <p className="text-sm leading-relaxed text-foreground">
@@ -421,7 +421,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
           </Card>
 
           <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-surface-subtle/40 p-4">
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
               <CurrencyCircleDollarIcon aria-hidden="true" weight="duotone" className="size-4" />
               Fare rules
             </p>

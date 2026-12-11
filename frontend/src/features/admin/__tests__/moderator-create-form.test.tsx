@@ -35,7 +35,12 @@ function renderForm() {
   );
 }
 
-function fillValidForm() {
+async function chooseOption(trigger: HTMLElement, label: string) {
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('option', { name: label }));
+}
+
+async function fillValidForm() {
   fireEvent.change(screen.getByLabelText('Full name'), { target: { value: 'Nour Hassan' } });
   fireEvent.change(screen.getByLabelText('Email'), {
     target: { value: 'nour@example.com' },
@@ -43,9 +48,7 @@ function fillValidForm() {
   fireEvent.change(screen.getByLabelText('Temporary password'), {
     target: { value: 'TempPass99' },
   });
-  fireEvent.change(screen.getByLabelText('Assigned provider'), {
-    target: { value: AIRLINE_ID },
-  });
+  await chooseOption(screen.getByLabelText('Assigned provider'), 'Sky Air');
 }
 
 describe('ModeratorCreateForm', () => {
@@ -79,18 +82,22 @@ describe('ModeratorCreateForm', () => {
     await waitFor(() =>
       expect(apiFetchMock).toHaveBeenCalledWith('/api/admin/providers?isActive=true&page=1'),
     );
+    const provider = screen.getByLabelText('Assigned provider');
+    await waitFor(() => expect(provider).toBeEnabled());
+    fireEvent.click(provider);
     expect(await screen.findByRole('option', { name: 'Sky Air' })).toBeInTheDocument();
   });
 
   it('clears the selected provider when the provider type changes', async () => {
     renderForm();
-    await screen.findByRole('option', { name: 'Sky Air' });
+    const provider = screen.getByLabelText('Assigned provider');
+    await waitFor(() => expect(provider).toBeEnabled());
 
-    fillValidForm();
-    expect(screen.getByLabelText('Assigned provider')).toHaveValue(AIRLINE_ID);
+    await fillValidForm();
+    expect(provider).toHaveTextContent('Sky Air');
 
-    fireEvent.change(screen.getByLabelText('Provider type'), { target: { value: 'hotel' } });
-    expect(screen.getByLabelText('Assigned provider')).toHaveValue('');
+    await chooseOption(screen.getByLabelText('Provider type'), 'Hotel');
+    expect(provider).toHaveTextContent('Select a hotel');
   });
 
   it('offers Retry when providers cannot be loaded', async () => {
@@ -106,13 +113,16 @@ describe('ModeratorCreateForm', () => {
     await waitFor(() =>
       expect(apiFetchMock).toHaveBeenCalledWith('/api/admin/providers?isActive=true&page=1'),
     );
+    const provider = screen.getByLabelText('Assigned provider');
+    await waitFor(() => expect(provider).toBeEnabled());
+    fireEvent.click(provider);
     expect(await screen.findByRole('option', { name: 'Sky Air' })).toBeInTheDocument();
   });
 
   it('shows the created moderator email in the temporary-password dialog', async () => {
     renderForm();
-    await screen.findByRole('option', { name: 'Sky Air' });
-    fillValidForm();
+    await waitFor(() => expect(screen.getByLabelText('Assigned provider')).toBeEnabled());
+    await fillValidForm();
 
     fireEvent.click(screen.getByRole('button', { name: /create moderator/i }));
 

@@ -57,10 +57,10 @@ export function CopyButton({
         setCopied(false);
         timerRef.current = null;
       }, 2000);
-      toast.success(successMessage, { id: 'meridian-clipboard-copy' });
+      toast.success(successMessage, { id: 'itinera-clipboard-copy' });
     } catch {
       toast.error('Could not access clipboard. Copy manually instead.', {
-        id: 'meridian-clipboard-copy',
+        id: 'itinera-clipboard-copy',
       });
     }
   };

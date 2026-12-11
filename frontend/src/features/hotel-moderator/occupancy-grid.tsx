@@ -3,16 +3,15 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { ArrowClockwiseIcon, BedIcon, CalendarBlankIcon } from '@phosphor-icons/react';
 import { EmptyState } from '@/components/shared/empty-state';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { PaginationBar } from '@/components/shared/pagination-bar';
+import { DatePicker } from '@/components/pickers/date-picker';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { MAX_STAY_NIGHTS, isCalendarDate, nightsBetween } from '@/features/hotels/hotel-format';
 import {
@@ -125,23 +124,35 @@ export function OccupancyGrid({ page, from, to, today }: OccupancyGridProps) {
         <FormErrorSummary errors={summary} submitCount={submitCount} headingAs="h2" />
         <div className="grid gap-3 sm:grid-cols-[repeat(2,minmax(0,12rem))_auto] sm:items-end">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="grid-from">From (first night)</Label>
-            <Input
-              id="grid-from"
-              type="date"
-              aria-invalid={Boolean(errors.from)}
-              aria-describedby={errors.from ? 'grid-from-error' : undefined}
-              {...form.register('from')}
+            <Controller
+              control={form.control}
+              name="from"
+              render={({ field }) => (
+                <DatePicker
+                  label="From (first night)"
+                  id="grid-from"
+                  name="from"
+                  value={field.value || undefined}
+                  onChange={(next) => field.onChange(next ?? '')}
+                  invalid={Boolean(errors.from)}
+                />
+              )}
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="grid-to">Until (not included)</Label>
-            <Input
-              id="grid-to"
-              type="date"
-              aria-invalid={Boolean(errors.to)}
-              aria-describedby={errors.to ? 'grid-to-error' : undefined}
-              {...form.register('to')}
+            <Controller
+              control={form.control}
+              name="to"
+              render={({ field }) => (
+                <DatePicker
+                  label="Until (not included)"
+                  id="grid-to"
+                  name="to"
+                  value={field.value || undefined}
+                  onChange={(next) => field.onChange(next ?? '')}
+                  invalid={Boolean(errors.to)}
+                />
+              )}
             />
           </div>
           <Button type="submit" disabled={isNavigating} className="sm:justify-self-start">

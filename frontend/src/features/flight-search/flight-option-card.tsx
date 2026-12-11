@@ -55,7 +55,7 @@ export function FlightOptionCard({
         className,
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Badge variant="outline" className="uppercase tracking-wide">
             {legLabel}
@@ -67,11 +67,13 @@ export function FlightOptionCard({
             </Badge>
           )}
         </div>
-        {departureName && arrivalName && (
-          <p className="min-w-0 truncate text-xs text-muted-foreground">
-            {departureName} → {arrivalName}
-          </p>
-        )}
+        {/* TODO(P3): #265 owns `/flights/[id]`; the link goes live with that route. */}
+        <Link
+          href={`/flights/${flight.flightId}`}
+          className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9"
+        >
+          View flight details
+        </Link>
       </div>
 
       <FlightTimeline
@@ -84,17 +86,9 @@ export function FlightOptionCard({
         durationMin={flight.durationMin}
         airlineName={flight.airlineName}
         flightNumber={flight.flightNumber}
+        departureName={departureName}
+        arrivalName={arrivalName}
       />
-
-      {/* TODO(P3): #265 owns `/flights/[id]`; the link goes live with that route. */}
-      <div className="flex justify-end">
-        <Link
-          href={`/flights/${flight.flightId}`}
-          className="inline-flex min-h-9 items-center text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          View flight details
-        </Link>
-      </div>
 
       {flight.cabins.length === 0 ? (
         <p className="rounded-lg border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">

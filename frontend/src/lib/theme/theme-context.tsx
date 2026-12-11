@@ -2,12 +2,12 @@
 
 import * as React from 'react';
 
-export const THEME_COOKIE_NAME = 'meridian-theme';
+export const THEME_COOKIE_NAME = 'itinera-theme';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
-export const THEME_INIT_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )meridian-theme=(light|dark|system)(?:;|$)/);var t=m?m[1]:'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(_){}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var m=document.cookie.match(/(?:^|; )itinera-theme=(light|dark|system)(?:;|$)/);var t=m?m[1]:'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(_){}})();`;
 
 const THEME_COLOR_LIGHT = '#fffefa';
 const THEME_COLOR_DARK = '#1c1a17';
@@ -77,7 +77,7 @@ function syncDocumentTheme(mode: ThemeMode, resolved: ResolvedTheme): void {
   root.style.colorScheme = resolved;
 
   const existingOverride = document.querySelector<HTMLMetaElement>(
-    'meta[name="theme-color"][data-meridian-override]',
+    'meta[name="theme-color"][data-itinera-override]',
   );
   if (mode === 'system') {
     existingOverride?.remove();
@@ -90,7 +90,7 @@ function syncDocumentTheme(mode: ThemeMode, resolved: ResolvedTheme): void {
     const meta = document.createElement('meta');
     meta.name = 'theme-color';
     meta.content = color;
-    meta.setAttribute('data-meridian-override', 'true');
+    meta.setAttribute('data-itinera-override', 'true');
     document.head.appendChild(meta);
   }
 }
@@ -109,7 +109,7 @@ const ThemeContext = React.createContext<ThemeContextValue>({
 
 /**
  * Cookie-backed Light / Dark / System theme provider.
- * Uses `document.cookie` (`meridian-theme`) instead of `localStorage` so
+ * Uses `document.cookie` (`itinera-theme`) instead of `localStorage` so
  * `ACC-19` zero-browser-storage checks pass and SSR/ISR routes stay cacheable.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

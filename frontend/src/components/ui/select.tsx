@@ -37,9 +37,9 @@ export const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       position={position}
-      data-meridian-overlay=""
+      data-itinera-overlay=""
       className={cn(
-        'relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg origin-[var(--radix-select-content-transform-origin)] data-[state=open]:[animation:meridian-pop-in_190ms_var(--ease-out)] data-[state=closed]:[animation:meridian-pop-out_140ms_var(--ease-out)]',
+        'relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg origin-[var(--radix-select-content-transform-origin)] data-[state=open]:[animation:itinera-pop-in_190ms_var(--ease-out)] data-[state=closed]:[animation:itinera-pop-out_140ms_var(--ease-out)]',
         position === 'popper' && 'translate-y-1',
         className,
       )}

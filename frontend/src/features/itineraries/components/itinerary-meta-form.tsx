@@ -2,10 +2,11 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { useForm, useWatch } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { GlobeHemisphereWestIcon, LockIcon, PlusIcon, XIcon } from '@phosphor-icons/react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { DatePicker } from '@/components/pickers/date-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -139,15 +140,20 @@ export function ItineraryMetaForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="itinerary-start">Start date</Label>
-          <Input
-            id="itinerary-start"
-            type="date"
-            aria-invalid={Boolean(errors.startDate)}
-            aria-describedby={
-              errors.startDate ? 'itinerary-start-error' : 'itinerary-start-hint'
-            }
-            {...register('startDate')}
+          <Controller
+            control={control}
+            name="startDate"
+            render={({ field }) => (
+              <DatePicker
+                id="itinerary-start"
+                name="startDate"
+                label="Start date"
+                value={field.value}
+                onChange={(value) => field.onChange(value ?? '')}
+                invalid={Boolean(errors.startDate)}
+                className="w-full"
+              />
+            )}
           />
           {errors.startDate ? (
             <p id="itinerary-start-error" className="text-xs text-destructive">

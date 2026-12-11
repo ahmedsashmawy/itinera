@@ -19,9 +19,9 @@ export const DropdownMenuContent = React.forwardRef<
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
-      data-meridian-overlay=""
+      data-itinera-overlay=""
       className={cn(
-        'z-50 min-w-[12rem] overflow-hidden rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg origin-[var(--radix-dropdown-menu-content-transform-origin)] data-[state=open]:[animation:meridian-pop-in_190ms_var(--ease-out)] data-[state=closed]:[animation:meridian-pop-out_140ms_var(--ease-out)]',
+        'z-50 min-w-[12rem] overflow-hidden rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg origin-[var(--radix-dropdown-menu-content-transform-origin)] data-[state=open]:[animation:itinera-pop-in_190ms_var(--ease-out)] data-[state=closed]:[animation:itinera-pop-out_140ms_var(--ease-out)]',
         className,
       )}
       {...props}

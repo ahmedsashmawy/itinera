@@ -7,17 +7,17 @@ import { Button } from '@/components/ui/button';
 
 export default function FlightBookingsError({
   error,
-  retry,
+  reset,
 }: {
-  error: unknown;
-  retry: () => void;
+  error: Error & { digest?: string };
+  reset: () => void;
 }) {
   useEffect(() => {
     console.error('Flight passenger manifest failed to render:', error);
   }, [error]);
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-20">
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-16 sm:px-6">
       <h1 className="font-display text-2xl font-semibold text-foreground">
         Passenger manifest could not load
       </h1>
@@ -28,7 +28,7 @@ export default function FlightBookingsError({
           No booking data was changed. Try again, or return to your fleet from the breadcrumb.
         </AlertDescription>
       </Alert>
-      <Button type="button" className="self-start" onClick={retry}>
+      <Button type="button" className="self-start" onClick={reset}>
         Try again
       </Button>
     </div>

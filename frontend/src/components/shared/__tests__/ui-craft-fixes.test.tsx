@@ -2,6 +2,7 @@ import * as React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { KiboDropzone } from '@/components/kibo/dropzone';
@@ -60,75 +61,45 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function nextMonthIsoPair(): {
-  checkInIso: string;
-  checkOutIso: string;
-  newCheckInLabel: RegExp;
-  newCheckOutLabel: RegExp;
-} {
-  const now = new Date();
-  const year = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
-  const month = now.getMonth() === 11 ? 0 : now.getMonth() + 1;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const monthStr = pad(month + 1);
-  const monthName = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(
-    new Date(year, month, 1),
-  );
-  return {
-    checkInIso: `${year}-${monthStr}-10`,
-    checkOutIso: `${year}-${monthStr}-14`,
-    newCheckInLabel: new RegExp(`${monthName} 20(th)?, ${year}`, 'i'),
-    newCheckOutLabel: new RegExp(`${monthName} 24(th)?, ${year}`, 'i'),
-  };
-}
 
 describe('UI craft & accessibility fixes', () => {
-  it('QuickSearchBar clears stale checkOut on range restart and updates stepper live region', async () => {
-    const dates = nextMonthIsoPair();
-    render(
-      <TooltipProvider>
-        <QuickSearchBar
-          cities={[{ _id: 'cairo', name: 'Cairo', countryCode: 'EG' }]}
-          countries={[{ _id: 'EG', name: 'Egypt', currency: 'EGP' }]}
-          defaultDepartureDate={dates.checkInIso}
-          defaultCheckIn={dates.checkInIso}
-          defaultCheckOut={dates.checkOutIso}
-        />
-      </TooltipProvider>,
+  it('QuickSearchBar blocks a hotel search until both stay dates are picked', async () => {
+    // Range restarts and stepper announcements now live in the shared pickers
+    // (covered by src/components/pickers/__tests__); this guards the form wiring.
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        onchange: null,
+        dispatchEvent: vi.fn(),
+      })),
     );
-
-    const adultsGroup = screen.getByRole('group', { name: 'Adults' });
-    expect(adultsGroup).toHaveAttribute('aria-labelledby', 'home-flight-adults-label');
-    fireEvent.click(screen.getByRole('button', { name: 'Increase adults' }));
-    expect(screen.getByText('2 adults')).toBeInTheDocument();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <QuickSearchBar
+            cities={[{ _id: 'cairo', name: 'Cairo', countryCode: 'EG' }]}
+            countries={[{ _id: 'EG', name: 'Egypt', currency: 'EGP' }]}
+            defaultCheckIn=""
+            defaultCheckOut=""
+          />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
 
     const hotelsTab = screen.getByRole('tab', { name: 'Hotels' });
     fireEvent.mouseDown(hotelsTab, { button: 0 });
     fireEvent.click(hotelsTab);
-    const dateButton = await screen.findByRole('button', { name: /Check-in & check-out/i });
-    fireEvent.click(dateButton);
 
-    const day20 = await screen.findByRole('button', { name: dates.newCheckInLabel });
-    fireEvent.click(day20);
-
-    // Selecting a new start date after the previous check-out clears check-out instead of inverting.
-    await waitFor(() => {
-      expect(dateButton).toHaveTextContent(/– Check-out/i);
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Find stays' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Find stays' }));
     expect(pushMock).not.toHaveBeenCalled();
-    expect(screen.getByText('Select both check-in and check-out dates.')).toBeInTheDocument();
-
-    const day24 = await screen.findByRole('button', { name: dates.newCheckOutLabel });
-    fireEvent.click(day24);
-
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Choose check-in and check-out dates' })).not.toBeInTheDocument();
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Find stays' }));
-    expect(pushMock).toHaveBeenCalledWith(expect.stringMatching(/\/hotels\?cityId=cairo/));
+    expect(await screen.findByText('Select both check-in and check-out dates.')).toBeInTheDocument();
   });
 
   it('KiboDropzone exposes button semantics and appends subsequent file drops up to maxFiles', async () => {

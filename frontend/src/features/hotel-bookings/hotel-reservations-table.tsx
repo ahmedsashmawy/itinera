@@ -105,7 +105,7 @@ export function rangeLabel(from: string | null, to: string | null): string {
 
 function ReservationCard({ row }: { row: HotelReservationRow }) {
   return (
-    <article className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm">
+    <article className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-sm shadow-[var(--shadow-card)]">
       <header className="flex items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col">
           <span className="font-medium text-foreground">{row.guest.name}</span>
@@ -173,7 +173,7 @@ export function HotelReservationsTable({ filters, page }: HotelReservationsTable
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:flex-row sm:flex-wrap sm:items-end">
         <div className="flex min-w-0 flex-col gap-1.5 sm:w-52">
           <Label htmlFor="reservation-status">Status</Label>
           <Select

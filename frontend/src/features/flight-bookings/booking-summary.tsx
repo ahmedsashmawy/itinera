@@ -93,7 +93,7 @@ export function BookingSummary({ booking, expired = false, className }: BookingS
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]">
-        <h3 className="border-b border-border px-4 py-3 text-sm font-semibold text-foreground">
+        <h3 className="border-b border-border px-4 py-3 font-display text-base font-semibold text-foreground">
           Passengers
         </h3>
         <ul className="divide-y divide-border">

@@ -16,9 +16,9 @@ export const PopoverContent = React.forwardRef<
       ref={ref}
       align={align}
       sideOffset={sideOffset}
-      data-meridian-overlay=""
+      data-itinera-overlay=""
       className={cn(
-        'z-50 w-72 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg outline-none origin-[var(--radix-popover-content-transform-origin)] data-[state=open]:[animation:meridian-pop-in_190ms_var(--ease-out)] data-[state=closed]:[animation:meridian-pop-out_140ms_var(--ease-out)]',
+        'z-50 w-72 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg outline-none origin-[var(--radix-popover-content-transform-origin)] data-[state=open]:[animation:itinera-pop-in_190ms_var(--ease-out)] data-[state=closed]:[animation:itinera-pop-out_140ms_var(--ease-out)]',
         className,
       )}
       {...props}

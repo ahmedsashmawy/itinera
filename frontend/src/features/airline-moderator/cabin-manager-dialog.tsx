@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { FormErrorSummary } from '@/components/shared/form-error-summary';
 import { CABIN_CLASSES, CABIN_LABELS, type AirlineProfile, type CabinClass, type OperatorCabin, type OperatorFlight } from './types';
 
@@ -297,18 +298,27 @@ function AddCabinForm({
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="new-cabin-class">Class</Label>
-          <select
-            id="new-cabin-class"
-            className="h-10 w-full rounded-lg border border-input bg-card px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            aria-invalid={Boolean(errors.cabinClass)}
-            {...form.register('cabinClass')}
-          >
-            {availableClasses.map((value) => (
-              <option key={value} value={value}>
-                {CABIN_LABELS[value]}
-              </option>
-            ))}
-          </select>
+          <Controller
+            control={form.control}
+            name="cabinClass"
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onValueChange={(next) => field.onChange(next as CabinClass)}
+              >
+                <SelectTrigger id="new-cabin-class" aria-invalid={Boolean(errors.cabinClass)}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableClasses.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {CABIN_LABELS[value]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
           {errors.cabinClass ? (
             <p className="text-xs text-status-danger">{errors.cabinClass.message}</p>
           ) : null}

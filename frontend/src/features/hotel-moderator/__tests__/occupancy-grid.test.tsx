@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomStatusPage } from '../moderator-model';
 import { OccupancyGrid } from '../occupancy-grid';
 
@@ -10,7 +10,27 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/moderator/hotel/availability',
 }));
 
-afterEach(cleanup);
+beforeEach(() => {
+  // The picker surface is a popover on wide screens: `useMediaQuery` needs matchMedia.
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      media: '',
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const PAGE: RoomStatusPage = {
   data: [

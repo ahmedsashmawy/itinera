@@ -14,7 +14,7 @@ export function Skeleton({
   return (
     <div
       aria-hidden="true"
-      className={cn('meridian-skeleton rounded-md', className)}
+      className={cn('itinera-skeleton rounded-md', className)}
       style={
         delayMs
           ? ({ '--skeleton-delay': `${delayMs}ms`, ...style } as React.CSSProperties)

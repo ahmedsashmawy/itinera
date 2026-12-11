@@ -20,7 +20,7 @@ export default async function TagPage({ params, searchParams }: PageProps<'/tags
   if (!response.data) throw new Error('Tagged stories could not be loaded.');
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 lg:py-12">
+    <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-12">
       <Link href="/blog" className="inline-flex min-h-8 items-center gap-2 text-sm text-primary hover:underline"><ArrowLeftIcon aria-hidden />All stories</Link>
       <h1 className="wrap-anywhere font-display text-4xl tracking-tight sm:text-5xl">Stories tagged #{tag}</h1>
       <FeedResults results={response.data} filtered />

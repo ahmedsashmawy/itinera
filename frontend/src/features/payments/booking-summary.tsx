@@ -20,7 +20,7 @@ export function BookingSummary({
   return (
     <section
       aria-label="Booking summary"
-      className="min-w-0 self-start rounded-lg border border-border bg-surface-subtle p-5 sm:p-6"
+      className="min-w-0 self-start rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-display text-2xl">Booking summary</h2>
@@ -37,7 +37,7 @@ export function BookingSummary({
           <ul className="divide-y divide-border border-y border-border">
             {booking.segments.map((leg, i) => (
               <li key={i} className="space-y-1 py-3 text-sm">
-                <h3 className="font-semibold">
+                <h3 className="font-display text-base font-semibold">
                   {leg.airlineName || 'Flight'} <span className="font-mono">{leg.flightNumber}</span>
                 </h3>
                 <p className="capitalize">
@@ -60,7 +60,7 @@ export function BookingSummary({
               </li>
             ))}
           </ul>
-          <h3 className="mt-4 text-sm font-semibold">Passengers</h3>
+          <h3 className="mt-4 font-display text-base font-semibold">Passengers</h3>
           {booking.passengers.length ? (
             <ul className="mt-1 space-y-1 text-sm">
               {booking.passengers.map((person, i) => (
@@ -82,7 +82,7 @@ export function BookingSummary({
         </>
       ) : (
         <div className="space-y-2 border-t border-border pt-3 text-sm">
-          <h3 className="font-semibold">{booking.hotel.name || 'Hotel stay'}</h3>
+          <h3 className="font-display text-base font-semibold">{booking.hotel.name || 'Hotel stay'}</h3>
           <p>
             {booking.checkIn} to {booking.checkOut} · {booking.nights}{' '}
             {booking.nights === 1 ? 'night' : 'nights'}
@@ -135,7 +135,7 @@ export function PolicyTerms({ policies }: { policies: CheckoutPolicies }) {
   const { baggagePolicy, cancellationTiers } = policies;
   return (
     <div className="space-y-3 text-sm">
-      <h3 className="font-semibold">Cancellation</h3>
+      <h3 className="font-display text-base font-semibold">Cancellation</h3>
       {cancellationTiers.length ? (
         <ul className="space-y-1.5">
           {cancellationTiers
@@ -158,7 +158,7 @@ export function PolicyTerms({ policies }: { policies: CheckoutPolicies }) {
       )}
       {policies.bookingType === 'flight' ? (
         <>
-          <h3 className="font-semibold">Baggage</h3>
+          <h3 className="font-display text-base font-semibold">Baggage</h3>
           <p>
             {baggagePolicy ? (
               <>
@@ -176,7 +176,7 @@ export function PolicyTerms({ policies }: { policies: CheckoutPolicies }) {
         </>
       ) : (
         <>
-          <h3 className="font-semibold">Hotel times</h3>
+          <h3 className="font-display text-base font-semibold">Hotel times</h3>
           <p>
             Check-in {policies.checkInTime || 'unavailable'} · Check-out{' '}
             {policies.checkOutTime || 'unavailable'} (hotel local time)

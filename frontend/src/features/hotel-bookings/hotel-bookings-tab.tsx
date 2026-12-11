@@ -159,7 +159,7 @@ function HotelBookingCard({ booking }: { booking: HotelBookingListItem }) {
   return (
     <Link
       href={`/bookings/hotels/${encodeURIComponent(booking.id)}`}
-      className="group flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 [transition-timing-function:var(--ease-out)] hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-row sm:items-center sm:justify-between"
+      className="group flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 [transition-timing-function:var(--ease-out)] hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-row sm:items-center sm:justify-between sm:p-5"
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -169,7 +169,7 @@ function HotelBookingCard({ booking }: { booking: HotelBookingListItem }) {
         <p className="font-mono text-xs text-muted-foreground tabular-nums">
           {booking.reference ? (
             <>
-              Ref <span className="text-foreground">{booking.reference}</span>
+              Ref <span className="font-medium text-foreground">{booking.reference}</span>
             </>
           ) : (
             'Reference issued after payment'
@@ -191,7 +191,7 @@ function HotelBookingCard({ booking }: { booking: HotelBookingListItem }) {
           </span>
         </p>
       </div>
-      <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end sm:gap-1">
+      <div className="flex items-center justify-between gap-3 border-t border-border pt-3 sm:flex-col sm:items-end sm:gap-1 sm:border-0 sm:pt-0">
         <span className="font-mono text-lg font-semibold text-foreground tabular-nums">
           {formatMoney(booking.totalMinor, PLATFORM_CURRENCY)}
         </span>

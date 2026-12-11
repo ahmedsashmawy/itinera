@@ -215,10 +215,10 @@ export function normalizeUploadUrl(url: string | null | undefined): string | nul
   const trimmed = url?.trim();
   if (!trimmed) return null;
   try {
-    const parsed = new URL(trimmed, 'https://meridian.local');
+    const parsed = new URL(trimmed, 'https://itinera.local');
     const uploadsAt = parsed.pathname.indexOf('/uploads/');
     if (uploadsAt >= 0) return parsed.pathname.slice(uploadsAt);
-    if (parsed.origin === 'https://meridian.local') return parsed.pathname;
+    if (parsed.origin === 'https://itinera.local') return parsed.pathname;
     return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
   } catch {
     return null;

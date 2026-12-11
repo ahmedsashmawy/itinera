@@ -43,16 +43,14 @@ The mechanism a neighboring product could not copy without rebuilding its core: 
 - **Accounts:** suspended accounts cannot log in but keep bookings and visible content; deactivated accounts are hidden and refused while Confirmed upcoming bookings exist; deactivated providers are hidden and unbookable but keep existing Confirmed bookings valid.
 - **Content and moderation:** itineraries are private by default and read-only when public; blog posts, comments, likes, reviews, content reports, hidden-vs-deleted content, and audit logs. Interaction score orders search results but is never shown to users.
 - **Notifications:** in-app notifications are mandatory; email notifications are an optional bonus and never a dependency of a mandatory flow.
-- **Frontend constraints:** feature branches must never hardcode raw hex values — they consume semantic Tailwind v4 tokens. Zero `localStorage`/`sessionStorage` auth storage (`ACC-19`); theme preference persists in the `meridian-theme` cookie.
-- **Undecided:** the product name and the incumbent visual world are provisional (see Brand Commitments).
+- **Frontend constraints:** feature branches must never hardcode raw hex values — they consume semantic Tailwind v4 tokens. Zero `localStorage`/`sessionStorage` auth storage (`ACC-19`); theme preference persists in the `itinera-theme` cookie.
 
 ## Brand Commitments
 
-No binding brand commitments were established. The user confirmed that **neither the incumbent name nor the incumbent visual world is fixed**:
-
-- The product currently ships under the name **"Meridian"** — a working name, open to change.
-- The incumbent visual world, "Warm Cartographic Editorial (Meridian)", is documented in `frontend/DESIGN.md` — treat it as an incumbent to preserve or replace by decision, not as a locked identity.
-- There are no externally supplied logos, brand assets, or legal identity constraints on file.
+- **Name:** Itinera (decided 2026-12-11; replaces the working name "Meridian").
+- **Logo:** wordmark and "i" symbol in `docs/brand/` (sources, build scripts, usage rules in `docs/brand/README.md`); production files in `frontend/public/brand/`.
+- **Visual world:** navy `#1E3A8A` and booking orange `#EA580C`, Schibsted Grotesk / Onest / JetBrains Mono, documented in `frontend/DESIGN.md`.
+- **Theme cookie:** `itinera-theme`.
 
 ## Evidence on Hand
 
@@ -62,10 +60,11 @@ No binding brand commitments were established. The user confirmed that **neither
 - `docs/PLAN.md`, `docs/PLAN_M2.md`, `docs/plan*/P1…P8.md` — milestone and per-member lane specs.
 - `GLOSSARY.md` — fixed domain terminology (account/booking/supply/planning/state vocabulary).
 - `docs/adr/` (ADRs 0001–0009), `docs/design/` (data model, modules, itineraries, gap report).
-- `frontend/DESIGN.md` — incumbent visual system (tokens, typography, motion rules, AI-slop bans).
+- `frontend/DESIGN.md` — Itinera visual and interaction system (tokens, typography, pickers, motion, bans).
+- `docs/research/airline-study/` — JAL, Qatar Airways and Singapore Airlines UX studies and the Itinera UX spec derived from them.
 - Seeded reference data and demo catalog in `backend/` (countries, cities, airports, attractions, currencies, admin, demo flights/hotels).
 
-**Absences future work must not fabricate:** no real customers, testimonials, press, partnerships, benchmarks, or production usage metrics; no real payments (Stripe test mode only); no external brand or logo assets.
+**Absences future work must not fabricate:** no real customers, testimonials, press, partnerships, benchmarks, or production usage metrics; no real payments (Stripe test mode only); no external brand assets beyond the Itinera logo in `docs/brand/`.
 
 ## Product Principles
 

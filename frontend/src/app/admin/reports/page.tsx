@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { serverApiFetch } from '@/lib/api/server';
 import type { PagedResponse } from '@/lib/api/types';
 import { requireAdmin } from '@/features/admin/server-auth';
+import { FilterSelect } from '@/features/admin/filter-controls';
 import { ReportsTable } from '@/features/admin/reports-table';
 import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/query';
 import type { ReportStatus, ReportTargetType, ReportView } from '@/features/admin/admin-data-types';
@@ -87,19 +88,16 @@ export default async function AdminReportsPage({
         {status !== 'open' ? <input type="hidden" name="status" value={status} /> : null}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-56">
           <Label htmlFor="filter-targetType">Content type</Label>
-          <select
+          <FilterSelect
             id="filter-targetType"
             name="targetType"
             defaultValue={targetType ?? ''}
-            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <option value="">All content types</option>
-            {TARGET_TYPES.map((value) => (
-              <option key={value} value={value}>
-                {value.charAt(0).toUpperCase() + value.slice(1)}
-              </option>
-            ))}
-          </select>
+            allLabel="All content types"
+            options={TARGET_TYPES.map((value) => ({
+              value,
+              label: value.charAt(0).toUpperCase() + value.slice(1),
+            }))}
+          />
         </div>
         <Button type="submit" className="sm:min-h-10">
           Apply filter

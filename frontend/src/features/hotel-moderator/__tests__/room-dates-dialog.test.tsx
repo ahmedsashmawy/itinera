@@ -30,7 +30,53 @@ const ROOM: RoomStatusView = {
 
 const fetchMock = vi.fn();
 
+/** Open the DatePicker whose trigger carries the given label. */
+function openDatePicker(trigger: HTMLElement) {
+  fireEvent.click(trigger);
+}
+
+/** Click the day in the open calendar, navigating there from the current month. */
+function pickDay(iso: string) {
+  const [year, month] = iso.split('-').map(Number);
+  const today = new Date();
+  let delta = (year - today.getFullYear()) * 12 + (month - (today.getMonth() + 1));
+  while (delta > 0) {
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the Next Month' }));
+    delta -= 1;
+  }
+  while (delta < 0) {
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the Previous Month' }));
+    delta += 1;
+  }
+  const cell = document.querySelector<HTMLElement>(`[data-day="${iso}"]`);
+  if (!cell) throw new Error(`day ${iso} is not on the calendar`);
+  const button = cell.querySelector('button');
+  if (!button) throw new Error(`day ${iso} has no button`);
+  fireEvent.click(button);
+}
+
 beforeEach(() => {
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+  }
+  Element.prototype.scrollIntoView ??= () => {};
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      matches: false,
+      media: '',
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })),
+  );
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
 });
@@ -50,8 +96,10 @@ function renderDialog() {
 describe('RoomDatesDialog', () => {
   it('rejects a window that overlaps an existing one before sending it', async () => {
     const { dialog } = renderDialog();
-    fireEvent.change(within(dialog).getByLabelText('Bookable from'), { target: { value: '2026-12-20' } });
-    fireEvent.change(within(dialog).getAllByLabelText('Until (not included)')[0], { target: { value: '2027-01-10' } });
+    openDatePicker(within(dialog).getByRole('button', { name: /Bookable from/ }));
+    pickDay('2026-12-20');
+    openDatePicker(within(dialog).getAllByRole('button', { name: /Until \(not included\)/ })[0]);
+    pickDay('2027-01-10');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add window' }));
 
     expect(await within(dialog).findByText(/Overlaps the window/)).toBeInTheDocument();
@@ -63,8 +111,10 @@ describe('RoomDatesDialog', () => {
       json({ ...ROOM, id: 'r1', availability: [...ROOM.availability, { from: '2027-01-01', to: '2027-02-01' }] }, 201),
     );
     const { dialog, onChanged } = renderDialog();
-    fireEvent.change(within(dialog).getByLabelText('Bookable from'), { target: { value: '2027-01-01' } });
-    fireEvent.change(within(dialog).getAllByLabelText('Until (not included)')[0], { target: { value: '2027-02-01' } });
+    openDatePicker(within(dialog).getByRole('button', { name: /Bookable from/ }));
+    pickDay('2027-01-01');
+    openDatePicker(within(dialog).getAllByRole('button', { name: /Until \(not included\)/ })[0]);
+    pickDay('2027-02-01');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add window' }));
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
@@ -87,8 +137,10 @@ describe('RoomDatesDialog', () => {
       ),
     );
     const { dialog } = renderDialog();
-    fireEvent.change(within(dialog).getByLabelText('Blocked from'), { target: { value: '2026-12-20' } });
-    fireEvent.change(within(dialog).getAllByLabelText('Until (not included)')[1], { target: { value: '2026-12-27' } });
+    openDatePicker(within(dialog).getByRole('button', { name: /Blocked from/ }));
+    pickDay('2026-12-20');
+    openDatePicker(within(dialog).getAllByRole('button', { name: /Until \(not included\)/ })[1]);
+    pickDay('2026-12-27');
     fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: 'Renovation' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Block dates' }));
 

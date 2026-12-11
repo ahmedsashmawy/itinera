@@ -8,8 +8,8 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/92',
-        accent: 'bg-accent text-accent-foreground shadow-xs hover:bg-accent/92',
+        default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover',
+        accent: 'bg-accent text-accent-foreground shadow-xs hover:bg-accent-hover',
         destructive: 'bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/92',
         outline: 'border border-input bg-card text-foreground hover:bg-surface-subtle',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
@@ -19,7 +19,7 @@ export const buttonVariants = cva(
       size: {
         default: 'h-10 px-4 py-2',
         sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-11 rounded-md px-6 text-base',
+        lg: 'h-12 rounded-lg px-6 text-base',
         icon: 'size-10',
       },
     },

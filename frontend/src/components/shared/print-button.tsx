@@ -19,7 +19,7 @@ export interface PrintButtonProps {
  */
 export function PrintButton({
   contentRef,
-  documentTitle = 'Meridian Trip Summary',
+  documentTitle = 'Itinera Trip Summary',
   label = 'Print / Save PDF',
   variant = 'outline',
   size = 'default',

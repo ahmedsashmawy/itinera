@@ -94,10 +94,10 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
   };
 
   return (
-    <Card className="w-full max-w-md animate-meridian-in">
+    <Card className="w-full max-w-md animate-itinera-in">
       <CardHeader>
         <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight">
-          Sign in to Meridian
+          Sign in to Itinera
         </h1>
         <CardDescription>
           Access your flight and hotel bookings, saved itineraries, and traveler stories.
@@ -167,7 +167,7 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
         </CardContent>
       </form>
       <CardFooter className="justify-center gap-1.5 text-xs text-muted-foreground">
-        <span>New to Meridian?</span>
+        <span>New to Itinera?</span>
         <Link
           href={nextUrl ? `/register?next=${encodeURIComponent(nextUrl)}` : '/register'}
           className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline"

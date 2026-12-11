@@ -29,7 +29,7 @@ export function HomeAccountCta() {
     <Button
       asChild
       variant="outline"
-      className="border-primary-foreground/75 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+      className="border-primary-foreground/75 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground focus-visible:outline-primary-foreground"
     >
       <Link href={targetHref}>{targetLabel}</Link>
     </Button>

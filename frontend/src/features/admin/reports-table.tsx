@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { EmptyState } from '@/components/shared/empty-state';
 import { FieldError } from '@/components/shared/field-error';
 import { PaginationBar } from '@/components/shared/pagination-bar';
+import { FilterSelect } from './filter-controls';
 import { apiFetch } from '@/lib/api/client';
 import type { PageMeta } from '@/lib/api/types';
 import type { ReportDecision, ReportStatus, ReportTargetType, ReportView } from './admin-data-types';
@@ -250,17 +251,17 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-48">
           <Label htmlFor="direct-content-type">Content type</Label>
-          <select
+          <FilterSelect
             id="direct-content-type"
             value={directType}
-            onChange={(event) => setDirectType(event.target.value as ReportTargetType)}
-            className="h-10 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <option value="post">Post</option>
-            <option value="comment">Comment</option>
-            <option value="review">Review</option>
-            <option value="itinerary">Itinerary</option>
-          </select>
+            onValueChange={(next) => setDirectType(next as ReportTargetType)}
+            options={[
+              { value: 'post', label: 'Post' },
+              { value: 'comment', label: 'Comment' },
+              { value: 'review', label: 'Review' },
+              { value: 'itinerary', label: 'Itinerary' },
+            ]}
+          />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-80">
           <Label htmlFor="direct-content-id">Content ID</Label>

@@ -24,8 +24,10 @@ import { useTheme, type ThemeMode } from '@/lib/theme/theme-context';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RoutePendingIndicator, SlidingPill } from '@/components/shared/motion-primitives';
+import { RoutePendingIndicator } from '@/components/shared/motion-primitives';
+import { NAV_SECTIONS, SiteNav, isSectionActive } from '@/components/shared/site-nav';
 import { CommandPalette } from '@/components/shared/command-palette';
+import { ItineraLogo } from '@/components/shared/itinera-logo';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
 import { NotificationBell } from '@/features/notifications/notification-bell';
 import {
@@ -46,13 +48,6 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 
-const PUBLIC_NAV = [
-  { href: '/flights', label: 'Flights' },
-  { href: '/hotels', label: 'Hotels' },
-  { href: '/itineraries/explore', label: 'Itineraries' },
-  { href: '/blog', label: 'Stories' },
-];
-
 const MOBILE_ACCOUNT_NAV = [
   { href: '/bookings', label: 'My Bookings' },
   { href: '/itineraries', label: 'My Itineraries' },
@@ -67,27 +62,6 @@ function initialsOf(name: string): string {
   if (parts.length === 0) return 'TR';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function MeridianMark() {
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className="size-6 shrink-0 text-primary sm:size-7"
-    >
-      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M12 2.5V21.5M2.5 12H21.5" stroke="currentColor" strokeWidth="1.2" opacity="0.35" />
-      <path
-        d="M15.6 8.4L13.1 13.1L8.4 15.6L10.9 10.9L15.6 8.4Z"
-        fill="var(--accent)"
-        className="origin-center transition-transform duration-300 [transition-timing-function:var(--ease-out)] group-hover:rotate-[22deg] motion-reduce:transition-none motion-reduce:group-hover:rotate-0"
-      />
-    </svg>
-  );
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -124,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
       <header className="sticky top-0 z-40 border-b border-border bg-card/96 pt-[env(safe-area-inset-top,0px)] md:bg-card/92 md:backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-2.5 sm:gap-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-2 px-2.5 sm:gap-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1.5 md:gap-6">
             <div className="flex items-center md:hidden">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -154,26 +128,40 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   }}
                 >
                   <SheetHeader>
-                    <SheetTitle>Meridian Navigation</SheetTitle>
-                    <SheetDescription>Flights, hotels, itineraries, and stories</SheetDescription>
+                    <SheetTitle className="flex items-center">
+                      <ItineraLogo title={null} className="h-8" />
+                      <span className="sr-only">Itinera navigation</span>
+                    </SheetTitle>
+                    <SheetDescription>Flights, hotels, itineraries and stories</SheetDescription>
                   </SheetHeader>
                   <nav aria-label="Mobile navigation" className="flex flex-col gap-1 pt-4">
-                    {PUBLIC_NAV.map((item, index) => (
-                      <Link
-                        key={item.href}
-                        ref={index === 0 ? firstMobileLinkRef : undefined}
-                        href={item.href}
-                        onClick={() => setMobileOpen(false)}
-                        aria-current={isActive(item.href) ? 'page' : undefined}
-                        className={cn(
-                          'rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
-                          isActive(item.href)
-                            ? 'bg-primary text-primary-foreground'
-                            : 'text-foreground hover:bg-surface-subtle',
-                        )}
-                      >
-                        {item.label}
-                      </Link>
+                    {NAV_SECTIONS.map((section, sectionIndex) => (
+                      <div key={section.id} className="flex flex-col gap-0.5 pb-3">
+                        <p className="px-3 pb-1 pt-2 text-xs font-medium text-muted-foreground">{section.label}</p>
+                        {section.links.map((link, linkIndex) => {
+                          const current = pathname === link.href;
+                          return (
+                            <Link
+                              key={`${link.href}-${link.title}`}
+                              ref={sectionIndex === 0 && linkIndex === 0 ? firstMobileLinkRef : undefined}
+                              href={link.href}
+                              onClick={() => setMobileOpen(false)}
+                              aria-current={current ? 'page' : undefined}
+                              className={cn(
+                                'flex min-h-11 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium transition-colors',
+                                current ? 'bg-surface-subtle text-foreground' : 'text-foreground hover:bg-surface-subtle',
+                              )}
+                            >
+                              <link.icon
+                                aria-hidden="true"
+                                weight={current || isSectionActive(section, pathname) ? 'fill' : 'regular'}
+                                className="size-5 text-primary"
+                              />
+                              {link.title}
+                            </Link>
+                          );
+                        })}
+                      </div>
                     ))}
                     {user && (
                       <>
@@ -258,56 +246,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Sheet>
             </div>
 
-            <Link href="/" className="group flex shrink-0 items-center gap-1.5 rounded-md focus-visible:outline-2 focus-visible:outline-ring sm:gap-2.5">
-              <MeridianMark />
-              <span className="font-display text-base font-semibold tracking-tight text-foreground sm:text-xl">
-                Meridian
-              </span>
+            <Link
+              href="/"
+              aria-label="Itinera home"
+              className="flex shrink-0 items-center rounded-md py-2 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <ItineraLogo title={null} animated className="h-8" />
             </Link>
 
-            <nav aria-label="Main navigation" className="isolate hidden items-center gap-1 md:flex">
-              {PUBLIC_NAV.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'relative z-0 rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-                      active
-                        ? 'text-foreground'
-                        : 'text-muted-foreground hover:bg-surface-subtle/60 hover:text-foreground',
-                    )}
-                  >
-                    {active ? (
-                      <SlidingPill
-                        layoutId="main-nav-active-pill"
-                        className="bg-surface-subtle shadow-none"
-                      />
-                    ) : null}
-                    {item.label}
-                    <RoutePendingIndicator className="pointer-events-none absolute inset-x-2.5 bottom-0.5 h-0.5 w-auto rounded-full bg-accent" />
-                  </Link>
-                );
-              })}
-              {roleWorkspace && (
-                <Link
-                  href={roleWorkspace.href}
-                  aria-current={isActive(roleWorkspace.href) ? 'page' : undefined}
-                  className={cn(
-                    'relative ml-1 inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium transition-colors',
-                    isActive(roleWorkspace.href)
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-card text-primary hover:bg-surface-subtle',
-                  )}
-                >
-                  <ShieldIcon aria-hidden="true" weight={isActive(roleWorkspace.href) ? 'fill' : 'duotone'} className="size-3.5" />
-                  {roleWorkspace.label}
-                  <RoutePendingIndicator className="pointer-events-none absolute inset-x-2.5 bottom-0.5 h-0.5 w-auto rounded-full bg-accent" />
-                </Link>
-              )}
-            </nav>
+            <SiteNav pathname={pathname} />
+            {roleWorkspace && (
+              <Link
+                href={roleWorkspace.href}
+                aria-current={isActive(roleWorkspace.href) ? 'page' : undefined}
+                className={cn(
+                  'relative hidden h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors md:inline-flex',
+                  isActive(roleWorkspace.href)
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border bg-card text-primary hover:bg-surface-subtle',
+                )}
+              >
+                <ShieldIcon aria-hidden="true" weight={isActive(roleWorkspace.href) ? 'fill' : 'duotone'} className="size-3.5" />
+                {roleWorkspace.label}
+                <RoutePendingIndicator className="pointer-events-none absolute inset-x-2.5 bottom-0.5 h-0.5 w-auto rounded-full bg-accent" />
+              </Link>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
@@ -450,10 +413,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <footer className="border-t border-border bg-surface-subtle/70 py-10 text-sm text-muted-foreground">
-        <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-[1200px] flex-col justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
-            <MeridianMark />
-            <span className="font-display font-semibold text-foreground">Meridian</span>
+            <ItineraLogo className="h-7" />
             <span className="text-xs font-medium tracking-wide text-muted-foreground">
               Local airport schedules · Transparent fares &amp; policies
             </span>

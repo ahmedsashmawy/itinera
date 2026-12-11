@@ -104,7 +104,7 @@ export function ExploreSearchForm({
     <form
       onSubmit={submit}
       noValidate
-      className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5"
+      className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5"
       aria-label="Search public itineraries"
     >
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">

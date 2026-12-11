@@ -45,6 +45,16 @@ export default async function AirlineProfilePage() {
         </BreadcrumbList>
       </Breadcrumb>
 
+      <div className="flex flex-col gap-1">
+        <h2 className="font-display text-2xl font-semibold text-foreground">
+          Profile &amp; policies
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Your airline identity, baggage allowance and cancellation terms. Only the fields you
+          change are saved.
+        </p>
+      </div>
+
       {!result.ok || !result.data ? (
         <Alert variant="destructive">
           <WarningCircleIcon aria-hidden="true" weight="duotone" />

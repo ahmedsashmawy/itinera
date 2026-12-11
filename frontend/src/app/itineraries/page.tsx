@@ -95,9 +95,9 @@ export default async function ItinerariesPage({
         </div>
       ) : (
         <>
-          <ul className="flex flex-col gap-3">
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {data.map((itinerary) => (
-              <li key={itinerary._id}>
+              <li key={itinerary._id} className="min-w-0">
                 <ItineraryCard itinerary={itinerary} countries={countries} />
               </li>
             ))}

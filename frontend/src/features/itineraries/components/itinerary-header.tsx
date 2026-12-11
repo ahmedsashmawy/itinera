@@ -33,7 +33,7 @@ export function ItineraryHeader({
   const cityCount = new Set(itinerary.days.map((day) => day.cityId)).size;
 
   return (
-    <header className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
+    <header className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
       <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
         <Link href="/itineraries">
           <CaretLeftIcon data-icon="inline-start" aria-hidden="true" />

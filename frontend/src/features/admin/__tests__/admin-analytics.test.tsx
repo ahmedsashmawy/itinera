@@ -7,9 +7,9 @@ import { AdminAnalytics, type AnalyticsView } from '../admin-analytics';
 const routerMock = vi.hoisted(() => ({ push: vi.fn() }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => routerMock }));
-vi.mock('@/components/shared/meridian-chart', () => ({
-  MERIDIAN_CHART_PALETTE: ['#000000', '#111111'],
-  MeridianBarChart: ({ title }: { title: string }) => <div>{title}</div>,
+vi.mock('@/components/shared/itinera-chart', () => ({
+  ITINERA_CHART_PALETTE: ['#000000', '#111111'],
+  ItineraBarChart: ({ title }: { title: string }) => <div>{title}</div>,
 }));
 vi.mock('@/components/shared/motion-primitives', () => ({
   AnimatedMoney: ({ amountMinor, currency }: { amountMinor: number; currency: string }) => (
@@ -35,13 +35,58 @@ const ANALYTICS: AnalyticsView = {
 
 type Props = React.ComponentProps<typeof AdminAnalytics>;
 
+/** Click the day in the open calendar, navigating there from the current month. */
+function pickDay(iso: string) {
+  const [year, month] = iso.split('-').map(Number);
+  const today = new Date();
+  let delta = (year - today.getFullYear()) * 12 + (month - (today.getMonth() + 1));
+  while (delta > 0) {
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the Next Month' }));
+    delta -= 1;
+  }
+  while (delta < 0) {
+    fireEvent.click(screen.getByRole('button', { name: 'Go to the Previous Month' }));
+    delta += 1;
+  }
+  const cell = document.querySelector<HTMLElement>(`[data-day="${iso}"]`);
+  if (!cell) throw new Error(`day ${iso} is not on the calendar`);
+  const button = cell.querySelector('button');
+  if (!button) throw new Error(`day ${iso} has no button`);
+  fireEvent.click(button);
+}
+
+function pickPeriod(fromIso: string, toIso: string) {
+  fireEvent.click(screen.getByRole('button', { name: /^From / }));
+  pickDay(fromIso);
+  fireEvent.click(screen.getByRole('button', { name: /^To / }));
+  pickDay(toIso);
+}
+
 function renderAnalytics(overrides: Partial<Props> = {}) {
   return render(<AdminAnalytics analytics={ANALYTICS} from="" to="" {...overrides} />);
 }
 
 describe('AdminAnalytics', () => {
-  beforeEach(() => routerMock.push.mockReset());
-  afterEach(() => cleanup());
+  beforeEach(() => {
+    routerMock.push.mockReset();
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: false,
+        media: '',
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      })),
+    );
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it('shows the inverted-range error without navigating', () => {
     renderAnalytics({
@@ -58,8 +103,7 @@ describe('AdminAnalytics', () => {
   it('blocks an inverted period typed into the form', () => {
     renderAnalytics();
 
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-10' } });
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-01' } });
+    pickPeriod('2026-12-10', '2026-12-01');
     fireEvent.click(screen.getByRole('button', { name: /apply period/i }));
 
     expect(routerMock.push).not.toHaveBeenCalled();
@@ -69,8 +113,7 @@ describe('AdminAnalytics', () => {
   it('pushes a valid period URL and clears the previous error', () => {
     renderAnalytics({ from: '2026-12-10', to: '2026-12-01' });
 
-    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-12-01' } });
-    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-10' } });
+    pickPeriod('2026-12-01', '2026-12-10');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /apply period/i }));
@@ -80,8 +123,8 @@ describe('AdminAnalytics', () => {
   it('keeps the period controls mounted when analytics fails', () => {
     renderAnalytics({ analytics: null, errorMessage: 'Backend offline' });
 
-    expect(screen.getByLabelText('From')).toBeInTheDocument();
-    expect(screen.getByLabelText('To')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^From / })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^To / })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Backend offline');
   });
 
@@ -103,7 +146,7 @@ describe('AdminAnalytics', () => {
       />,
     );
 
-    expect(screen.getByLabelText('From')).toHaveValue('2026-12-02');
-    expect(screen.getByLabelText('To')).toHaveValue('2026-12-09');
+    expect(document.querySelector('input[name="from"]')).toHaveValue('2026-12-02');
+    expect(document.querySelector('input[name="to"]')).toHaveValue('2026-12-09');
   });
 });

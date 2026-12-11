@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { DatePicker } from '@/components/pickers/date-picker';
 import { FormErrorSummary } from '@/components/shared/form-error-summary';
 import { fetchAllPages } from '@/components/shared/reference-selects';
 import { AirportCombobox } from '@/features/flights/airport-combobox';
@@ -95,6 +96,66 @@ export interface FlightFormDialogProps {
   mode: 'create' | 'edit';
   flight?: OperatorFlight;
   onSaved: () => void;
+}
+
+/**
+ * `YYYY-MM-DDTHH:mm` (exactly what the API stores) split into a DatePicker for
+ * the day and a native time field in 5-minute steps for the clock. The combined
+ * string is written back on every change, so the form value is unchanged.
+ */
+function LocalDateTimeField({
+  id,
+  label,
+  ariaLabel,
+  value,
+  onChange,
+  invalid,
+  describedBy,
+}: {
+  id: string;
+  label: string;
+  ariaLabel: string;
+  value: string;
+  onChange: (value: string) => void;
+  invalid: boolean;
+  describedBy?: string;
+}) {
+  const match = /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?$/.exec(value);
+  const date = match?.[1] ?? '';
+  const time = match?.[2] ?? '00:00';
+
+  const setDate = (next?: string) => {
+    onChange(next ? `${next}T${time}` : '');
+  };
+  const setTime = (next: string) => {
+    if (date) onChange(`${date}T${next}`);
+  };
+
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      <DatePicker
+        label={label}
+        id={`${id}-date`}
+        name={`${id}-date`}
+        value={date || undefined}
+        onChange={setDate}
+        invalid={invalid}
+        className="min-w-48 flex-1"
+      />
+      <input
+        id={id}
+        type="time"
+        step={300}
+        aria-label={ariaLabel}
+        value={date ? time : ''}
+        onChange={(event) => setTime(event.target.value)}
+        disabled={!date}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
+        className="h-11 shrink-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+      />
+    </div>
+  );
 }
 
 /**
@@ -392,14 +453,22 @@ export function FlightFormDialog({
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="flight-departure-time">Departure date &amp; local time</Label>
-              <Input
-                id="flight-departure-time"
-                type="datetime-local"
-                aria-invalid={Boolean(errors.departureLocal)}
-                aria-describedby={
-                  errors.departureLocal ? 'flight-departure-time-error' : 'flight-departure-zone'
-                }
-                {...form.register('departureLocal')}
+              <Controller
+                control={form.control}
+                name="departureLocal"
+                render={({ field }) => (
+                  <LocalDateTimeField
+                    id="flight-departure-time"
+                    label="Departure date"
+                    ariaLabel="Departure local time"
+                    value={field.value}
+                    onChange={field.onChange}
+                    invalid={Boolean(errors.departureLocal)}
+                    describedBy={
+                      errors.departureLocal ? 'flight-departure-time-error' : 'flight-departure-zone'
+                    }
+                  />
+                )}
               />
               {errors.departureLocal ? (
                 <p id="flight-departure-time-error" className="text-xs text-status-danger">
@@ -414,14 +483,22 @@ export function FlightFormDialog({
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="flight-arrival-time">Arrival date &amp; local time</Label>
-              <Input
-                id="flight-arrival-time"
-                type="datetime-local"
-                aria-invalid={Boolean(errors.arrivalLocal)}
-                aria-describedby={
-                  errors.arrivalLocal ? 'flight-arrival-time-error' : 'flight-arrival-zone'
-                }
-                {...form.register('arrivalLocal')}
+              <Controller
+                control={form.control}
+                name="arrivalLocal"
+                render={({ field }) => (
+                  <LocalDateTimeField
+                    id="flight-arrival-time"
+                    label="Arrival date"
+                    ariaLabel="Arrival local time"
+                    value={field.value}
+                    onChange={field.onChange}
+                    invalid={Boolean(errors.arrivalLocal)}
+                    describedBy={
+                      errors.arrivalLocal ? 'flight-arrival-time-error' : 'flight-arrival-zone'
+                    }
+                  />
+                )}
               />
               {errors.arrivalLocal ? (
                 <p id="flight-arrival-time-error" className="text-xs text-status-danger">

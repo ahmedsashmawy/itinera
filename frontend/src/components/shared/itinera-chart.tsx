@@ -15,10 +15,10 @@ import {
 import { cn } from '@/lib/utils';
 
 /**
- * Semantic chart series palette backed by Meridian CSS variables so charts
+ * Semantic chart series palette backed by Itinera CSS variables so charts
  * remain WCAG 2.2 AA legible across both Light and Obsidian Atlas `.dark`.
  */
-export const MERIDIAN_CHART_PALETTE = [
+export const ITINERA_CHART_PALETTE = [
   'var(--primary)',
   'var(--accent)',
   'var(--status-confirmed)',
@@ -42,7 +42,7 @@ const chartFrameVariants = cva(
   },
 );
 
-export interface MeridianChartFrameProps extends VariantProps<typeof chartFrameVariants> {
+export interface ItineraChartFrameProps extends VariantProps<typeof chartFrameVariants> {
   title: string;
   headingAs?: 'h2' | 'h3' | 'h4';
   description?: string;
@@ -56,7 +56,7 @@ export interface MeridianChartFrameProps extends VariantProps<typeof chartFrameV
 /**
  * Accessible `<figure>` container and `ResponsiveContainer` wrapper for Recharts (`BON-01`).
  */
-export function MeridianChartFrame({
+export function ItineraChartFrame({
   title,
   headingAs = 'h3',
   description,
@@ -66,7 +66,7 @@ export function MeridianChartFrame({
   size,
   className,
   children,
-}: MeridianChartFrameProps) {
+}: ItineraChartFrameProps) {
   const titleId = React.useId();
   const Heading = headingAs;
 
@@ -92,16 +92,16 @@ export function MeridianChartFrame({
   );
 }
 
-export interface MeridianChartPayloadItem {
+export interface ItineraChartPayloadItem {
   name?: string | number;
   value?: number | string | Array<number | string>;
   color?: string;
   dataKey?: string | number;
 }
 
-export interface MeridianChartTooltipProps {
+export interface ItineraChartTooltipProps {
   active?: boolean;
-  payload?: MeridianChartPayloadItem[];
+  payload?: ItineraChartPayloadItem[];
   label?: string | number;
   formatValue?: (value: number, seriesName: string) => string;
   formatLabel?: (label: string) => string;
@@ -112,15 +112,15 @@ function defaultFormatNumber(value: number): string {
 }
 
 /**
- * Meridian-tokenized Recharts tooltip card supporting Light and `.dark` themes.
+ * Itinera-tokenized Recharts tooltip card supporting Light and `.dark` themes.
  */
-export function MeridianChartTooltip({
+export function ItineraChartTooltip({
   active,
   payload,
   label,
   formatValue,
   formatLabel,
-}: MeridianChartTooltipProps) {
+}: ItineraChartTooltipProps) {
   if (!active || !payload || payload.length === 0) {
     return null;
   }
@@ -153,7 +153,7 @@ export function MeridianChartTooltip({
               ? formatValue(numericVal, seriesName)
               : defaultFormatNumber(numericVal)
             : String(entry.value ?? '—');
-          const swatchColor = entry.color || MERIDIAN_CHART_PALETTE[idx % MERIDIAN_CHART_PALETTE.length];
+          const swatchColor = entry.color || ITINERA_CHART_PALETTE[idx % ITINERA_CHART_PALETTE.length];
 
           return (
             <li key={`${seriesName}-${idx}`} className="flex items-center justify-between gap-4">
@@ -176,13 +176,13 @@ export function MeridianChartTooltip({
   );
 }
 
-export interface MeridianBarSeries {
+export interface ItineraBarSeries {
   dataKey: string;
   label: string;
   color?: string;
 }
 
-export interface MeridianBarChartProps<T extends Record<string, unknown>>
+export interface ItineraBarChartProps<T extends Record<string, unknown>>
   extends VariantProps<typeof chartFrameVariants> {
   title: string;
   headingAs?: 'h2' | 'h3' | 'h4';
@@ -190,7 +190,7 @@ export interface MeridianBarChartProps<T extends Record<string, unknown>>
   summary?: string;
   data: T[];
   categoryKey: Extract<keyof T, string>;
-  series: MeridianBarSeries[];
+  series: ItineraBarSeries[];
   height?: number;
   layout?: 'horizontal' | 'vertical';
   formatTick?: (value: number) => string;
@@ -203,7 +203,7 @@ export interface MeridianBarChartProps<T extends Record<string, unknown>>
  * Responsive bar chart primitive for `BON-01` admin analytics dashboards.
  * Respects `prefers-reduced-motion` and uses CSS-variable tokens exclusively.
  */
-export function MeridianBarChart<T extends Record<string, unknown>>({
+export function ItineraBarChart<T extends Record<string, unknown>>({
   title,
   headingAs = 'h3',
   description,
@@ -218,7 +218,7 @@ export function MeridianBarChart<T extends Record<string, unknown>>({
   formatTooltipValue,
   emptyLabel = 'No analytics data available for the selected range.',
   className,
-}: MeridianBarChartProps<T>) {
+}: ItineraBarChartProps<T>) {
   const shouldReduceMotion = useReducedMotion();
   const titleId = React.useId();
   const Heading = headingAs;
@@ -288,7 +288,7 @@ export function MeridianBarChart<T extends Record<string, unknown>>({
               className="size-2.5 shrink-0 rounded-xs"
               style={{
                 backgroundColor:
-                  s.color ?? MERIDIAN_CHART_PALETTE[idx % MERIDIAN_CHART_PALETTE.length],
+                  s.color ?? ITINERA_CHART_PALETTE[idx % ITINERA_CHART_PALETTE.length],
               }}
             />
             <span>{s.label}</span>
@@ -298,7 +298,7 @@ export function MeridianBarChart<T extends Record<string, unknown>>({
     ) : undefined;
 
   return (
-    <MeridianChartFrame
+    <ItineraChartFrame
       title={title}
       headingAs={headingAs}
       description={description}
@@ -356,14 +356,14 @@ export function MeridianBarChart<T extends Record<string, unknown>>({
         )}
         <Tooltip
           cursor={{ fill: 'var(--surface-subtle)', opacity: 0.65 }}
-          content={<MeridianChartTooltip formatValue={formatTooltipValue} />}
+          content={<ItineraChartTooltip formatValue={formatTooltipValue} />}
         />
         {series.map((s, idx) => (
           <Bar
             key={s.dataKey}
             dataKey={s.dataKey}
             name={s.label}
-            fill={s.color ?? MERIDIAN_CHART_PALETTE[idx % MERIDIAN_CHART_PALETTE.length]}
+            fill={s.color ?? ITINERA_CHART_PALETTE[idx % ITINERA_CHART_PALETTE.length]}
             radius={isVerticalLayout ? [0, 6, 6, 0] : [6, 6, 0, 0]}
             maxBarSize={44}
             isAnimationActive={!shouldReduceMotion}
@@ -371,6 +371,6 @@ export function MeridianBarChart<T extends Record<string, unknown>>({
           />
         ))}
       </BarChart>
-    </MeridianChartFrame>
+    </ItineraChartFrame>
   );
 }

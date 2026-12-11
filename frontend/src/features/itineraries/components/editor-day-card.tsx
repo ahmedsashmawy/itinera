@@ -215,11 +215,11 @@ export function EditorDayCard({
   return (
     <div
       className={cn(
-        'flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5',
+        'flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5',
         isDragging && 'ring-2 ring-ring',
       )}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
         <div className="flex min-w-0 items-start gap-2">
           <span className="mt-1 shrink-0">{controls}</span>
           <div className="min-w-0">
