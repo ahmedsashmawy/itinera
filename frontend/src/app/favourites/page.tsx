@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { LockIcon, WarningIcon } from '@phosphor-icons/react/dist/ssr';
+import { LockIcon } from '@phosphor-icons/react/dist/ssr';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { serverApiFetch } from '@/lib/api/server';
@@ -85,35 +85,22 @@ export default async function FavouritesPage({
     loginRedirect(nextPath);
   }
 
+  if (!result.ok || !result.data) {
+    // Let the route error boundary offer a retry that re-renders this segment.
+    throw new Error(
+      result.error?.message ?? 'The favourites service is unavailable. Try again shortly.',
+    );
+  }
+
   // A page past the end (e.g. after removals elsewhere) moves to the last real page.
-  if (
-    result.ok &&
-    result.data &&
-    result.data.meta.totalPages > 0 &&
-    query.page > result.data.meta.totalPages
-  ) {
+  if (result.data.meta.totalPages > 0 && query.page > result.data.meta.totalPages) {
     redirect(favouritesHref({ page: result.data.meta.totalPages, type: query.type }));
   }
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
       <PageHeader />
-      {!result.ok || !result.data ? (
-        <div className="flex flex-col gap-3">
-          <Alert variant="destructive">
-            <WarningIcon aria-hidden="true" />
-            <AlertTitle>Could not load your favourites</AlertTitle>
-            <AlertDescription>
-              {result.error?.message ?? 'The favourites service is unavailable. Try again shortly.'}
-            </AlertDescription>
-          </Alert>
-          <Button asChild variant="outline" size="sm" className="self-start">
-            <Link href={nextPath}>Try again</Link>
-          </Button>
-        </div>
-      ) : (
-        <FavouritesList initialData={result.data} type={query.type} />
-      )}
+      <FavouritesList initialData={result.data} type={query.type} />
     </div>
   );
 }

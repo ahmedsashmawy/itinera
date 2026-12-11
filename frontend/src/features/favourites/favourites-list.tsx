@@ -27,18 +27,27 @@ const FILTERS: { label: string; type?: FavouriteTargetType }[] = [
   { label: 'Itineraries', type: 'itinerary' },
 ];
 
-const EMPTY_COPY: Record<'all' | FavouriteTargetType, { title: string; description: string }> = {
+const EMPTY_COPY: Record<
+  'all' | FavouriteTargetType,
+  { title: string; description: string; actionLabel: string; actionHref: string }
+> = {
   all: {
     title: 'No favourites yet',
     description: 'Save hotels and public itineraries with the heart button to find them here later.',
+    actionLabel: 'Find a hotel',
+    actionHref: '/hotels',
   },
   hotel: {
     title: 'No saved hotels',
     description: 'Open a hotel and press Save to keep it on this list.',
+    actionLabel: 'Find a hotel',
+    actionHref: '/hotels',
   },
   itinerary: {
     title: 'No saved itineraries',
     description: 'Open a public itinerary and press Save to keep it on this list.',
+    actionLabel: 'Explore itineraries',
+    actionHref: '/itineraries/explore',
   },
 };
 
@@ -125,8 +134,10 @@ export function FavouritesList({ initialData, type }: FavouritesListProps) {
               ? 'This page is past the end of your list.'
               : empty.description
           }
-          actionLabel={meta.page > 1 && meta.total > 0 ? 'Go to the first page' : 'Find a hotel'}
-          actionHref={meta.page > 1 && meta.total > 0 ? favouritesHref({ page: 1, type }) : '/hotels'}
+          actionLabel={meta.page > 1 && meta.total > 0 ? 'Go to the first page' : empty.actionLabel}
+          actionHref={
+            meta.page > 1 && meta.total > 0 ? favouritesHref({ page: 1, type }) : empty.actionHref
+          }
         />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Saved favourites">

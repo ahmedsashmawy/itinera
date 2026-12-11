@@ -142,4 +142,18 @@ describe('FavouritesList', () => {
     expect(screen.getByRole('heading', { name: 'No saved itineraries' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Itineraries' })).toHaveAttribute('aria-current', 'page');
   });
+
+  it('points the empty itinerary filter at public itineraries, not hotels', () => {
+    render(<FavouritesList initialData={response([])} type="itinerary" />);
+    expect(screen.getByRole('link', { name: 'Explore itineraries' })).toHaveAttribute(
+      'href',
+      '/itineraries/explore',
+    );
+    expect(screen.queryByRole('link', { name: 'Find a hotel' })).not.toBeInTheDocument();
+  });
+
+  it.each([undefined, 'hotel'] as const)('points the empty %s filter at hotels', (type) => {
+    render(<FavouritesList initialData={response([])} type={type} />);
+    expect(screen.getByRole('link', { name: 'Find a hotel' })).toHaveAttribute('href', '/hotels');
+  });
 });

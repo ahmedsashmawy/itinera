@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiRequestError } from '@/lib/api/types';
@@ -11,7 +11,7 @@ const apiMock = vi.hoisted(() => ({
   findFavouriteId: vi.fn(),
 }));
 const authState = vi.hoisted(() => ({
-  user: null as null | { role: 'user' | 'moderator' | 'admin' },
+  user: null as null | { id: string; role: 'user' | 'moderator' | 'admin' },
   isLoading: false,
   redirectToLogin: vi.fn(),
 }));
@@ -23,6 +23,12 @@ vi.mock('sonner', () => ({ toast: toastMock }));
 
 const hotelId = '674a1f0e8b3c2a0012ab34cd';
 const favouriteId = '674a1f0e8b3c2a0012ab34e0';
+const otherHotelId = '674a1f0e8b3c2a0012ab34ce';
+const hotelName = 'Save hotel to favourites';
+
+function toggle(name: string | RegExp = hotelName) {
+  return screen.getByRole('button', { name });
+}
 
 function apiError(statusCode: number, error: string, message = 'Request failed.') {
   return new ApiRequestError({ statusCode, error, message, details: [] });
@@ -33,7 +39,7 @@ describe('FavouriteToggle', () => {
     Object.values(apiMock).forEach((fn) => fn.mockReset());
     Object.values(toastMock).forEach((fn) => fn.mockReset());
     authState.redirectToLogin.mockReset();
-    authState.user = { role: 'user' };
+    authState.user = { id: 'user-1', role: 'user' };
     authState.isLoading = false;
   });
 
@@ -43,7 +49,7 @@ describe('FavouriteToggle', () => {
     authState.user = null;
     render(<FavouriteToggle targetType="hotel" targetId={hotelId} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    fireEvent.click(toggle());
 
     expect(authState.redirectToLogin).toHaveBeenCalledTimes(1);
     expect(apiMock.findFavouriteId).not.toHaveBeenCalled();
@@ -55,17 +61,17 @@ describe('FavouriteToggle', () => {
     apiMock.deleteFavourite.mockResolvedValue({ id: favouriteId, deleted: true });
     render(<FavouriteToggle targetType="hotel" targetId={hotelId} />);
 
-    const button = await screen.findByRole('button', { name: /saved/i });
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'true'));
+    const button = toggle();
+    expect(button).toHaveTextContent('Saved');
     expect(apiMock.findFavouriteId).toHaveBeenCalledWith('hotel', hotelId);
-    expect(button).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(button);
 
     await waitFor(() => expect(apiMock.deleteFavourite).toHaveBeenCalledWith(favouriteId));
     expect(apiMock.deleteFavourite).not.toHaveBeenCalledWith(hotelId);
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /save/i })).toHaveAttribute('aria-pressed', 'false'),
-    );
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'false'));
+    expect(toggle()).toHaveTextContent('Save');
   });
 
   it('saves with { targetType, targetId } and keeps the returned favourite id', async () => {
@@ -73,11 +79,12 @@ describe('FavouriteToggle', () => {
     apiMock.deleteFavourite.mockResolvedValue({ id: favouriteId, deleted: true });
     render(<FavouriteToggle targetType="itinerary" targetId={hotelId} initialFavouriteId={null} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    fireEvent.click(toggle('Save itinerary to favourites'));
     await waitFor(() => expect(apiMock.createFavourite).toHaveBeenCalledWith('itinerary', hotelId));
     expect(apiMock.findFavouriteId).not.toHaveBeenCalled();
 
-    const saved = await screen.findByRole('button', { name: /saved/i });
+    const saved = screen.getByRole('button', { name: 'Save itinerary to favourites' });
+    await waitFor(() => expect(saved).toHaveAttribute('aria-pressed', 'true'));
     await waitFor(() => expect(saved).not.toBeDisabled());
     fireEvent.click(saved);
     await waitFor(() => expect(apiMock.deleteFavourite).toHaveBeenCalledWith(favouriteId));
@@ -88,13 +95,10 @@ describe('FavouriteToggle', () => {
     apiMock.findFavouriteId.mockResolvedValue(favouriteId);
     render(<FavouriteToggle targetType="hotel" targetId={hotelId} initialFavouriteId={null} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    fireEvent.click(toggle());
 
     await waitFor(() => expect(apiMock.findFavouriteId).toHaveBeenCalledWith('hotel', hotelId));
-    expect(await screen.findByRole('button', { name: /saved/i })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'true'));
     expect(toastMock.error).not.toHaveBeenCalled();
     expect(toastMock.info).toHaveBeenCalled();
   });
@@ -103,28 +107,112 @@ describe('FavouriteToggle', () => {
     apiMock.createFavourite.mockRejectedValue(apiError(404, 'NOT_FOUND', 'Hotel not found.'));
     render(<FavouriteToggle targetType="hotel" targetId={hotelId} initialFavouriteId={null} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    fireEvent.click(toggle());
 
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith('This hotel can no longer be saved.'));
-    expect(screen.getByRole('button', { name: /save/i })).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('sends an expired session to sign in', async () => {
     apiMock.createFavourite.mockRejectedValue(apiError(401, 'AUTH_REQUIRED'));
     render(<FavouriteToggle targetType="hotel" targetId={hotelId} initialFavouriteId={null} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /save/i }));
+    fireEvent.click(toggle());
 
     await waitFor(() => expect(authState.redirectToLogin).toHaveBeenCalledTimes(1));
     expect(toastMock.error).not.toHaveBeenCalled();
   });
 
   it('is disabled with a reason for moderators and admins', () => {
-    authState.user = { role: 'moderator' };
+    authState.user = { id: 'moderator-1', role: 'moderator' };
     render(<FavouriteToggle targetType="hotel" targetId={hotelId} />);
 
-    expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+    expect(toggle()).toBeDisabled();
     expect(screen.getByText('Favourites are for traveller accounts.')).toBeInTheDocument();
     expect(apiMock.findFavouriteId).not.toHaveBeenCalled();
+  });
+
+  it('keeps one accessible name and reports the state with aria-pressed', async () => {
+    apiMock.createFavourite.mockResolvedValue({ id: favouriteId });
+    render(<FavouriteToggle targetType="hotel" targetId={hotelId} initialFavouriteId={null} />);
+
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle());
+
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'true'));
+    expect(toggle()).toHaveAccessibleName(hotelName);
+    expect(screen.queryByRole('button', { name: /saved/i })).not.toBeInTheDocument();
+  });
+
+  it('drops the saved state and looks up again when the target changes', async () => {
+    apiMock.findFavouriteId.mockImplementation(async (_type: string, id: string) =>
+      id === hotelId ? favouriteId : null,
+    );
+    const { rerender } = render(<FavouriteToggle targetType="hotel" targetId={hotelId} />);
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'true'));
+
+    rerender(<FavouriteToggle targetType="hotel" targetId={otherHotelId} />);
+
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(apiMock.findFavouriteId).toHaveBeenCalledWith('hotel', otherHotelId));
+    await waitFor(() => expect(toggle()).not.toBeDisabled());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('uses the host-provided id for a new target', () => {
+    const { rerender } = render(
+      <FavouriteToggle targetType="hotel" targetId={hotelId} initialFavouriteId={null} />,
+    );
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+
+    rerender(
+      <FavouriteToggle targetType="hotel" targetId={otherHotelId} initialFavouriteId={favouriteId} />,
+    );
+
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+    expect(apiMock.findFavouriteId).not.toHaveBeenCalled();
+  });
+
+  it('clears the saved state on sign-out and looks up again for the next user', async () => {
+    apiMock.findFavouriteId.mockResolvedValueOnce(favouriteId).mockResolvedValueOnce(null);
+    const { rerender } = render(<FavouriteToggle targetType="hotel" targetId={hotelId} />);
+    await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'true'));
+
+    authState.user = null;
+    rerender(<FavouriteToggle targetType="hotel" targetId={hotelId} />);
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle()).toHaveTextContent('Save');
+
+    authState.user = { id: 'user-2', role: 'user' };
+    rerender(<FavouriteToggle targetType="hotel" targetId={hotelId} />);
+    await waitFor(() => expect(apiMock.findFavouriteId).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(toggle()).not.toBeDisabled());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('ignores a save that finishes after the target changed', async () => {
+    let resolveSave: (value: { id: string }) => void = () => {};
+    apiMock.createFavourite.mockReturnValue(
+      new Promise((resolve) => {
+        resolveSave = resolve;
+      }),
+    );
+    const { rerender } = render(
+      <FavouriteToggle targetType="hotel" targetId={hotelId} initialFavouriteId={null} />,
+    );
+    fireEvent.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true');
+
+    rerender(
+      <FavouriteToggle targetType="hotel" targetId={otherHotelId} initialFavouriteId={null} />,
+    );
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle()).not.toBeDisabled();
+
+    await act(async () => {
+      resolveSave({ id: favouriteId });
+    });
+    expect(toggle()).toHaveAttribute('aria-pressed', 'false');
+    expect(toastMock.success).not.toHaveBeenCalled();
   });
 });

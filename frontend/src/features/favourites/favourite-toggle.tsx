@@ -36,6 +36,7 @@ const NOUN: Record<FavouriteTargetType, string> = {
 export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: FavouriteToggleProps) {
   const { user, isLoading, redirectToLogin } = useAuth();
   const canSave = user?.role === 'user';
+  const userId = user?.id;
   const noun = NOUN[targetType];
   const descriptionId = React.useId();
 
@@ -46,7 +47,29 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
   const [saved, setSaved] = React.useState(Boolean(initialFavouriteId));
   const [pending, setPending] = React.useState(false);
 
+  // A reused instance (new target) or a different signed-in user must not keep the
+  // previous saved state. Reset during render so the stale state is never painted.
+  const resetKey = `${targetType}:${targetId}`;
+  const [seen, setSeen] = React.useState({ resetKey, userId });
+  if (seen.resetKey !== resetKey || seen.userId !== userId) {
+    // The host's `initialFavouriteId` describes its current target for its current
+    // user; after a user change, look the state up again instead.
+    const nextId = seen.userId !== userId ? undefined : initialFavouriteId;
+    setSeen({ resetKey, userId });
+    setFavouriteId(nextId);
+    setSaved(Boolean(nextId));
+    setPending(false);
+  }
+
+  // Requests started for an earlier target or user must not write into the new state.
+  const scopeRef = React.useRef(`${resetKey}:${userId ?? ''}`);
+  React.useLayoutEffect(() => {
+    scopeRef.current = `${resetKey}:${userId ?? ''}`;
+  }, [resetKey, userId]);
+
   const lookupNeeded = canSave && favouriteId === undefined;
+  // Only a traveller session can have a saved state; guests and staff always see "Save".
+  const isSaved = canSave && saved;
 
   React.useEffect(() => {
     if (!lookupNeeded) return;
@@ -64,23 +87,28 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
     return () => {
       active = false;
     };
-  }, [lookupNeeded, targetType, targetId]);
+  }, [lookupNeeded, targetType, targetId, userId]);
 
   const save = async () => {
+    const scope = scopeRef.current;
+    const current = () => scopeRef.current === scope;
     setPending(true);
     setSaved(true);
     try {
       const created = await createFavourite(targetType, targetId);
+      if (!current()) return;
       setFavouriteId(created.id);
       toast.success('Saved to your favourites.');
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'DUPLICATE') {
         const existingId = await findFavouriteId(targetType, targetId).catch(() => null);
+        if (!current()) return;
         setFavouriteId(existingId);
         setSaved(true);
         toast.info(`This ${noun} is already in your favourites.`);
         return;
       }
+      if (!current()) return;
       setSaved(false);
       if (error instanceof ApiRequestError && error.status === 401) {
         redirectToLogin();
@@ -94,11 +122,13 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
         error instanceof ApiRequestError ? error.message : 'Could not save to favourites.',
       );
     } finally {
-      setPending(false);
+      if (current()) setPending(false);
     }
   };
 
   const remove = async () => {
+    const scope = scopeRef.current;
+    const current = () => scopeRef.current === scope;
     setPending(true);
     setSaved(false);
     try {
@@ -106,14 +136,16 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
       if (id) {
         await deleteFavourite(id);
       }
+      if (!current()) return;
       setFavouriteId(null);
       toast.success('Removed from your favourites.');
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 404) {
         // Already gone (removed in another tab): the end state is what was asked for.
-        setFavouriteId(null);
+        if (current()) setFavouriteId(null);
         return;
       }
+      if (!current()) return;
       setSaved(true);
       if (error instanceof ApiRequestError && error.status === 401) {
         redirectToLogin();
@@ -123,7 +155,7 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
         error instanceof ApiRequestError ? error.message : 'Could not remove from favourites.',
       );
     } finally {
-      setPending(false);
+      if (current()) setPending(false);
     }
   };
 
@@ -133,7 +165,7 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
       return;
     }
     if (!canSave || pending) return;
-    void (saved ? remove() : save());
+    void (isSaved ? remove() : save());
   };
 
   const roleBlocked = Boolean(user) && !canSave;
@@ -143,9 +175,12 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
     <div className="flex flex-col items-start gap-1">
       <Button
         type="button"
-        variant={saved ? 'secondary' : 'outline'}
+        variant={isSaved ? 'secondary' : 'outline'}
         size="sm"
-        aria-pressed={saved}
+        // A toggle keeps one name; `aria-pressed` carries the saved state, so it is
+        // announced as "Save hotel to favourites, toggle button, pressed".
+        aria-label={`Save ${noun} to favourites`}
+        aria-pressed={isSaved}
         aria-busy={busy || undefined}
         aria-describedby={roleBlocked ? descriptionId : undefined}
         disabled={isLoading || busy || roleBlocked}
@@ -154,11 +189,10 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
         <HeartIcon
           data-icon="inline-start"
           aria-hidden="true"
-          weight={saved ? 'fill' : 'regular'}
-          className={saved ? 'text-accent' : undefined}
+          weight={isSaved ? 'fill' : 'regular'}
+          className={isSaved ? 'text-accent' : undefined}
         />
-        {saved ? 'Saved' : 'Save'}
-        <span className="sr-only"> {noun} to favourites</span>
+        {isSaved ? 'Saved' : 'Save'}
       </Button>
       {roleBlocked ? (
         <p id={descriptionId} className="text-xs text-muted-foreground">
