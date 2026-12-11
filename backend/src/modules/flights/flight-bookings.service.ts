@@ -1183,43 +1183,6 @@ export class FlightBookingsService {
     return { buffer, filename: `e-ticket-${booking.reference}.pdf` };
   }
 
-  /**
-   * FLT-23: the reference is issued at confirmation, inside P7's transition
-   * transaction, so a hold never carries one (OQ-3). A duplicate key retries,
-   * because the unique index is what guarantees uniqueness.
-   */
-  async issueReference(bookingId: Types.ObjectId, session: ClientSession): Promise<string> {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const reference = generateReference();
-      try {
-        const updated = await this.bookings.updateOne(
-          { _id: bookingId, reference: { $exists: false } },
-          { $set: { reference } },
-          { session },
-        );
-        if (updated.modifiedCount === 1) {
-          return reference;
-        }
-        const existing = await this.bookings
-          .findOne({ _id: bookingId })
-          .select({ reference: 1 })
-          .session(session)
-          .lean<{ reference?: string }>();
-        if (existing?.reference) {
-          return existing.reference;
-        }
-      } catch (error) {
-        if ((error as { code?: number }).code === 11000) {
-          continue;
-        }
-        throw error;
-      }
-    }
-    throw new AppError('DUPLICATE', 'Could not issue a unique booking reference; retry.', [
-      { bookingId: String(bookingId) },
-    ]);
-  }
-
   /** The segment snapshot the booking keeps, taken inside the hold transaction. */
   private async snapshotSegment(
     flightId: string,
@@ -1633,14 +1596,4 @@ function expandCounts(counts: PassengerCounts): PassengerType[] {
   for (let index = 0; index < counts.children; index += 1) types.push('child');
   for (let index = 0; index < counts.infants; index += 1) types.push('infant');
   return types;
-}
-
-/** `TRV-XXXXXX`: uppercase, unique, issued at confirmation. */
-function generateReference(): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let reference = 'TRV-';
-  for (let index = 0; index < 6; index += 1) {
-    reference += alphabet[Math.floor(Math.random() * alphabet.length)];
-  }
-  return reference;
 }

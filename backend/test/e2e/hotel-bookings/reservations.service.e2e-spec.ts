@@ -57,7 +57,7 @@ async function book(
     { hotelId: String(hotelId), checkIn, checkOut, rooms: [{ roomId: String(room._id), adults: 2, childAges: [] }] },
     opts.now,
   );
-  if (opts.confirm !== false) await kit.bookingService.confirmAfterPayment(view.id, new Types.ObjectId());
+  if (opts.confirm !== false) await kit.confirmPaid(view.id);
   return view.id;
 }
 

@@ -5,6 +5,7 @@ import { Response } from 'express';
 import { Model, Types } from 'mongoose';
 import { AuthContext } from '../../common/auth/auth.decorators';
 import { AppError } from '../../common/errors/app-error';
+import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { buildMeta, PageQueryDto, pageQuery } from '../../common/pagination/pagination';
 import { TimezoneService } from '../../common/timezone/timezone.service';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
@@ -112,17 +113,20 @@ export class FlightsService {
       departureAirport.timeZone,
     );
 
-    const flight = await this.flights.create({
-      airlineId: parseObjectId(airlineId, 'airlineId'),
-      flightNumber: dto.flightNumber,
-      departureAirportId: dto.departureAirportId,
-      arrivalAirportId: dto.arrivalAirportId,
-      departureUtc,
-      arrivalUtc,
-      durationMin: durationMinutes(departureUtc, arrivalUtc),
-      status: 'scheduled',
-      cabins: [],
-    });
+    const flight = await this.flights
+      .create({
+        airlineId: parseObjectId(airlineId, 'airlineId'),
+        flightNumber: dto.flightNumber,
+        departureAirportId: dto.departureAirportId,
+        arrivalAirportId: dto.arrivalAirportId,
+        departureUtc,
+        departureLocalDate: departureDate,
+        arrivalUtc,
+        durationMin: durationMinutes(departureUtc, arrivalUtc),
+        status: 'scheduled',
+        cabins: [],
+      })
+      .catch(rethrowDuplicateFlight);
 
     return toFlightView(flight);
   }
@@ -382,6 +386,7 @@ export class FlightsService {
               departureAirportId: nextDepartureAirportId,
               arrivalAirportId: nextArrivalAirportId,
               departureUtc,
+              departureLocalDate: this.timezone.dateInZone(departureUtc, departureAirport.timeZone),
               arrivalUtc,
               durationMin: durationMinutes(departureUtc, arrivalUtc),
               flightNumber: nextFlightNumber,
@@ -389,7 +394,8 @@ export class FlightsService {
           },
           { new: true, session },
         )
-        .exec();
+        .exec()
+        .catch(rethrowDuplicateFlight);
       if (!next) {
         throw new AppError('FLIGHT_NOT_BOOKABLE', 'Only Scheduled flights can be changed.');
       }
@@ -549,31 +555,28 @@ export class FlightsService {
     const refunded = new Set(refunds.map((refund) => refund.bookingId));
     for (const booking of cancelled) {
       await this.notifications
-        .notify(booking.userId, 'booking_cancelled', {
+        .tryNotify(booking.userId, 'booking_cancelled', {
           reference: booking.reference,
           bookingType: 'flight',
           bookingId: booking.id,
-        })
-        .catch(() => undefined);
+        });
       if (refunded.has(booking.id)) {
         await this.notifications
-          .notify(booking.userId, 'refund_issued', {
+          .tryNotify(booking.userId, 'refund_issued', {
             reference: booking.reference,
             bookingType: 'flight',
             bookingId: booking.id,
             amountMinor: booking.totalMinor,
-          })
-          .catch(() => undefined);
+          });
       } else if (failedRefundBookings.has(booking.id)) {
         await this.notifications
-          .notify(booking.userId, 'refund_issued', {
+          .tryNotify(booking.userId, 'refund_issued', {
             reference: booking.reference,
             bookingType: 'flight',
             bookingId: booking.id,
             amountMinor: booking.totalMinor,
             status: 'failed',
-          })
-          .catch(() => undefined);
+          });
       }
     }
 
@@ -664,13 +667,12 @@ export class FlightsService {
     const confirmed = await this.bookings.listForFlight(flightId, ['confirmed']);
     for (const booking of confirmed) {
       await this.notifications
-        .notify(booking.userId, 'schedule_changed', {
+        .tryNotify(booking.userId, 'schedule_changed', {
           reference: booking.reference,
           bookingType: 'flight',
           bookingId: booking.id,
           effectiveDate,
-        })
-        .catch(() => undefined);
+        });
     }
   }
 
@@ -688,11 +690,7 @@ export class FlightsService {
       departureUtc: { $gte: start, $lt: end },
       ...(excludeFlightId ? { _id: { $ne: excludeFlightId } } : {}),
     });
-    if (clash) {
-      throw new AppError('DUPLICATE', 'That flight number already exists on this departure date.', [
-        { field: 'flightNumber', issue: 'unique per airline per departure date' },
-      ]);
-    }
+    if (clash) throw duplicateFlightError();
   }
 
   private async requireAirport(code: string): Promise<Airport> {
@@ -765,4 +763,20 @@ function csv(value: string | number): string {
   const raw = String(value);
   const safe = /^[\s]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/** FLT-03: the one message for a repeated flight number on a departure date. */
+function duplicateFlightError(): AppError {
+  return new AppError('DUPLICATE', 'That flight number already exists on this departure date.', [
+    { field: 'flightNumber', issue: 'unique per airline per departure date' },
+  ]);
+}
+
+/**
+ * The read-then-write check above answers the common case with a clear message;
+ * the unique index catches the race where two requests pass it at once.
+ */
+function rethrowDuplicateFlight(error: unknown): never {
+  if (isDuplicateKeyError(error)) throw duplicateFlightError();
+  throw error;
 }

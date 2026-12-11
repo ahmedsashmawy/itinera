@@ -1,5 +1,4 @@
 import { AppError } from '../../common/errors/app-error';
-import { CABIN_CLASSES, CabinClass } from '../../database/schemas/flight-catalog.schema';
 
 /**
  * FLT-03 / FLT-04 pure rules. Keeping them here means the guard can be unit
@@ -33,24 +32,4 @@ export function assertChronology(departureUtc: Date, arrivalUtc: Date, now: Date
 
 export function durationMinutes(departureUtc: Date, arrivalUtc: Date): number {
   return Math.round((arrivalUtc.getTime() - departureUtc.getTime()) / 60_000);
-}
-
-/** FLT-04: only the fixed four classes, each at most once per flight. */
-export function assertUniqueCabinClasses(classes: CabinClass[]): void {
-  const allowed = new Set<string>(CABIN_CLASSES);
-  const seen = new Set<string>();
-
-  for (const cabinClass of classes) {
-    if (!allowed.has(cabinClass)) {
-      throw new AppError('VALIDATION_FAILED', 'Unknown cabin class.', [
-        { field: 'cabinClass', issue: `${cabinClass} is not one of ${CABIN_CLASSES.join(', ')}` },
-      ]);
-    }
-    if (seen.has(cabinClass)) {
-      throw new AppError('DUPLICATE', 'That cabin class is already defined on this flight.', [
-        { field: 'cabinClass', issue: 'one cabin per class per flight' },
-      ]);
-    }
-    seen.add(cabinClass);
-  }
 }

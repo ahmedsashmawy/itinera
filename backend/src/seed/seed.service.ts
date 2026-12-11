@@ -170,6 +170,7 @@ export class SeedService {
         departureAirportId: cairo._id,
         arrivalAirportId: newYork._id,
         departureUtc,
+        departureLocalDate: departureDate,
         arrivalUtc,
         durationMin: Math.round((arrivalUtc.getTime() - departureUtc.getTime()) / 60_000),
         status: 'scheduled',

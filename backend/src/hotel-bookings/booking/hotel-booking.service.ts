@@ -2,7 +2,6 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 
-import { extractDuplicateFields, isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { TimezoneService } from '../../common/timezone/timezone.service';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import { parseObjectId } from '../../common/validation/object-id';
@@ -17,7 +16,6 @@ import { HotelFailure } from '../hotel-failure';
 import { ROOM_MODEL, RoomInventoryService, RoomRecord } from '../inventory/room-inventory.service';
 import { isCompletable } from '../lifecycle';
 import { PAYMENTS_PORT, PaymentsPort } from '../ports';
-import { generateHotelReference } from '../reference';
 import { HOTEL_BOOKING_MODEL, HotelBookingModel } from '../schemas/hotel-booking.schema';
 import { assertStayDates } from '../stay-dates';
 import { HotelBookingView, StoredBooking, toBookingView } from './booking-view';
@@ -30,7 +28,6 @@ export interface HoldInput {
   rooms: Array<{ roomId: string; adults: number; childAges: number[] }>;
 }
 
-const REFERENCE_ATTEMPTS = 3;
 const DAY_MS = 86_400_000;
 
 /**
@@ -179,60 +176,6 @@ export class HotelBookingService {
       if (moved) await this.inventory.release(bookingId, session);
       return moved;
     });
-  }
-
-  /**
-   * HTL-17: what P7 calls once Stripe confirms the payment. Confirms the
-   * booking, turns its held nights into booked ones and issues the reference,
-   * then notifies after commit. A booking that is no longer Pending Payment is
-   * refused with its current status, which P7 reads as "moved" (`modules.md` 6).
-   */
-  async confirmAfterPayment(
-    bookingId: Types.ObjectId | string,
-    paymentId: Types.ObjectId | string,
-  ): Promise<HotelBookingView> {
-    const id = parseObjectId(bookingId, 'bookingId');
-    const payment = parseObjectId(paymentId, 'paymentId');
-
-    let booking: StoredBooking | undefined;
-    for (let attempt = 1; booking === undefined; attempt++) {
-      try {
-        booking = await this.transactions.run((session) =>
-          this.confirmInSession(id, payment, generateHotelReference(), session),
-        );
-      } catch (err) {
-        // The reference index rejected a collision; the transaction rolled back, so draw again.
-        const duplicateReference = isDuplicateKeyError(err) && extractDuplicateFields(err).includes('reference');
-        if (!duplicateReference || attempt >= REFERENCE_ATTEMPTS) throw err;
-      }
-    }
-
-    const hotel = await this.hotels.findById(booking.hotelId).lean<HotelRecord>();
-    await this.notifySafely(booking.userId, 'booking_confirmed', booking);
-    return toBookingView(booking, hotel ?? undefined);
-  }
-
-  /**
-   * The confirm transaction's body, exposed so P7 can run it inside its own
-   * webhook transaction (`modules.md` 6: the webhook_events row and the
-   * transition commit together). It sends nothing.
-   *
-   * A payment arriving after the hold lapsed still confirms if every room-night
-   * is still this booking's: `PLAN.md` 8.3 asserts only the row count. If the
-   * sweep already expired the booking, this throws HOLD_EXPIRED and P7 refunds (8.4).
-   */
-  async confirmInSession(
-    bookingId: Types.ObjectId,
-    paymentId: Types.ObjectId,
-    reference: string,
-    session: ClientSession,
-  ): Promise<StoredBooking> {
-    const moved = await transitionBooking(this.bookings, bookingId, 'pending_payment', 'confirmed', session, {
-      set: { reference, paymentId },
-    });
-    if (!moved) throw await this.refusedTransition(bookingId, session);
-    await this.inventory.confirm(bookingId, session);
-    return (await this.bookings.findById(bookingId).session(session).lean<StoredBooking>())!;
   }
 
   /** HTL-21: the refund the owner would get, without changing anything (`{confirm:false}`). */
@@ -391,20 +334,10 @@ export class HotelBookingService {
     return hotel;
   }
 
-  /** Disambiguates a transition that matched nothing, inside the same session. */
-  private async refusedTransition(bookingId: Types.ObjectId, session: ClientSession): Promise<HotelFailure> {
-    const current = await this.bookings.findById(bookingId, { status: 1 }).session(session).lean<StoredBooking>();
-    if (!current) return HotelFailure.notFound('Hotel booking');
-    if (current.status === 'expired') return HotelFailure.holdExpired(String(bookingId), current.status);
-    return new HotelFailure('NO_HOLD', 'That booking is not awaiting payment.', [
-      { bookingId: String(bookingId), currentStatus: current.status },
-    ]);
-  }
-
   /** A notification failure must never undo a committed booking change; it is logged instead. */
   private async notifySafely(
     userId: Types.ObjectId,
-    type: Extract<NotificationType, 'booking_confirmed' | 'booking_cancelled'>,
+    type: Extract<NotificationType, 'booking_cancelled'>,
     booking: StoredBooking,
     amountMinor: number = booking.totalMinor,
   ): Promise<void> {

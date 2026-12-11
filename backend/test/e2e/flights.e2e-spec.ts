@@ -1,4 +1,6 @@
-import { Types } from 'mongoose';
+import { getModelToken } from '@nestjs/mongoose';
+import { Model, Types } from 'mongoose';
+import { Flight } from '../../src/database/schemas/flight-catalog.schema';
 import { FlightStatusScheduler } from '../../src/modules/flights/flights.scheduler';
 import { Agent, Harness, createAdmin, createHarness, newAgent, resetDatabase } from './harness';
 import {
@@ -64,6 +66,40 @@ describe('Flight creation, cabins and detail (FLT-03, FLT-04, FLT-17, FLT-30, GE
       status: 'scheduled',
       cabins: [],
     });
+  });
+
+  it('FLT-03: two simultaneous creates of one flight number and date leave one flight', async () => {
+    const responses = await Promise.all([
+      moderator.post('/api/flights').send(flightBody()),
+      moderator.post('/api/flights').send(flightBody()),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+    expect(responses.find((response) => response.status === 409)?.body.error).toBe('DUPLICATE');
+
+    const rows = await harness.connection.collection('flights').find({ flightNumber: 'MS801' }).toArray();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].departureLocalDate).toBe('2027-12-01');
+  });
+
+  it('FLT-03: the database itself refuses a second flight number on one departure date', async () => {
+    const flights = harness.app.get<Model<Flight>>(getModelToken(Flight.name));
+    await flights.init();
+    const row = {
+      airlineId: new Types.ObjectId(airlineId),
+      flightNumber: 'MS900',
+      departureAirportId: 'CAI',
+      arrivalAirportId: 'JFK',
+      departureUtc: new Date('2027-12-02T08:00:00.000Z'),
+      departureLocalDate: '2027-12-02',
+      arrivalUtc: new Date('2027-12-02T19:00:00.000Z'),
+      durationMin: 660,
+      status: 'scheduled',
+      cabins: [],
+    };
+    await flights.create(row);
+    await expect(
+      flights.create({ ...row, departureUtc: new Date('2027-12-02T20:00:00.000Z') }),
+    ).rejects.toMatchObject({ code: 11000 });
   });
 
   it('FLT-03: refuses the same airport, an unknown airport and a past departure', async () => {

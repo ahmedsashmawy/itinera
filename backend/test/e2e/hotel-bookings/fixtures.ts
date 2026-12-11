@@ -20,6 +20,9 @@ import { REVIEW_MODEL, ReviewModel, ReviewSchema } from '../../../src/hotel-book
 import { ROOM_NIGHT_MODEL, RoomNightModel, RoomNightSchema } from '../../../src/hotel-bookings/schemas/room-night.schema';
 import { NotificationWriter } from '../../../src/modules/notifications/notification-writer.service';
 import { HotelAccessService } from '../../../src/modules/hotels/hotel-access.service';
+import { LocalBookingsAdapter } from '../../../src/modules/payments/adapters/local-bookings.adapter';
+import { PaymentTransitionsService } from '../../../src/modules/payments/payment-transitions.service';
+import type { FlightInventoryService } from '../../../src/modules/flights/inventory/flight-inventory.service';
 import type { AuthContext } from '../../../src/common/auth/auth.decorators';
 
 export interface TestModels {
@@ -97,6 +100,16 @@ export interface BookingTestKit {
   timezone: TimezoneService;
   notifications: NotificationWriter;
   payments: FakePayments;
+  /**
+   * HTL-17 as production runs it: the confirm transition the Stripe webhook
+   * applies once a payment is verified (§6.4), with its notification, in one
+   * transaction. Returns the outcome and the stored status and reference.
+   */
+  confirmPaid(bookingId: string): Promise<{
+    outcome: 'applied' | 'moved';
+    status?: string;
+    reference?: string;
+  }>;
 }
 
 export function bookingKit(conn: Connection, models: TestModels): BookingTestKit {
@@ -116,7 +129,25 @@ export function bookingKit(conn: Connection, models: TestModels): BookingTestKit
     payments,
     models.users,
   );
-  return { models, inventory, bookingService, transactions, timezone, notifications, payments };
+  // Hotel confirmations never touch flight inventory, so that slot stays empty.
+  const bookingsPort = new LocalBookingsAdapter(conn, undefined as unknown as FlightInventoryService, inventory);
+  // transition() reads only the bookings port and the notification writer.
+  const transitions = new PaymentTransitionsService(
+    transactions,
+    bookingsPort,
+    undefined as never,
+    undefined as never,
+    undefined as never,
+    notifications,
+  );
+  const confirmPaid = async (bookingId: string) => {
+    const outcome = await transactions.run((session) =>
+      transitions.transition({ type: 'hotel', id: bookingId }, 'confirmed', session),
+    );
+    const stored = await models.bookings.findById(bookingId).lean();
+    return { outcome, status: stored?.status, reference: stored?.reference };
+  };
+  return { models, inventory, bookingService, transactions, timezone, notifications, payments, confirmPaid };
 }
 
 export async function addUser(

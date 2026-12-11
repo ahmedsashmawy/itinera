@@ -178,7 +178,7 @@ describe('expireLapsedHolds (HTL-18)', () => {
   it('a booking confirmed just before the sweep is untouched (conditional update)', async () => {
     const { hotel, roomIds } = await setup();
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-01', '2030-03-03'), lapsedNow());
-    await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
+    await kit.confirmPaid(hold.id);
 
     expect(await kit.bookingService.expireHold(new Types.ObjectId(hold.id))).toBe(false);
     expect(await kit.bookingService.expireLapsedHolds()).toBe(0);
@@ -199,16 +199,16 @@ describe('expireLapsedHolds (HTL-18)', () => {
   });
 });
 
-describe('confirmAfterPayment (HTL-17)', () => {
+describe('confirmation after a verified payment (HTL-17, §6.4)', () => {
+  // These run the transition the Stripe webhook applies, not a booking-lane shortcut.
   it("a confirmed stay's room-nights survive past the original hold expiry, and the sweep ignores them", async () => {
     const { hotel, roomIds } = await setup();
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-01', '2030-03-04'));
-    const paymentId = new Types.ObjectId();
-    const confirmed = await kit.bookingService.confirmAfterPayment(hold.id, paymentId);
+    const confirmed = await kit.confirmPaid(hold.id);
 
+    expect(confirmed.outcome).toBe('applied');
     expect(confirmed.status).toBe('confirmed');
     expect(confirmed.reference).toMatch(HOTEL_REFERENCE_PATTERN);
-    expect((await models.bookings.findById(hold.id).lean())?.paymentId).toEqual(paymentId);
 
     expect(await kit.bookingService.expireLapsedHolds(new Date(Date.now() + 60 * MINUTE))).toBe(0);
     const rows = await models.roomNights.find({ bookingId: new Types.ObjectId(hold.id) }).lean();
@@ -216,45 +216,43 @@ describe('confirmAfterPayment (HTL-17)', () => {
     expect(rows.every((r) => r.state === 'booked' && r.expiresAt === undefined)).toBe(true);
   });
 
-  it('confirming an expired booking fails with HOLD_EXPIRED', async () => {
+  it('a payment for a booking the sweep already expired does not confirm it', async () => {
     const { hotel, roomIds } = await setup();
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-01', '2030-03-03'), lapsedNow());
     await kit.bookingService.expireLapsedHolds();
 
-    const failure = await failureOf(kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId()));
-    expect(failure.code).toBe('HOLD_EXPIRED');
-    expect(failure.details[0].currentStatus).toBe('expired');
+    const result = await kit.confirmPaid(hold.id);
+    expect(result).toMatchObject({ outcome: 'moved', status: 'expired' });
+    expect(result.reference).toBeUndefined();
   });
 
-  it('confirming twice fails the second time and keeps the first reference', async () => {
+  it('a second confirmation changes nothing and keeps the first reference', async () => {
     const { hotel, roomIds } = await setup();
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-01', '2030-03-03'));
-    const first = await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
+    const first = await kit.confirmPaid(hold.id);
 
-    const failure = await failureOf(kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId()));
-    expect(failure.code).toBe('NO_HOLD');
-    expect(failure.details[0].currentStatus).toBe('confirmed');
-    expect((await models.bookings.findById(hold.id).lean())?.reference).toBe(first.reference);
+    const second = await kit.confirmPaid(hold.id);
+    expect(second).toMatchObject({ outcome: 'moved', status: 'confirmed', reference: first.reference });
+    expect(await models.notifications.countDocuments({ type: 'booking_confirmed' })).toBe(1);
   });
 
-  it('fails and changes nothing when a night was taken after the hold lapsed', async () => {
+  it('expires the booking and books nothing when a night was taken after the hold lapsed', async () => {
     const { hotel, roomIds } = await setup();
     const lapsed = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-01', '2030-03-03'), lapsedNow());
     await kit.bookingService.createHold(bob, holdInput(hotel._id, roomIds, '2030-03-02', '2030-03-03'));
 
-    const failure = await failureOf(kit.bookingService.confirmAfterPayment(lapsed.id, new Types.ObjectId()));
-    expect(failure.code).toBe('HOLD_EXPIRED');
-    const stored = await models.bookings.findById(lapsed.id).lean();
-    expect(stored?.status).toBe('pending_payment');
-    expect(stored?.reference).toBeUndefined();
+    const result = await kit.confirmPaid(lapsed.id);
+    // The webhook answers 200 and refunds the late payment (PLAN.md 8.4).
+    expect(result).toMatchObject({ outcome: 'moved', status: 'expired' });
+    expect(result.reference).toBeUndefined();
     expect(await models.roomNights.countDocuments({ state: 'booked' })).toBe(0);
     expect(await models.notifications.countDocuments()).toBe(0);
   });
 
-  it('notifies once, after commit, with the reservation details', async () => {
+  it('notifies once, in the same transaction, with the reference', async () => {
     const { hotel, roomIds } = await setup(2);
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-01', '2030-03-03'));
-    const confirmed = await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
+    const confirmed = await kit.confirmPaid(hold.id);
 
     const rows = await models.notifications.find().lean();
     expect(rows.map(({ userId, type, payload }) => ({ userId, type, payload }))).toEqual([
@@ -266,25 +264,21 @@ describe('confirmAfterPayment (HTL-17)', () => {
           bookingType: 'hotel',
           bookingId: hold.id,
           status: 'confirmed',
-          amountMinor: 60_000,
-          effectiveDate: '2030-03-01',
         },
       },
     ]);
   });
 
-  it('a notification failure does not undo the confirmation', async () => {
+  it('a notification failure rolls the confirmation back so the webhook can retry it', async () => {
     const { hotel, roomIds } = await setup();
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-01', '2030-03-03'));
-    const notify = jest
-      .spyOn(kit.notifications, 'notify')
-      .mockRejectedValueOnce(new Error('notification store unavailable'));
+    jest.spyOn(kit.notifications, 'notify').mockRejectedValueOnce(new Error('notification store unavailable'));
 
-    const confirmed = await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
-    expect(confirmed.status).toBe('confirmed');
-    expect((await models.bookings.findById(hold.id).lean())?.status).toBe('confirmed');
-    expect(notify).toHaveBeenCalledTimes(1);
-    expect(await models.notifications.countDocuments()).toBe(0);
+    await expect(kit.confirmPaid(hold.id)).rejects.toThrow('notification store unavailable');
+    expect((await models.bookings.findById(hold.id).lean())?.status).toBe('pending_payment');
+    expect(await models.roomNights.countDocuments({ state: 'booked' })).toBe(0);
+
+    expect((await kit.confirmPaid(hold.id)).status).toBe('confirmed');
   });
 });
 
@@ -293,7 +287,7 @@ describe('cancellation (HTL-21)', () => {
   async function confirmedBooking(roomCount = 1) {
     const { hotel, roomIds } = await setup(roomCount);
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, '2030-03-10', '2030-03-12'));
-    await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
+    await kit.confirmPaid(hold.id);
     await models.notifications.deleteMany({});
     return { hold, hotel, roomIds };
   }
@@ -413,7 +407,7 @@ describe('completeFinishedStays (HTL-23)', () => {
   async function confirmedStay(checkIn: string, checkOut: string) {
     const { hotel, roomIds } = await setup(1, { timeZone: 'Africa/Cairo', checkOutTime: '12:00' });
     const hold = await kit.bookingService.createHold(alice, holdInput(hotel._id, roomIds, checkIn, checkOut));
-    await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
+    await kit.confirmPaid(hold.id);
     return hold.id;
   }
 

@@ -417,24 +417,22 @@ export class RefundsService {
       refund.nextRetryAt = new Date(Date.now() + REFUND_RETRY_DELAYS_MS[0]);
       await refund.save();
       await this.notifications
-        .notify(payment.userId, 'refund_issued', {
+        .tryNotify(payment.userId, 'refund_issued', {
           bookingType: refund.bookingType,
           bookingId: String(refund.bookingId),
           amountMinor: refund.amountMinor,
           status: 'failed',
-        })
-        .catch(() => undefined);
+        });
       throw error;
     }
 
     await this.notifications
-      .notify(payment.userId, 'refund_issued', {
+      .tryNotify(payment.userId, 'refund_issued', {
         bookingType: refund.bookingType,
         bookingId: String(refund.bookingId),
         amountMinor: refund.amountMinor,
         status: refund.status,
-      })
-      .catch(() => undefined);
+      });
     return refund.status;
   }
 
@@ -490,13 +488,12 @@ export class RefundsService {
         );
         settled += 1;
         await this.notifications
-          .notify(payment.userId, 'refund_issued', {
+          .tryNotify(payment.userId, 'refund_issued', {
             bookingType: refund.bookingType,
             bookingId: String(refund.bookingId),
             amountMinor: refund.amountMinor,
             status,
-          })
-          .catch(() => undefined);
+          });
       } catch {
         const attempts = refund.retryCount + 1;
         const delay = REFUND_RETRY_DELAYS_MS[attempts];
@@ -550,13 +547,12 @@ export class RefundsService {
       });
       if (notify) {
         await this.notifications
-          .notify(payment.userId, 'refund_issued', {
+          .tryNotify(payment.userId, 'refund_issued', {
             bookingType: payment.bookingType,
             bookingId: String(payment.bookingId),
             amountMinor,
             status: 'failed',
-          })
-          .catch(() => undefined);
+          });
       }
       throw error;
     }
@@ -575,13 +571,12 @@ export class RefundsService {
 
     if (notify) {
       await this.notifications
-        .notify(payment.userId, 'refund_issued', {
+        .tryNotify(payment.userId, 'refund_issued', {
           bookingType: payment.bookingType,
           bookingId: String(payment.bookingId),
           amountMinor,
           status,
-        })
-        .catch(() => undefined);
+        });
     }
 
     return { refundId: String(row._id), stripeRefundId: refund.id, amountMinor, status };
