@@ -35,16 +35,57 @@ The two highest-risk items are not in the code:
 
 ---
 
-## Fix status (same day, uncommitted on `develop`)
+## Fix status (updated 2026-12-11, end of day)
 
-| Gap | Status |
+Sections 1 to 6 below are the audit as found at `d273e15`; this table records
+what has changed since. "Merged" means on `origin/develop`; "In PR" means
+pushed and awaiting review.
+
+**Mandatory-requirement gaps (§2):**
+
+| Gap | Status | Where |
+|---|---|---|
+| #1 FLT-01 / HTL-01 admin create airline and hotel | ✅ Fixed. The create dialogs are mounted in `providers-table.tsx`. | Merged, PR #283 |
+| #2 PAY-03 hotel refund status | ✅ Fixed. The frontend `RefundStatus` uses `'refunded'`. | Merged, PR #283 |
+| #3 ITN-16 transport-cost edit | ✅ Fixed. Edit mode in `editor-transport-panel.tsx`. | Merged, PR #283 |
+| #4 ITN-12 remove saved activity images | ✅ Fixed. The delete route accepts the media id or the URL filename; every image has a remove button. | Merged, PR #283 |
+| #5 GEN-07 hide and reactivation audit | ✅ Fixed. `content_hidden`, `account_reactivated` and `provider_reactivated` audit rows. | Merged, PR #283 |
+| #6a GEN-10 author reaching a hidden post | ✅ Fixed. "My blog" flags hidden posts and opens them in the editor. | Merged, PR #283 |
+| #6b GEN-10 admin reading a hidden itinerary | ✅ Fixed. Read-only `/admin/reports/itinerary/[id]`, linked from Reports. | Merged, PR #285 |
+| #6c GEN-10 60 s ISR cache after hide or delete | ✅ Fixed. Admin hide and delete revalidate `/blog/[id]`, `/authors/[id]` and `/itineraries/public/[id]`. | Merged, PR #285 |
+| #7 GEN-06 schedule change in UTC | ✅ Fixed. `effectiveDate` carries the departure airport's wall clock with its offset; inbox and email show it unconverted. | Merged, PR #286 |
+| #8 ITN-20 private itinerary still cached | ✅ Fixed. Making an itinerary private or deleting it revalidates its public page. | Merged, PR #285 |
+| #9 GEN-02 toast-only validation in itinerary editors | ✅ Fixed. Messages appear under their fields, with `aria-invalid` and `aria-describedby`. | Merged, PR #286 |
+| #10 ACC-11 admin reading any private itinerary | ✅ Fixed. Admins read another user's itinerary (detail and PDF) only once it is reported or hidden, and never see its linked bookings. | Merged, PR #285 |
+
+**Correctness and robustness defects (§3):**
+
+| Defect | Status | Where |
+|---|---|---|
+| Failed Stripe refund is terminal | ✅ Fixed. A leased job retries refunds Stripe never received (5 min, 30 min, 2 h, 6 h) with the same idempotency key. | Merged, PR #284 |
+| Flight sweep ignores a failed `cancelIntent`; succeeded intent marked failed | ✅ Fixed. The sweep retries for 15 minutes before releasing seats; a payment Stripe would not cancel because it succeeded is no longer marked failed. | Merged, PR #284 |
+| Payment after `holdExpiresAt` but before the sweep still confirms | ⏸ Unchanged. It confirms only if every night or seat is still free; judged acceptable. | — |
+| Deactivation not transactional | ✅ Fixed. One transaction; the user's cached public pages are refreshed. | In PR, `fix/backend-consistency` |
+| Duplicate flight number race | ✅ Fixed. Unique index on airline, flight number and local departure date (`departureLocalDate`). | In PR, `fix/backend-consistency` |
+| Fire-and-forget flight notifications | ✅ Fixed. `NotificationWriter.tryNotify` logs every failure. | In PR, `fix/backend-consistency` |
+| Frontend hard-codes `'USD'` | ⏸ Kept by decision. USD is the platform currency by design (PAY-04). | — |
+| Dead or divergent code | ✅ Fixed. `confirmAfterPayment`/`confirmInSession`, `issueReference` and `assertUniqueCabinClasses` removed; hotel tests now confirm through the verified-payment path (§6.4). | In PR, `fix/backend-consistency` |
+| `Secure` cookie flag depends on `NODE_ENV` | ℹ️ Still to check in `render.yaml`. | — |
+
+**Process and housekeeping (§5):**
+
+| Item | Status |
 |---|---|
-| #1 FLT-01 / HTL-01 admin create airline and hotel | ✅ Fixed. The create dialogs are mounted in `providers-table.tsx`. |
-| #2 PAY-03 hotel refund status | ✅ Fixed. The frontend `RefundStatus` now uses `'refunded'`. |
-| #3 ITN-16 transport-cost edit | ✅ Fixed. Edit mode added in `editor-transport-panel.tsx`. |
-| #4 ITN-12 remove saved activity images | ✅ Fixed. The delete route accepts the media id or the URL filename, and every image has a remove button. |
-| #5 GEN-07 hide and reactivation audit | ✅ Fixed. New `content_hidden`, `account_reactivated` and `provider_reactivated` audit rows. |
-| #6a GEN-10 author reaching a hidden post | ✅ Fixed. "My blog" flags hidden posts and opens them in the editor. #6b (no admin UI to read a hidden itinerary) and #6c (60 s ISR cache) are still open. |
+| §10.2 `develop → main` release | ❌ Still open. `origin/main` is at 2026-11-21 and `develop` is 154 commits ahead. The team is handling the release. |
+| README Node version | ✅ Fixed. `README.md` says Node 26 LTS, matching `.nvmrc`, both `engines` and CI. |
+| `AI_PROMPTS.txt` `Tool:` field | ⏸ Not changed. |
+| 44 frontend lint warnings (icons) | ⏸ Not changed. They are warnings, not errors. |
+
+All 10 mandatory-requirement gaps are closed on `develop`, so the 10 requirements
+marked 🟡 Partial in §4 (FLT-01, HTL-01, PAY-03, ITN-12, ITN-16, ITN-20, GEN-02,
+GEN-06, GEN-07, GEN-10) are now Met, and footnotes ¹ and ² there (ACC-11, ACC-13)
+no longer apply: **104 / 104 Met**. The "In PR" rows are robustness fixes with no
+requirement attached.
 
 ## 2. Gaps in mandatory requirements (all verified)
 
@@ -147,7 +188,7 @@ Severity: **High** means a demo-visible break of an acceptance criterion. **Medi
 | §1.1 feature modules | 🟡 | `itineraries/` and `hotel-bookings/` live outside `backend/src/modules/`. This is cosmetic, but be ready to justify it. |
 | §8.11 env handling | ✅ | `.env.example` documents `MONGODB_URI` and the other variables; `.env*` is git-ignored; no real secrets in tracked files. |
 | §13.1 Swagger | ✅ | `/api/docs`, cookie auth scheme (`backend/src/app.setup.ts:103-127`). |
-| README accuracy | 🟡 | `README.md:33` says Node **24** LTS, but `engines` in both packages and `.nvmrc` say **26**. |
+| README accuracy | 🟡 → ✅ | `README.md:33` said Node **24** LTS, but `engines` in both packages and `.nvmrc` say **26**. Fixed; see Fix status. |
 | §11.1 AI prompt log | 🟡 | `AI_PROMPTS.txt` has 85 entries but **no `Tool:` field**, which the recommended format includes. |
 | Branch and commit conventions | ✅ | 84 merge commits via PRs, 12 contributors, Conventional Commit style. |
 
