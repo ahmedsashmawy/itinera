@@ -6,28 +6,30 @@ import type { CurrencyRow } from '@/lib/api/types';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
 import { getItinerary } from '../api';
-import type { BudgetTotals } from '../types';
+import type { Itinerary } from '../types';
 import { BudgetBreakdownPanel } from './budget-breakdown-panel';
+import { LinkedBookingsPanel } from './linked-bookings-panel';
 import { useDisplayCurrency } from './display-currency';
 
 /**
- * ITN-18: the display switch re-reads `GET /api/itineraries/:id?display=`, so
- * every converted amount comes from the backend's cached rates — never from a
- * client-side FX calculation. The chosen currency is lifted to the detail page
- * so the export control receives the same `displayCurrency`.
+ * ITN-18 / ITN-27: the display switch re-reads `GET /api/itineraries/:id?display=`
+ * so every converted amount comes from the backend's cached rates, never from a
+ * client-side FX calculation. Linking or unlinking replaces the whole itinerary
+ * with the server's recomputed totals, so the breakdown and the booked-actual
+ * subtotal update together (PAY-04 keeps actuals in USD).
  */
 export function BudgetSection({
   itineraryId,
-  initialTotals,
+  initialItinerary,
   currencies,
 }: {
   itineraryId: string;
-  initialTotals: BudgetTotals;
+  initialItinerary: Itinerary;
   currencies: CurrencyRow[];
 }) {
   const { redirectToLogin } = useAuth();
   const { displayCurrency, setDisplayCurrency } = useDisplayCurrency();
-  const [totals, setTotals] = React.useState(initialTotals);
+  const [itinerary, setItinerary] = React.useState(initialItinerary);
   const [isSwitching, setIsSwitching] = React.useState(false);
 
   const changeDisplay = async (currency: string) => {
@@ -35,7 +37,7 @@ export function BudgetSection({
     setIsSwitching(true);
     try {
       const updated = await getItinerary(itineraryId, currency);
-      setTotals(updated.totals);
+      setItinerary(updated);
       setDisplayCurrency(currency);
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 401) {
@@ -53,11 +55,14 @@ export function BudgetSection({
   };
 
   return (
-    <BudgetBreakdownPanel
-      totals={{ ...totals, displayCurrency }}
-      currencies={currencies}
-      onDisplayChange={changeDisplay}
-      isSwitching={isSwitching}
-    />
+    <div className="flex min-w-0 flex-col gap-4">
+      <BudgetBreakdownPanel
+        totals={{ ...itinerary.totals, displayCurrency }}
+        currencies={currencies}
+        onDisplayChange={changeDisplay}
+        isSwitching={isSwitching}
+      />
+      <LinkedBookingsPanel itinerary={itinerary} onItineraryChange={setItinerary} />
+    </div>
   );
 }
