@@ -243,7 +243,7 @@ export function CarouselDots({ className }: { className?: string }) {
   if (scrollSnaps.length <= 1) return null;
 
   return (
-    <div className={cn('flex items-center justify-center gap-1.5', className)}>
+    <div className={cn('flex items-center justify-center gap-0.5', className)}>
       {scrollSnaps.map((_, index) => {
         const active = index === selectedIndex;
         return (
@@ -253,11 +253,16 @@ export function CarouselDots({ className }: { className?: string }) {
             onClick={() => scrollTo(index)}
             aria-label={`Go to slide ${index + 1}`}
             aria-current={active ? 'true' : undefined}
-            className={cn(
-              'h-1.5 cursor-pointer rounded-full transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-              active ? 'w-5 bg-primary' : 'w-1.5 bg-border hover:bg-muted-foreground/60',
-            )}
-          />
+            className="group flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'h-1.5 rounded-full transition-all duration-200',
+                active ? 'w-5 bg-primary' : 'w-1.5 bg-border group-hover:bg-muted-foreground/60',
+              )}
+            />
+          </button>
         );
       })}
     </div>

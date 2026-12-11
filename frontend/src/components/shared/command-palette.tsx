@@ -57,6 +57,12 @@ const COMMAND_ITEM_CLASS =
 const COMMAND_GROUP_HEADING_CLASS =
   '[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
 
+const emptySubscribe = () => () => {};
+const getIsMacSnapshot = () =>
+  typeof navigator !== 'undefined' &&
+  /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+const getIsMacServerSnapshot = () => false;
+
 /**
  * Global `Ctrl+K` / `Cmd+K` command palette powered by `cmdk`.
  */
@@ -65,6 +71,11 @@ export function CommandPalette() {
   const { user } = useAuth();
   const { setMode } = useTheme();
   const [open, setOpen] = React.useState(false);
+  const isMac = React.useSyncExternalStore(
+    emptySubscribe,
+    getIsMacSnapshot,
+    getIsMacServerSnapshot,
+  );
   const { ref: searchRef, triggerProps: searchTriggerProps } = useIconTrigger();
 
   React.useEffect(() => {
@@ -95,8 +106,8 @@ export function CommandPalette() {
         variant="outline"
         size="sm"
         onClick={() => setOpen(true)}
-        aria-label="Open command palette"
-        className="h-9 gap-2 px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground sm:h-10 sm:px-3"
+        aria-keyshortcuts="Control+K Meta+K"
+        className="hidden h-9 gap-2 px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground sm:h-10 sm:px-3 lg:inline-flex"
         {...searchTriggerProps}
       >
         <SearchIcon
@@ -107,9 +118,13 @@ export function CommandPalette() {
           aria-hidden="true"
           className="size-4 shrink-0"
         />
-        <span className="hidden lg:inline">Search…</span>
-        <kbd className="hidden rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground sm:inline-block">
-          Ctrl K
+        <span>Search…</span>
+        <span className="sr-only"> — open command palette</span>
+        <kbd
+          aria-hidden="true"
+          className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground"
+        >
+          {isMac ? '⌘K' : 'Ctrl K'}
         </kbd>
       </Button>
 

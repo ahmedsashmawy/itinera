@@ -100,7 +100,7 @@ export const HeartIcon = forwardRef<AnimatedIconHandle, HeartIconProps>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [burstKey, miniHeartSize]);
 
-    const liquidColor = (color === "currentColor" || originalColor) ? "#F43F5E" : color;
+    const liquidColor = originalColor ? "#F43F5E" : color;
     const heartStroke = originalColor ? "#EF4444" : (activeLiked ? liquidColor : color);
 
     // Hover double-thump pulse
