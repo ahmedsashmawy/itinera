@@ -5,7 +5,12 @@ export const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
 >(({ className, ...props }, ref) => (
-  <div className="relative w-full overflow-x-auto rounded-xl border border-border bg-card">
+  // Focusable so keyboard users can scroll a wide table on narrow screens
+  // (axe `scrollable-region-focusable`, WCAG 2.1.1).
+  <div
+    tabIndex={0}
+    className="relative w-full overflow-x-auto rounded-xl border border-border bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  >
     <table ref={ref} className={cn('w-full caption-bottom text-sm', className)} {...props} />
   </div>
 ));

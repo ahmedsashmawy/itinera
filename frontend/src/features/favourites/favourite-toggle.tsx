@@ -178,7 +178,9 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
         variant={isSaved ? 'secondary' : 'outline'}
         size="sm"
         // A toggle keeps one name; `aria-pressed` carries the saved state, so it is
-        // announced as "Save hotel to favourites, toggle button, pressed".
+        // announced as "Save hotel to favourites, toggle button, pressed". The visible
+        // label stays "Save" too (WCAG 2.5.3): the filled heart and the secondary
+        // style show the saved state.
         aria-label={`Save ${noun} to favourites`}
         aria-pressed={isSaved}
         aria-busy={busy || undefined}
@@ -192,7 +194,7 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
           weight={isSaved ? 'fill' : 'regular'}
           className={isSaved ? 'text-accent' : undefined}
         />
-        {isSaved ? 'Saved' : 'Save'}
+        Save
       </Button>
       {roleBlocked ? (
         <p id={descriptionId} className="text-xs text-muted-foreground">
