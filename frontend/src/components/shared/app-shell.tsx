@@ -99,9 +99,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
       <header className="sticky top-0 z-40 border-b border-border bg-card/96 pt-[env(safe-area-inset-top,0px)] md:bg-card/92 md:backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-2 px-2.5 sm:gap-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-1.5 md:gap-6">
-            <div className="flex items-center md:hidden">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-2.5 sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-1.5 lg:gap-6">
+            <div className="flex items-center lg:hidden">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
                   <Button
@@ -270,7 +270,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={roleWorkspace.href}
                 aria-current={isActive(roleWorkspace.href) ? 'page' : undefined}
                 className={cn(
-                  'relative hidden h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors md:inline-flex',
+                  'relative hidden h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors lg:inline-flex',
                   isActive(roleWorkspace.href)
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-primary hover:bg-surface-subtle',

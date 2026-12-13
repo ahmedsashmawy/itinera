@@ -2,18 +2,10 @@ import type { Metadata } from 'next';
 import { CalendarIcon } from '@phosphor-icons/react/dist/ssr';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { EmptyState } from '@/components/shared/empty-state';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { serverApiFetch } from '@/lib/api/server';
 import type { PagedResponse } from '@/lib/api/types';
-import { formatInTimeZone } from '@/lib/format/dates';
-import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
+import { bookingStatusLabel } from '@/lib/format/labels';
+import { BookingsTable } from '@/features/admin/bookings-table';
 import { requireAdmin } from '@/features/admin/server-auth';
 import { ServerFilterForm } from '@/features/admin/server-filter-form';
 import { ServerPagination } from '@/features/admin/server-pagination';
@@ -40,28 +32,13 @@ const FILTER_FIELDS = [
     key: 'status',
     label: 'Status',
     type: 'select' as const,
-    options: [
-      { value: 'pending_payment', label: 'Pending Payment' },
-      { value: 'confirmed', label: 'Confirmed' },
-      { value: 'completed', label: 'Completed' },
-      { value: 'expired', label: 'Expired' },
-      { value: 'cancelled', label: 'Cancelled' },
-    ],
+    options: (['pending_payment', 'confirmed', 'completed', 'expired', 'cancelled'] as const).map(
+      (value) => ({ value, label: bookingStatusLabel(value) }),
+    ),
   },
   { key: 'from', label: 'Travel from', type: 'date' as const },
   { key: 'to', label: 'Travel to', type: 'date' as const },
 ];
-
-function bookingDates(row: AdminBookingView): string {
-  if (row.type === 'hotel' && row.dates.checkIn) {
-    const stay = [row.dates.checkIn, row.dates.checkOut].filter(Boolean).join(' → ');
-    return stay;
-  }
-  if (row.dates.departureUtc) {
-    return formatInTimeZone(row.dates.departureUtc, 'UTC', 'date');
-  }
-  return '—';
-}
 
 export default async function AdminBookingsPage({
   searchParams,
@@ -119,45 +96,7 @@ export default async function AdminBookingsPage({
           actionHref={hasFilters ? '/admin/bookings' : undefined}
         />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Reference</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Traveler</TableHead>
-              <TableHead>Provider</TableHead>
-              <TableHead>Dates</TableHead>
-              <TableHead className="text-right">Amount</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row._id}>
-                <TableCell className="font-mono text-xs whitespace-nowrap">
-                  {row.reference ?? '—'}
-                </TableCell>
-                <TableCell className="whitespace-nowrap capitalize">{row.type}</TableCell>
-                <TableCell>
-                  <span className="block truncate font-medium">{row.user.name ?? 'Unknown'}</span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {row.user.email ?? '—'}
-                  </span>
-                </TableCell>
-                <TableCell className="whitespace-nowrap">{row.provider.name ?? '—'}</TableCell>
-                <TableCell className="whitespace-nowrap text-xs tabular-nums">
-                  {bookingDates(row)}
-                </TableCell>
-                <TableCell className="text-right whitespace-nowrap font-mono tabular-nums">
-                  {formatMoney(row.totalMinor, PLATFORM_CURRENCY)}
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-xs capitalize">
-                  {row.status.replace('_', ' ')}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <BookingsTable rows={rows} />
       )}
 
       <ServerPagination meta={meta} pathname="/admin/bookings" values={values} />

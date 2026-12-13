@@ -377,6 +377,7 @@ export function HotelSearchForm({ initial, cities }: HotelSearchFormProps) {
                 placeholder="Any country"
                 appearance="bar"
                 invalid={Boolean(errors.countryCode)}
+                describedBy={errors.countryCode ? 'hotel-search-location-error' : undefined}
               />
             )}
           />
@@ -418,6 +419,7 @@ export function HotelSearchForm({ initial, cities }: HotelSearchFormProps) {
             appearance="bar"
             minDate={today}
             invalid={Boolean(dateError)}
+            describedBy={dateError ? 'hotel-search-dates-error' : undefined}
             value={{ from: checkIn || undefined, to: checkOut || undefined }}
             onChange={(next) => {
               clearErrors(['checkIn', 'checkOut']);

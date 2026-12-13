@@ -12,6 +12,7 @@ export const apiClient = createClient<paths>({
 });
 
 const NO_REFRESH_PATHS = new Set([
+  '/api/auth/me',
   '/api/auth/login',
   '/api/auth/register',
   '/api/auth/refresh',

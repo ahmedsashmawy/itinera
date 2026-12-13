@@ -115,7 +115,12 @@ function formatAirportClock(timestampMs: number, timeZone: string): string {
  * Pure Cartographic SVG Atlas + Direct Route Board with live airport clocks
  * and a connected-workspace preview strip synchronized to corridor hover/focus.
  */
-export function CartographicHero() {
+/** The board is a curated example set; the date matches the seeded demo flights. */
+function routeHref(corridor: CorridorItem, departureDate: string): string {
+  return `${corridor.href}&departureDate=${encodeURIComponent(departureDate)}`;
+}
+
+export function CartographicHero({ departureDate }: { departureDate: string }) {
   const router = useRouter();
   const heroRef = React.useRef<HTMLElement>(null);
   const shouldReduceMotion = useReducedMotion();
@@ -202,7 +207,7 @@ export function CartographicHero() {
                 }
                 onMouseEnter={() => setActiveId(corridor.id)}
                 onMouseLeave={() => setActiveId(null)}
-                onClick={() => router.push(corridor.href)}
+                onClick={() => router.push(routeHref(corridor, departureDate))}
               />
             );
           })}
@@ -256,10 +261,15 @@ export function CartographicHero() {
       </div>
 
       <div className="px-5 py-3.5 sm:px-6">
-        <div className="flex items-center justify-between gap-2 pb-2.5">
-          <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-foreground">
-            Direct Route Board
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="font-display text-lg font-semibold tracking-[-0.02em] text-foreground">
+              Sample routes
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Example searches from the demo catalog.
+            </p>
+          </div>
           <span
             data-testid="live-clocks-badge"
             className="text-xs font-medium text-muted-foreground"
@@ -279,7 +289,7 @@ export function CartographicHero() {
             return (
               <li key={corridor.code}>
                 <ViewTransitionLink
-                  href={corridor.href}
+                  href={routeHref(corridor, departureDate)}
                   onMouseEnter={() => setActiveId(corridor.id)}
                   onMouseLeave={() => setActiveId(null)}
                   onFocus={() => setActiveId(corridor.id)}

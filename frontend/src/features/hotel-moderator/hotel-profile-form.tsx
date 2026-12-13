@@ -238,7 +238,7 @@ export function HotelProfileForm({ hotel }: HotelProfileFormProps) {
                     key={star}
                     value={star}
                     aria-label={`${star} ${star === '1' ? 'star' : 'stars'}`}
-                    className="min-w-11 flex-1 sm:flex-none"
+                    className="min-h-11 min-w-11 flex-1 sm:flex-none"
                   >
                     <StarIcon aria-hidden="true" weight={field.value === star ? 'fill' : 'regular'} />
                     {star}

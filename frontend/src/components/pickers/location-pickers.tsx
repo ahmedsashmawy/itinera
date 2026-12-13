@@ -262,6 +262,8 @@ export interface CountryPickerProps {
   /** `bar` = segment of the combined search bar; `field` = standalone control. */
   appearance?: 'bar' | 'field';
   invalid?: boolean;
+  /** id of the inline error message, announced on the trigger. */
+  describedBy?: string;
   disabled?: boolean;
   id?: string;
   /** When set, mirrors the selection into a hidden input for native forms. */
@@ -281,6 +283,7 @@ export function CountryPicker({
   placeholder = 'Select country',
   appearance = 'field',
   invalid,
+  describedBy,
   disabled,
   id,
   name,
@@ -337,6 +340,7 @@ export function CountryPicker({
             placeholder={placeholder}
             appearance={appearance}
             invalid={invalid}
+            describedBy={describedBy}
             disabled={disabled}
             className={className}
             icon={value ? <CountryFlag code={value} /> : <GlobeHemisphereEastIcon />}

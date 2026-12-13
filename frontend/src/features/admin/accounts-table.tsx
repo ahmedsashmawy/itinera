@@ -269,6 +269,13 @@ export function AccountsTable({ rows, meta, filters }: AccountsTableProps) {
                 userId={account._id}
                 userName={account.name}
                 disabled={isPending || isAdmin || account.status === 'deactivated'}
+                disabledReason={
+                  isAdmin
+                    ? 'Administrator passwords cannot be reset here.'
+                    : account.status === 'deactivated'
+                      ? 'A deactivated account cannot have its password reset.'
+                      : undefined
+                }
               />
               {isAdmin ? (
                 <span
@@ -276,7 +283,10 @@ export function AccountsTable({ rows, meta, filters }: AccountsTableProps) {
                   title="Administrator accounts cannot be suspended"
                 >
                   <ShieldIcon aria-hidden="true" className="size-3.5" />
-                  Protected
+                  <span>Protected</span>
+                  <span className="text-[11px] text-muted-foreground">
+                    admins can’t be suspended
+                  </span>
                 </span>
               ) : account.status === 'suspended' ? (
                 <Button
@@ -290,21 +300,33 @@ export function AccountsTable({ rows, meta, filters }: AccountsTableProps) {
                   Reactivate
                 </Button>
               ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={isPending || account.status === 'deactivated'}
-                  title={
-                    account.status === 'deactivated'
-                      ? 'A deactivated account cannot be suspended again'
-                      : undefined
-                  }
-                  onClick={() => setTarget({ account, action: 'suspend' })}
-                >
-                  <PauseCircleIcon aria-hidden="true" data-icon="inline-start" />
-                  Suspend
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isPending || account.status === 'deactivated'}
+                    aria-describedby={
+                      account.status === 'deactivated'
+                        ? `suspend-reason-${account._id}`
+                        : undefined
+                    }
+                    title={
+                      account.status === 'deactivated'
+                        ? 'A deactivated account cannot be suspended again'
+                        : undefined
+                    }
+                    onClick={() => setTarget({ account, action: 'suspend' })}
+                  >
+                    <PauseCircleIcon aria-hidden="true" data-icon="inline-start" />
+                    Suspend
+                  </Button>
+                  {account.status === 'deactivated' ? (
+                    <span id={`suspend-reason-${account._id}`} className="sr-only">
+                      A deactivated account cannot be suspended again.
+                    </span>
+                  ) : null}
+                </>
               )}
             </div>
           );

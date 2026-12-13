@@ -150,7 +150,7 @@ export default async function HomePage() {
           />
         </section>
 
-        <section aria-labelledby="where-next-title" className="mt-12">
+        <section aria-labelledby="where-next-title" className="mt-10">
           <h2
             id="where-next-title"
             className="font-display text-2xl font-semibold tracking-[-0.02em] text-foreground sm:text-3xl"
@@ -252,7 +252,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section aria-labelledby="workspace-title" className="mt-16 lg:mt-20">
+        <section aria-labelledby="workspace-title" className="mt-12 lg:mt-16">
           <div className="flex max-w-2xl flex-col gap-2">
             <h2
               id="workspace-title"
@@ -267,8 +267,8 @@ export default async function HomePage() {
           </div>
 
           <div className="mt-8 grid gap-6 lg:grid-cols-12 lg:gap-8">
-            <div className="grid min-w-0 lg:col-span-7 lg:[&>aside]:flex lg:[&>aside]:flex-col lg:[&>aside>div:last-child]:mt-auto">
-              <CartographicHero />
+            <div className="grid min-w-0 items-start self-start lg:col-span-7">
+              <CartographicHero departureDate={defaultDepartureDate} />
             </div>
 
             <div className="flex flex-col gap-6 lg:col-span-5">

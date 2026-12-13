@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import { Input } from '@/components/ui/input';
 
 const SECTIONS = [
   {
@@ -101,13 +102,13 @@ export function HelpContent() {
       <label htmlFor="help-search" className="mt-6 block text-sm font-medium text-foreground">
         Search help
       </label>
-      <input
+      <Input
         id="help-search"
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder="hold, currency, link a booking…"
-        className="mt-1.5 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        className="mt-1.5 min-h-11 w-full"
       />
 
       <nav aria-label="Help topics" className="mt-4 flex flex-wrap gap-2">
@@ -133,7 +134,7 @@ export function HelpContent() {
             <section key={group} aria-labelledby={`help-group-${group}`}>
               <h2
                 id={`help-group-${group}`}
-                className="font-display text-sm font-semibold uppercase tracking-wide text-muted-foreground"
+                className="font-display text-sm font-semibold text-muted-foreground"
               >
                 {group}
               </h2>
@@ -157,7 +158,7 @@ export function HelpContent() {
                       <h3 className="font-display text-lg font-semibold text-foreground">
                         {section.title}
                       </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      <p className="mt-2 max-w-[480px] text-sm leading-relaxed text-muted-foreground">
                         {section.body}
                       </p>
                     </article>

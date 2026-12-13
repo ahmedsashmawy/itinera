@@ -117,7 +117,8 @@ export function CommandPalette() {
         size="sm"
         onClick={() => setOpen(true)}
         aria-keyshortcuts="Control+K Meta+K"
-        className="hidden h-9 gap-2 px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground sm:h-10 sm:px-3 lg:inline-flex"
+        aria-label="Search — open command palette"
+        className="inline-flex size-11 items-center justify-center gap-2 px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground sm:size-10 sm:px-3"
         {...searchTriggerProps}
       >
         <SearchIcon
@@ -128,14 +129,15 @@ export function CommandPalette() {
           aria-hidden="true"
           className="size-4 shrink-0"
         />
-        <span>Search…</span>
-        <span className="sr-only"> — open command palette</span>
-        <kbd
-          aria-hidden="true"
-          className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground"
-        >
-          {isMac ? '⌘K' : 'Ctrl K'}
-        </kbd>
+        <span className="hidden items-center gap-2 lg:inline-flex">
+          <span>Search…</span>
+          <kbd
+            aria-hidden="true"
+            className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground"
+          >
+            {isMac ? '⌘K' : 'Ctrl K'}
+          </kbd>
+        </span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>

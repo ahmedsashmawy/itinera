@@ -49,7 +49,7 @@ const DEFAULT_GUESTS: TravellersValue = {
 
 /**
  * The home quick search: picker-only fields (no native inputs) laid out as one
- * segmented bar inside the card on md+, stacked on phones. Submission keeps the
+ * segmented bar inside the card on xl+, stacked on smaller screens. Submission keeps the
  * exact destinations and query keys the previous markup used.
  */
 export function QuickSearchBar({
@@ -250,7 +250,7 @@ export function QuickSearchBar({
         >
           <form
             onSubmit={submitFlight}
-            className="flex flex-col gap-2 lg:flex-row lg:items-stretch lg:gap-1"
+            className="flex flex-col gap-2 xl:flex-row xl:items-stretch xl:gap-1"
           >
             <AirportPicker
               label="Departure airport"
@@ -261,9 +261,9 @@ export function QuickSearchBar({
               open={fromOpen}
               onOpenChange={setFromOpen}
               exclude={to}
-              className="min-w-0 lg:flex-[1.4]"
+              className="min-w-0 xl:flex-[1.4]"
             />
-            <div className="flex shrink-0 justify-end lg:items-center">
+            <div className="flex shrink-0 justify-end xl:items-center">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -294,7 +294,7 @@ export function QuickSearchBar({
               open={toOpen}
               onOpenChange={setToOpen}
               exclude={from}
-              className="min-w-0 lg:flex-[1.4]"
+              className="min-w-0 xl:flex-[1.4]"
             />
             <DateRangePicker
               label="Departure date"
@@ -306,20 +306,20 @@ export function QuickSearchBar({
               appearance="bar"
               open={flightDateOpen}
               onOpenChange={setFlightDateOpen}
-              className="min-w-0 lg:flex-1"
+              className="min-w-0 xl:flex-1"
             />
             <TravellersPicker
               value={flightTravellers}
               onChange={setFlightTravellers}
               appearance="bar"
-              className="min-w-0 lg:flex-1"
+              className="min-w-0 xl:flex-1"
             />
             <Button
               type="submit"
               variant="accent"
               size="lg"
               disabled={isPending}
-              className="h-12 w-full shrink-0 lg:h-14 lg:w-auto"
+              className="h-12 w-full shrink-0 xl:h-14 xl:w-auto"
             >
               {isPending ? 'Searching…' : 'Search flights'}
               <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
@@ -333,13 +333,13 @@ export function QuickSearchBar({
           className="mt-0 px-4 pb-4 pt-3 data-[state=inactive]:hidden sm:px-5 sm:pb-5"
         >
           <form onSubmit={submitHotel}>
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-stretch lg:gap-1">
+            <div className="flex flex-col gap-2 xl:flex-row xl:items-stretch xl:gap-1">
               <CountryPicker
                 label="Country"
                 value={hotelCountry}
                 onChange={handleHotelCountryChange}
                 appearance="bar"
-                className="min-w-0 lg:flex-1"
+                className="min-w-0 xl:flex-1"
               />
               <CityPicker
                 label="Destination city"
@@ -348,7 +348,7 @@ export function QuickSearchBar({
                 countryCode={hotelCountry}
                 appearance="bar"
                 placeholder="Choose a city"
-                className="min-w-0 lg:flex-[1.3]"
+                className="min-w-0 xl:flex-[1.3]"
               />
               <DateRangePicker
                 label="Check-in & check-out"
@@ -362,7 +362,7 @@ export function QuickSearchBar({
                 open={hotelDatesOpen}
                 onOpenChange={setHotelDatesOpen}
                 invalid={Boolean(hotelDateError)}
-                className="min-w-0 lg:flex-[1.4]"
+                className="min-w-0 xl:flex-[1.4]"
               />
               <TravellersPicker
                 label="Guests"
@@ -373,9 +373,9 @@ export function QuickSearchBar({
                 maxTotal={12}
                 capacityNoun="guests"
                 appearance="bar"
-                className="min-w-0 lg:flex-1"
+                className="min-w-0 xl:flex-1"
               />
-              <div className="flex min-w-0 shrink-0 items-center justify-between gap-3 px-4 py-2.5 lg:flex-col lg:items-start lg:justify-center lg:gap-1">
+              <div className="flex min-w-0 shrink-0 items-center justify-between gap-3 px-4 py-2.5 xl:flex-col xl:items-start xl:justify-center xl:gap-1">
                 <span className="text-xs font-medium leading-4 text-muted-foreground">Rooms</span>
                 <Stepper label="Rooms" value={rooms} min={1} max={8} onChange={setRooms} size="sm" />
               </div>
@@ -384,7 +384,7 @@ export function QuickSearchBar({
                 variant="accent"
                 size="lg"
                 disabled={isPending}
-                className="h-12 w-full shrink-0 lg:h-14 lg:w-auto"
+                className="h-12 w-full shrink-0 xl:h-14 xl:w-auto"
               >
                 {isPending ? 'Searching…' : 'Find stays'}
                 <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
@@ -405,9 +405,9 @@ export function QuickSearchBar({
         >
           <form
             onSubmit={submitItinerary}
-            className="flex flex-col gap-2 lg:flex-row lg:items-end lg:gap-1"
+            className="flex flex-col gap-2 xl:flex-row xl:items-end xl:gap-1"
           >
-            <div className="flex min-w-0 flex-col gap-1.5 lg:flex-1">
+            <div className="flex min-w-0 flex-col gap-1.5 xl:flex-1">
               <Label htmlFor="home-itinerary-q">Keyword or destination</Label>
               <Input
                 id="home-itinerary-q"
@@ -422,14 +422,14 @@ export function QuickSearchBar({
               onChange={setItineraryCountry}
               appearance="bar"
               placeholder="Any country"
-              className="min-w-0 lg:flex-1"
+              className="min-w-0 xl:flex-1"
             />
             <Button
               type="submit"
               variant="accent"
               size="lg"
               disabled={isPending}
-              className="h-12 w-full shrink-0 lg:h-14 lg:w-auto"
+              className="h-12 w-full shrink-0 xl:h-14 xl:w-auto"
             >
               {isPending ? 'Exploring…' : 'Explore'}
               <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />

@@ -15,9 +15,17 @@ import type { Itinerary } from '@/features/itineraries/types';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
-  title: 'Itinerary',
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  if (!/^[a-f0-9]{24}$/i.test(id)) return { title: 'Itinerary not found' };
+  const result = await serverApiFetch<Itinerary>(`/api/itineraries/${encodeURIComponent(id)}`);
+  if (!result.ok || !result.data) return { title: 'Itinerary' };
+  return { title: result.data.title };
+}
 
 export default async function ItineraryDetailPage({
   params,

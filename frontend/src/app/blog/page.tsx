@@ -54,7 +54,7 @@ export default async function BlogPage({ searchParams }: PageProps<'/blog'>) {
       {!!tags.data?.data.length && (
         <nav aria-label="Popular tags" className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <span className="text-sm font-medium">Browse tags</span>
-          {tags.data.data.map((item) => <Link key={item.tag} href={`/tags/${encodeURIComponent(item.tag)}`} className="inline-flex min-h-7 items-center gap-1 wrap-anywhere text-sm text-primary hover:underline">#{item.tag} <span className="text-xs text-muted-foreground">({item.postCount})</span></Link>)}
+          {tags.data.data.map((item) => <Link key={item.tag} href={`/tags/${encodeURIComponent(item.tag)}`} className="relative inline-flex min-h-7 items-center gap-1 wrap-anywhere text-sm text-primary before:absolute before:-inset-2.5 before:content-[''] hover:underline">#{item.tag} <span className="text-xs text-muted-foreground">({item.postCount})</span></Link>)}
         </nav>
       )}
       <FeedResults results={posts.data} filtered={Boolean(q || tag)} />

@@ -118,6 +118,11 @@ export function BudgetBreakdownPanel({
         </div>
       </dl>
 
+      {totals.byDay.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
+          Add a day to see the breakdown.
+        </p>
+      ) : (
       <div className="grid gap-4">
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-foreground">By category</h3>
@@ -179,6 +184,7 @@ export function BudgetBreakdownPanel({
           )}
         </div>
       </div>
+      )}
     </section>
   );
 }

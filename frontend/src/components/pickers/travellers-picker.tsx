@@ -201,6 +201,7 @@ export function TravellersPicker({
               min={1}
               max={maxTotal - value.children}
               onChange={handleAdults}
+              description="At least one adult is required. Use the arrow keys to change."
               decrementDisabledReason="At least one adult is required"
               incrementDisabledReason={`Maximum ${maxTotal} ${capacityNoun} per booking`}
             />

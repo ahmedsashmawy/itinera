@@ -14,6 +14,7 @@ import { KiboDataTable } from '@/components/kibo/data-table';
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import type { PagedResponse } from '@/lib/api/types';
+import { bookingStatusLabel } from '@/lib/format/labels';
 import { formatMoney } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import {
@@ -31,14 +32,6 @@ import {
 } from './hotel-booking-model';
 import { reservationParsers } from './reservation-search-params';
 
-const STATUS_LABELS: Record<HotelBookingStatus, string> = {
-  pending_payment: 'Pending Payment',
-  confirmed: 'Confirmed',
-  completed: 'Completed',
-  expired: 'Expired',
-  cancelled: 'Cancelled',
-};
-
 const COLUMNS: ColumnDef<HotelReservationRow>[] = [
   {
     id: 'reference',
@@ -47,7 +40,7 @@ const COLUMNS: ColumnDef<HotelReservationRow>[] = [
       row.original.reference ? (
         <span className="font-mono text-sm font-medium text-foreground tabular-nums">{row.original.reference}</span>
       ) : (
-        <span className="text-xs text-muted-foreground">Not issued</span>
+        <span className="text-xs text-muted-foreground">—</span>
       ),
   },
   {
@@ -115,7 +108,7 @@ function ReservationCard({ row }: { row: HotelReservationRow }) {
       </header>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">Ref</dt>
-        <dd className="font-mono tabular-nums">{row.reference ?? 'Not issued'}</dd>
+        <dd className="font-mono tabular-nums">{row.reference ?? '—'}</dd>
         <dt className="text-muted-foreground">Stay</dt>
         <dd className="font-mono tabular-nums">{formatStay(row.checkIn, row.checkOut)}</dd>
         <dt className="text-muted-foreground">Rooms</dt>
@@ -189,7 +182,7 @@ export function HotelReservationsTable({ filters, page }: HotelReservationsTable
               <SelectItem value="all">All statuses</SelectItem>
               {BOOKING_STATUSES.map((status) => (
                 <SelectItem key={status} value={status}>
-                  {STATUS_LABELS[status]}
+                  {bookingStatusLabel(status)}
                 </SelectItem>
               ))}
             </SelectContent>

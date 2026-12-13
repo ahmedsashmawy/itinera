@@ -85,11 +85,13 @@ export function HotelDetailShell({
             {hotel.name}
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1" title={starClassLabel(hotel.starClass)}>
-              <span className="sr-only">{starClassLabel(hotel.starClass)}</span>
-              {Array.from({ length: hotel.starClass }, (_, index) => (
-                <StarIcon key={index} aria-hidden="true" weight="fill" className="size-4 text-accent" />
-              ))}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="font-medium text-foreground">{starClassLabel(hotel.starClass)}</span>
+              <span aria-hidden="true" className="inline-flex items-center gap-1">
+                {Array.from({ length: hotel.starClass }, (_, index) => (
+                  <StarIcon key={index} weight="fill" className="size-4 text-accent" />
+                ))}
+              </span>
             </span>
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <MapPinIcon aria-hidden="true" className="size-4 shrink-0" />

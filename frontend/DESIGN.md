@@ -82,6 +82,7 @@ All pickers open through `PickerSurface` and use `PickerField` as the trigger: l
 - `prefers-reduced-motion`: movement becomes a short crossfade; nothing loops.
 - Hover effects only under `(hover: hover) and (pointer: fine)`.
 - Animated Snapicons (`src/components/icons`) wherever an icon reacts to an action (copy, like, share, search, menu, notifications).
+- **Release gate (F21):** production timing (Lighthouse against a production build) is measured at release, not on `next dev`. Dev-mode compile and HMR overhead makes dev timings meaningless.
 
 ## 6. Bans
 

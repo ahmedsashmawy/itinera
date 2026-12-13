@@ -163,7 +163,7 @@ export function isSectionActive(section: NavSection, pathname: string | null): b
  */
 export function SiteNav({ pathname }: { pathname: string | null }) {
   return (
-    <NavigationMenu.Root delayDuration={150} skipDelayDuration={250} className="hidden md:block" aria-label="Main">
+    <NavigationMenu.Root delayDuration={150} skipDelayDuration={250} className="hidden lg:block" aria-label="Main">
       <NavigationMenu.List className="flex items-center gap-1">
         {NAV_SECTIONS.map((section) => {
           const active = isSectionActive(section, pathname);

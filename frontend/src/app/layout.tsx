@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Onest, Schibsted_Grotesk } from 'next/font/google';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
+import { serverApiFetch } from '@/lib/api/server';
+import type { UserProfile } from '@/lib/api/types';
 import { AuthProvider } from '@/lib/auth/auth-context';
 import { THEME_INIT_SCRIPT, ThemeProvider } from '@/lib/theme/theme-context';
 import { QueryProvider } from '@/components/shared/query-provider';
@@ -66,11 +68,18 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // F2: resolve the session once on the server so the shell never paints a
+  // guest skeleton while a guest cookie is being re-checked in the browser.
+  // A backend outage leaves `initialUser` undefined so the client retries.
+  const session = await serverApiFetch<UserProfile>('/api/auth/me');
+  const initialUser =
+    session.status === 503 ? undefined : session.ok ? session.data : null;
+
   return (
     <html
       lang="en"
@@ -86,7 +95,7 @@ export default function RootLayout({
           <QueryProvider>
             <ThemeProvider>
               <MotionProvider>
-                <AuthProvider>
+                <AuthProvider initialUser={initialUser}>
                   <AppShell>{children}</AppShell>
                 </AuthProvider>
               </MotionProvider>
