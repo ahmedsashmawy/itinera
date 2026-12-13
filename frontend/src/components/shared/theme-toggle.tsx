@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { MonitorIcon, MoonIcon, SunIcon } from '@phosphor-icons/react';
 import { useTheme, type ThemeMode } from '@/lib/theme/theme-context';
 import { Button } from '@/components/ui/button';
@@ -42,10 +42,10 @@ export function ThemeToggle() {
           variant="ghost"
           size="icon"
           aria-label={`Color theme (${mounted ? mode : 'system'})`}
-          className="relative size-9 rounded-md sm:size-10 before:absolute before:-inset-1 before:content-['']"
+          className="relative size-11 rounded-md before:absolute before:-inset-1 before:content-['']"
         >
           <AnimatePresence mode="wait" initial={false}>
-            <motion.span
+            <m.span
               key={activeIconKey}
               initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, rotate: -24, scale: 0.92 }}
               animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, rotate: 0, scale: 1 }}
@@ -58,7 +58,7 @@ export function ThemeToggle() {
               ) : (
                 <SunIcon aria-hidden="true" weight="duotone" className="size-4.5" />
               )}
-            </motion.span>
+            </m.span>
           </AnimatePresence>
         </Button>
       </DropdownMenuTrigger>
@@ -73,7 +73,7 @@ export function ThemeToggle() {
             const Icon = opt.icon;
             const selected = mounted && mode === opt.value;
             return (
-              <DropdownMenuRadioItem key={opt.value} value={opt.value}>
+              <DropdownMenuRadioItem key={opt.value} value={opt.value} className="min-h-11">
                 <span className="flex items-center gap-2">
                   <Icon
                     aria-hidden="true"

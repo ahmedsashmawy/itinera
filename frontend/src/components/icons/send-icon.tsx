@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 export type SendIconProps = AnimatedIconProps;
 
@@ -22,6 +22,8 @@ export const SendIcon = forwardRef<AnimatedIconHandle, SendIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
@@ -106,7 +108,7 @@ export const SendIcon = forwardRef<AnimatedIconHandle, SendIconProps>(
           ease: [0.16, 1, 0.3, 1], // Custom Apple/Linear-style spring curve
         },
       );
-    }, [animate]);
+    }, [animate, scope]);
 
     const stop = useCallback(() => {
       if (!scope.current) return;
@@ -127,7 +129,7 @@ export const SendIcon = forwardRef<AnimatedIconHandle, SendIconProps>(
         { duration: 0.15, ease: "easeOut" },
       );
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -148,7 +150,7 @@ export const SendIcon = forwardRef<AnimatedIconHandle, SendIconProps>(
     const trailStroke = Math.max(1, strokeWidth * 0.75);
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -171,7 +173,7 @@ export const SendIcon = forwardRef<AnimatedIconHandle, SendIconProps>(
       >
         <g opacity={isLightTone ? 0.28 : undefined}>
         {/* Minimal Air Trails */}
-        <motion.line
+        <m.line
           className="send-trail-1"
           x1="1.5"
           y1="9.5"
@@ -180,7 +182,7 @@ export const SendIcon = forwardRef<AnimatedIconHandle, SendIconProps>(
           strokeWidth={trailStroke}
           initial={{ pathLength: 0, opacity: 0 }}
         />
-        <motion.line
+        <m.line
           className="send-trail-2"
           x1="1"
           y1="14.5"
@@ -191,7 +193,7 @@ export const SendIcon = forwardRef<AnimatedIconHandle, SendIconProps>(
         />
 
         {/* Paper Plane Fuselage */}
-        <motion.g
+        <m.g
           className="send-plane" stroke={planeStroke} fill={planeFill} fillOpacity={isFullFill ? 1 : originalColor ? 0.35 : undefined}
           style={{ transformBox: "view-box", originX: "10px", originY: "12px" }}
         >
@@ -204,16 +206,16 @@ export const SendIcon = forwardRef<AnimatedIconHandle, SendIconProps>(
             strokeWidth={strokeWidth}
           />
           {/* Center Fold Crease (Transparent in light mode) */}
-          <motion.path
+          <m.path
             className="send-crease"
             d="M6 12h16"
             stroke={filled === "light" ? "transparent" : creaseColor}
             strokeWidth={strokeWidth}
             initial={{ pathLength: 1, opacity: 1 }}
           />
-        </motion.g>
+        </m.g>
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

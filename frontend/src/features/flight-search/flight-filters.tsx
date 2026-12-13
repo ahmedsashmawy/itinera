@@ -7,7 +7,7 @@ import {
   useQueryStates,
 } from 'nuqs';
 import { FunnelSimpleIcon, XCircleIcon } from '@phosphor-icons/react';
-import { currencyExponent, toMinorUnits } from '@/lib/format/money';
+import { currencyExponent, PLATFORM_CURRENCY, toMinorUnits } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/select';
 import { FLIGHT_SORTS, type FlightSearchInput, type FlightSort } from './types';
 
-const CURRENCY = 'USD';
+const CURRENCY = PLATFORM_CURRENCY;
 
 const SORT_LABELS: Record<FlightSort, string> = {
   price: 'Lowest price',

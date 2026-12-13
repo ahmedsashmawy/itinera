@@ -137,7 +137,7 @@ export function PhoneField({
               type="button"
               disabled={disabled}
               aria-label={`Country: ${countryName}`}
-              className="flex h-full shrink-0 items-center gap-1.5 bg-transparent pl-3 pr-2 text-base outline-none transition-colors duration-150 hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed"
+              className="flex h-full shrink-0 items-center gap-1.5 rounded-l-lg bg-transparent pl-3 pr-2 text-base outline-none transition-colors duration-150 hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed"
             >
               <CountryFlag code={country} />
               <span className="font-medium tabular-nums text-muted-foreground">{callingCode}</span>

@@ -355,7 +355,7 @@ export function HotelSearchForm({ initial, cities }: HotelSearchFormProps) {
           id="hotel-search-location"
           tabIndex={-1}
           aria-describedby={errors.countryCode ? 'hotel-search-location-error' : undefined}
-          className="grid min-w-0 gap-3 bg-card p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:grid-cols-2 lg:col-span-4"
+          className="grid min-w-0 gap-3 rounded-lg bg-card p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:grid-cols-2 lg:col-span-4"
         >
           <legend className="sr-only">Destination: choose a country, a city, or both</legend>
           <Controller
@@ -408,7 +408,7 @@ export function HotelSearchForm({ initial, cities }: HotelSearchFormProps) {
         <div
           id="hotel-search-dates"
           tabIndex={-1}
-          className="min-w-0 bg-card p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring lg:col-span-3"
+          className="min-w-0 rounded-lg bg-card p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring lg:col-span-3"
         >
           <DateRangePicker
             label="Dates"

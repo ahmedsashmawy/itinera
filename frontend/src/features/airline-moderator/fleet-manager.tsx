@@ -271,7 +271,7 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
                               type="button"
                               size="sm"
                               variant="outline"
-                              className="gap-1"
+                              className="min-h-11 min-w-11 gap-1"
                               disabled={!editable}
                               onClick={() => setEditingId(flight.id)}
                             >
@@ -282,7 +282,7 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
                               type="button"
                               size="sm"
                               variant="outline"
-                              className="gap-1"
+                              className="min-h-11 min-w-11 gap-1"
                               disabled={!editable}
                               title={
                                 editable
@@ -294,7 +294,7 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
                               <SeatIcon aria-hidden="true" className="size-3.5" />
                               Cabins
                             </Button>
-                            <Button asChild size="sm" variant="ghost">
+                            <Button asChild size="sm" variant="ghost" className="min-h-11 min-w-11">
                               <Link href={`/moderator/airline/flights/${flight.id}/bookings`}>
                                 Bookings
                               </Link>
@@ -304,7 +304,7 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                className="gap-1 text-status-danger hover:text-status-danger"
+                                className="min-h-11 min-w-11 gap-1 text-status-danger hover:text-status-danger"
                                 onClick={() => setCancelId(flight.id)}
                               >
                                 <XCircleIcon aria-hidden="true" className="size-3.5" />

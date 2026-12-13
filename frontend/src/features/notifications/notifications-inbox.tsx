@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { CheckIcon, CheckCircleIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
@@ -87,7 +87,7 @@ export function NotificationsInbox({
   const page = Number.isFinite(pageParam) && pageParam >= 1 ? pageParam : 1;
   const unread = searchParams.get('unread') === 'true';
 
-  const { data, isFetching, isError } = useQuery<NotificationListResponse>({
+  const { data, isFetching, isError, isPlaceholderData } = useQuery<NotificationListResponse>({
     queryKey: ['notifications', 'inbox', page, unread],
     queryFn: () =>
       apiFetch<NotificationListResponse>(
@@ -96,6 +96,9 @@ export function NotificationsInbox({
     initialData:
       page === initialPage && unread === initialUnread ? initialData : undefined,
     staleTime: 10_000,
+    // Keep the previous page/filter visible while the next one loads so the
+    // inbox never flashes "Your inbox is empty" during navigation.
+    placeholderData: keepPreviousData,
   });
 
   const markRead = useMutation({
@@ -164,13 +167,13 @@ export function NotificationsInbox({
             {row.original.readAt ? (
               <span className="text-xs text-muted-foreground">Read</span>
             ) : (
-              <span className="w-fit rounded-full bg-accent/12 px-2 py-0.5 text-xs font-medium text-accent">
+              <span className="w-fit rounded-full bg-accent/12 px-2 py-0.5 text-xs font-medium text-accent-strong">
                 Unread
               </span>
             )}
             {row.original.emailStatus ? (
               <span
-                className={`w-fit rounded-full border border-border px-2 py-0.5 text-[11px] font-medium tabular-nums ${emailToneClass(row.original.emailStatus)}`}
+                className={`w-fit rounded-full border border-border px-2 py-0.5 text-xs font-medium tabular-nums ${emailToneClass(row.original.emailStatus)}`}
                 title="Delivery status of the optional email copy (GEN-01-B)"
               >
                 Email: {row.original.emailStatus}
@@ -260,6 +263,7 @@ export function NotificationsInbox({
         </div>
       ) : rows.length === 0 ? (
         <EmptyState
+          headingAs="h2"
           title={unread ? 'No unread notifications' : 'Your inbox is empty'}
           description={
             unread
@@ -270,8 +274,9 @@ export function NotificationsInbox({
           onAction={unread ? () => toggleUnread(false) : undefined}
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
+        <div className={`overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)] transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}>
           <KiboDataTable
+            sortable={false}
             columns={columns}
             data={rows}
             emptyTitle="Nothing here yet"
@@ -280,7 +285,11 @@ export function NotificationsInbox({
         </div>
       )}
 
-      {isFetching ? <p role="status" className="text-xs text-muted-foreground">Refreshing…</p> : null}
+      {isFetching ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {isPlaceholderData ? 'Loading…' : 'Refreshing…'}
+        </p>
+      ) : null}
 
       {data ? (
         <PaginationBar meta={data.meta} onPageChange={goToPage} />

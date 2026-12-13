@@ -24,13 +24,13 @@ export default function NotFound() {
       </div>
       <div className="flex flex-wrap gap-3">
         <Button asChild>
-          <Link href="/flights">Search flights</Link>
+          <Link href="/">Back to Itinera</Link>
         </Button>
         <Button asChild variant="outline">
-          <Link href="/hotels">Search hotels</Link>
+          <Link href="/flights">Search flights</Link>
         </Button>
         <Button asChild variant="ghost">
-          <Link href="/">Back to Itinera</Link>
+          <Link href="/hotels">Search hotels</Link>
         </Button>
       </div>
     </div>

@@ -5,13 +5,13 @@ import Link, { useLinkStatus, type LinkProps } from 'next/link';
 import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 import {
   AnimatePresence,
-  motion,
+  m,
   stagger,
   useReducedMotion,
   useScroll,
   useTransform,
 } from 'motion/react';
-import { currencyExponent } from '@/lib/format/money';
+import { currencyExponent, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 
 const NUMBER_FLOW_TRANSFORM_TIMING = {
@@ -36,11 +36,11 @@ export interface AnimatedMoneyProps {
  */
 export function AnimatedMoney({
   amountMinor,
-  currency = 'USD',
+  currency = PLATFORM_CURRENCY,
   locale = 'en-US',
   className,
 }: AnimatedMoneyProps) {
-  const code = currency.trim().toUpperCase() || 'USD';
+  const code = currency.trim().toUpperCase() || PLATFORM_CURRENCY;
   const exponent = currencyExponent(code);
   const majorValue = amountMinor / 10 ** exponent;
 
@@ -185,7 +185,7 @@ export function StaggerList({
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       variants={shouldReduceMotion ? reducedListVariants : listVariants}
       initial="hidden"
       whileInView="visible"
@@ -193,7 +193,7 @@ export function StaggerList({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -207,9 +207,9 @@ export function StaggerItem({
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <motion.div variants={shouldReduceMotion ? reducedItemVariants : itemVariants} className={className}>
+    <m.div variants={shouldReduceMotion ? reducedItemVariants : itemVariants} className={className}>
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -224,7 +224,7 @@ export function SlidingPill({
   className?: string;
 }) {
   return (
-    <motion.span
+    <m.span
       layoutId={layoutId}
       aria-hidden="true"
       transition={{ type: 'spring', stiffness: 420, damping: 32 }}
@@ -248,11 +248,11 @@ export function AnimatedList({
   className?: string;
 }) {
   return (
-    <motion.div layout className={className}>
+    <m.div layout className={className}>
       <AnimatePresence mode="popLayout" initial={false}>
         {children}
       </AnimatePresence>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -266,7 +266,7 @@ export function AnimatedListItem({
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       layout
       initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
       animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
@@ -275,7 +275,7 @@ export function AnimatedListItem({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -299,9 +299,9 @@ export function ScrollDepthFrame({
 
   return (
     <div ref={ref} className={cn('relative overflow-hidden rounded-xl', className)}>
-      <motion.div style={shouldReduceMotion ? undefined : { y }}>
+      <m.div style={shouldReduceMotion ? undefined : { y }}>
         {children}
-      </motion.div>
+      </m.div>
     </div>
   );
 }
@@ -325,7 +325,7 @@ export function StickyBookingShell({
   const scale = useTransform(scrollY, [160, 420], [1, 0.995]);
 
   return (
-    <motion.aside
+    <m.aside
       ref={ref}
       aria-label={ariaLabel}
       style={shouldReduceMotion ? undefined : { scale }}
@@ -334,12 +334,12 @@ export function StickyBookingShell({
         className,
       )}
     >
-      <motion.span
+      <m.span
         aria-hidden="true"
         style={shouldReduceMotion ? undefined : { opacity: shadowOpacity }}
         className="pointer-events-none absolute inset-0 -z-10 rounded-2xl shadow-[var(--shadow-dock)]"
       />
       {children}
-    </motion.aside>
+    </m.aside>
   );
 }

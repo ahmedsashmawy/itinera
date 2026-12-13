@@ -32,6 +32,30 @@ interface CarouselContextValue extends CarouselProps {
 
 const CarouselContext = React.createContext<CarouselContextValue | null>(null);
 
+// Arrow keys belong to the focused control when it is a text/combo/slider widget.
+// The carousel listens in the capture phase, so without this guard it would
+// steal those keys before the control itself could handle them.
+const ARROW_KEY_CONTROL_SELECTOR = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+  '[role="slider"]',
+  '[role="spinbutton"]',
+  '[role="combobox"]',
+  '[role="listbox"]',
+  '[role="menu"]',
+  '[role="tablist"]',
+  '[role="tree"]',
+  '[role="grid"]',
+].join(', ');
+
+function targetNeedsArrowKeys(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target instanceof HTMLElement && target.isContentEditable) return true;
+  return target.closest(ARROW_KEY_CONTROL_SELECTOR) !== null;
+}
+
 export function useCarousel() {
   const context = React.useContext(CarouselContext);
   if (!context) {
@@ -80,6 +104,7 @@ export const Carousel = React.forwardRef<
 
   const handleKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (targetNeedsArrowKeys(event.target)) return;
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
         scrollPrev();

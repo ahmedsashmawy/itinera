@@ -133,4 +133,32 @@ describe('NotificationsInbox', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show all notifications' }));
     expect(navMock.replace).toHaveBeenCalledWith('/notifications');
   });
+
+  it('keeps the previous rows visible while the next page/filter is loading', async () => {
+    let resolveFetch!: (value: Response) => void;
+    const fetchMock = vi.fn(() => new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const view = renderInbox(makeInbox([NOTIFICATION]));
+    expect(screen.getByText('BK-1 · flight')).toBeInTheDocument();
+
+    navMock.search = '?page=2&unread=true';
+    view.rerenderWith(makeInbox([]), true);
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/notifications?page=2&unread=true',
+        expect.objectContaining({ credentials: 'include' }),
+      ),
+    );
+
+    expect(screen.getByText('BK-1 · flight')).toBeInTheDocument();
+    expect(screen.queryByText('No unread notifications')).toBeNull();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+
+    resolveFetch(jsonResponse(makeInbox([])));
+    await waitFor(() => expect(screen.queryByText('BK-1 · flight')).toBeNull());
+    expect(screen.getByText('No unread notifications')).toBeInTheDocument();
+  });
 });

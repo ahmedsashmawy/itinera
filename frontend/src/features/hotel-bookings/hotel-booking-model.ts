@@ -5,8 +5,8 @@
  * `reviews.service.ts`) and P6.md section 4. Every row is keyed by `id`.
  */
 
-/** The platform charges in USD (P6.md section 3: `formatMoney(..., 'USD')`). */
-export const PLATFORM_CURRENCY = 'USD';
+/** Re-exported from the canonical money helper so hotel code has one source of truth. */
+export { PLATFORM_CURRENCY } from '@/lib/format/money';
 
 export const REVIEW_COMMENT_MAX = 1000;
 /** HTL-26: `ReplyToReviewDto.body` is trimmed, then must be 1 to 500 characters. */

@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useId, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 const BELL_BODY = "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 Z";
 
@@ -24,6 +24,8 @@ export const BellIcon = forwardRef<AnimatedIconHandle, BellIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
@@ -79,7 +81,7 @@ export const BellIcon = forwardRef<AnimatedIconHandle, BellIconProps>(
       );
 
       await Promise.all([bodyAnim, clapperAnim]);
-    }, [animate, isFilledActive]);
+    }, [animate, isFilledActive, scope]);
 
     const stop = useCallback(() => {
       if (!scope.current) return;
@@ -95,7 +97,7 @@ export const BellIcon = forwardRef<AnimatedIconHandle, BellIconProps>(
         { type: "spring", stiffness: 350, damping: 25 },
       );
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -121,7 +123,7 @@ export const BellIcon = forwardRef<AnimatedIconHandle, BellIconProps>(
     };
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -146,14 +148,14 @@ export const BellIcon = forwardRef<AnimatedIconHandle, BellIconProps>(
           </clipPath>
         </defs>
 
-        <motion.g
+        <m.g
           className="bell-body"
           style={{ transformBox: "view-box", originX: "12px", originY: "3px", willChange: "transform" }}
         >
           {/* Hydrodynamic Liquid Wave Fill: visible only when toggled to fill */}
           {isFilledActive && (
             <g clipPath={`url(#${clipId})`}>
-              <motion.path
+              <m.path
                 className="bell-water"
                 d="M 0 3 C 4 0.5, 8 5.5, 12 3 C 16 0.5, 20 5.5, 24 3 C 28 0.5, 32 5.5, 36 3 C 40 0.5, 44 5.5, 48 3 L 48 32 L 0 32 Z"
                 fill={liquidColor}
@@ -166,9 +168,9 @@ export const BellIcon = forwardRef<AnimatedIconHandle, BellIconProps>(
           {/* Crisp Vector Bell Contour */}
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" stroke={bellStroke} />
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" className="bell-clapper" stroke={clapperColor} />
-        </motion.g>
+        </m.g>
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

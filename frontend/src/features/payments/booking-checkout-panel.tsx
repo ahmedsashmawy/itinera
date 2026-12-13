@@ -109,6 +109,32 @@ function Checkout({
     booking?.status === 'expired' ||
     (booking?.status === 'pending_payment' && seconds === 0);
   const payable = booking?.status === 'pending_payment' && !expired;
+  // Re-book from where the hold failed, not from a blank search page. Airport
+  // ids on a booking are IATA codes, which the flight search parser accepts.
+  const rebookHref = (() => {
+    const fallback = '/flights';
+    if (!booking || !('segments' in booking) || !booking.segments.length) return fallback;
+    const leg = booking.segments[0];
+    if (!leg.departureAirportId || !leg.arrivalAirportId) return fallback;
+    try {
+      const departureDate = new Intl.DateTimeFormat('en-CA', {
+        timeZone: leg.departureTimeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date(leg.departureUtc));
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(departureDate)) return fallback;
+      const params = new URLSearchParams({
+        departureAirportId: leg.departureAirportId,
+        arrivalAirportId: leg.arrivalAirportId,
+        departureDate,
+      });
+      return `/flights?${params.toString()}`;
+    } catch {
+      // A corrupt zone or timestamp must never take down the whole checkout.
+      return fallback;
+    }
+  })();
   const canAct = user?.role === 'user' && !isLoading && !user.mustChangePassword;
   const canPay =
     canAct && payable && policies?.policyAccepted === true && !policyQuery.error && !bookingQuery.error;
@@ -210,6 +236,10 @@ function Checkout({
       </div>
     );
 
+  // Confirmed/Completed bookings have already been paid; they must never be
+  // described as bookings that "do not require a payment".
+  const paid = booking.status === 'confirmed' || booking.status === 'completed';
+
   return (
     <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:gap-8">
       <div className="order-2 min-w-0 space-y-6 lg:order-1">
@@ -218,11 +248,14 @@ function Checkout({
             <h2 className="font-display text-2xl">Hold expired</h2>
             <p>
               The {bookingType === 'flight' ? 'seats have' : 'rooms have'} been released. Search again to see
-              current availability.
+              current availability.{' '}
+              <Link href="/help#hold" className="text-primary underline-offset-4 hover:underline">
+                What is a hold?
+              </Link>
             </p>
-            <Button asChild variant="outline">
-              <Link href={bookingType === 'flight' ? '/flights' : '/hotels'}>
-                Search {bookingType === 'flight' ? 'flights' : 'hotels'}
+            <Button asChild variant="accent">
+              <Link href={bookingType === 'flight' ? rebookHref : '/hotels'}>
+                {bookingType === 'flight' ? 'Search this route again' : 'Search hotels again'}
               </Link>
             </Button>
           </section>
@@ -316,11 +349,30 @@ function Checkout({
         )}
         {booking.cancellation && <RefundSummary cancellation={booking.cancellation} />}
         {!payable && !expired && !paymentId && !booking.cancellation && (
-          <p>This booking does not require a payment.</p>
+          paid ? (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-status-confirmed">
+                This booking is already paid and confirmed.
+              </p>
+              <Button asChild variant="outline">
+                <Link
+                  href={`/bookings/${
+                    bookingType === 'flight' ? 'flights' : 'hotels'
+                  }/${encodeURIComponent(bookingId)}`}
+                >
+                  View booking
+                </Link>
+              </Button>
+            </div>
+          ) : booking.status === 'cancelled' ? (
+            <p>This booking was cancelled. No payment is due.</p>
+          ) : (
+            <p>This booking does not require a payment.</p>
+          )
         )}
       </div>
       <aside className="order-1 min-w-0 lg:order-2 lg:sticky lg:top-24">
-        <BookingSummary booking={booking} bookingId={bookingId} seconds={serverExpired ? 0 : seconds} />
+        <BookingSummary booking={booking} seconds={serverExpired ? 0 : seconds} />
       </aside>
     </div>
   );

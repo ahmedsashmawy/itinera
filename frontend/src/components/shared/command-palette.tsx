@@ -9,11 +9,13 @@ import {
   BookOpenIcon,
   BriefcaseIcon,
   BuildingsIcon,
+  ClockIcon,
   CompassIcon,
   HeartIcon,
   MagnifyingGlassIcon,
   MonitorIcon,
   MoonIcon,
+  QuestionIcon,
   SunIcon,
   UserIcon,
 } from '@phosphor-icons/react';
@@ -71,6 +73,8 @@ export function CommandPalette() {
   const { user } = useAuth();
   const { setMode } = useTheme();
   const [open, setOpen] = React.useState(false);
+  const [recent, setRecent] = React.useState<readonly string[]>([]);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const isMac = React.useSyncExternalStore(
     emptySubscribe,
     getIsMacSnapshot,
@@ -90,9 +94,14 @@ export function CommandPalette() {
   }, []);
 
   const navigate = (href: string) => {
+    setRecent((current) => [href, ...current.filter((item) => item !== href)].slice(0, 4));
     setOpen(false);
     router.push(href);
   };
+
+  const recentItems = recent
+    .map((href) => [...EXPLORE_ITEMS, ...WORKSPACE_ITEMS].find((item) => item.href === href))
+    .filter(Boolean) as Array<{ href: string; label: string }>;
 
   const applyTheme = (mode: ThemeMode) => {
     setMode(mode);
@@ -102,6 +111,7 @@ export function CommandPalette() {
   return (
     <>
       <Button
+        ref={triggerRef}
         type="button"
         variant="outline"
         size="sm"
@@ -122,14 +132,21 @@ export function CommandPalette() {
         <span className="sr-only"> — open command palette</span>
         <kbd
           aria-hidden="true"
-          className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground"
+          className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground"
         >
           {isMac ? '⌘K' : 'Ctrl K'}
         </kbd>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="overflow-hidden p-0 sm:max-w-lg [&>button]:hidden">
+        <DialogContent
+          aria-modal="true"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            triggerRef.current?.focus();
+          }}
+          className="overflow-hidden p-0 sm:max-w-lg [&>button]:hidden"
+        >
           <DialogTitle className="sr-only">Command palette</DialogTitle>
           <DialogDescription className="sr-only">
             Jump to explore pages, workspace sections, or switch theme.
@@ -149,6 +166,22 @@ export function CommandPalette() {
               <Command.Empty className="py-8 text-center text-sm text-muted-foreground">
                 No matching destinations or commands.
               </Command.Empty>
+
+              {recentItems.length > 0 && (
+                <Command.Group heading="Recent" className={COMMAND_GROUP_HEADING_CLASS}>
+                  {recentItems.map((item) => (
+                    <Command.Item
+                      key={item.href}
+                      value={`${item.label} recent`}
+                      onSelect={() => navigate(item.href)}
+                      className={COMMAND_ITEM_CLASS}
+                    >
+                      <ClockIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                      <span>{item.label}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
 
               <Command.Group heading="Explore" className={COMMAND_GROUP_HEADING_CLASS}>
                 {EXPLORE_ITEMS.map(({ href, label, keywords, Icon }) => (
@@ -192,6 +225,17 @@ export function CommandPalette() {
                     <span>{label}</span>
                   </Command.Item>
                 ))}
+              </Command.Group>
+
+              <Command.Group heading="Help" className={COMMAND_GROUP_HEADING_CLASS}>
+                <Command.Item
+                  value="Help guide holds statuses currencies publishing"
+                  onSelect={() => navigate('/help')}
+                  className={COMMAND_ITEM_CLASS}
+                >
+                  <QuestionIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <span>Help &amp; guides</span>
+                </Command.Item>
               </Command.Group>
             </Command.List>
           </Command>

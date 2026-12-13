@@ -27,6 +27,8 @@ export interface KiboImageZoomProps {
   images?: KiboGalleryImage[];
   initialIndex?: number;
   className?: string;
+  /** Above-the-fold gallery images should preload; thumbnails stay lazy. */
+  priority?: boolean;
 }
 
 /**
@@ -40,6 +42,7 @@ export function KiboImageZoom({
   images,
   initialIndex = 0,
   className,
+  priority = false,
 }: KiboImageZoomProps) {
   const gallery = React.useMemo<KiboGalleryImage[]>(
     () => (images && images.length > 0 ? images : [{ src, alt, caption }]),
@@ -83,6 +86,7 @@ export function KiboImageZoom({
             src={src}
             alt={alt}
             fill
+            priority={priority}
             sizes="(max-width: 768px) 100vw, 50vw"
             className="object-cover transition-transform duration-300 [transition-timing-function:var(--ease-out)] group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />

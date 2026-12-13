@@ -121,9 +121,10 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
             <Label htmlFor="login-email">Email</Label>
             <Input
               id="login-email"
+              className="min-h-11"
               type="email"
               autoComplete="email"
-              placeholder="nour@example.com"
+              placeholder="you@example.com"
               aria-invalid={Boolean(form.formState.errors.email)}
               aria-describedby={form.formState.errors.email ? 'login-email-error' : undefined}
               {...form.register('email')}
@@ -139,6 +140,7 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
             <Label htmlFor="login-password">Password</Label>
             <PasswordInput
               id="login-password"
+              className="min-h-11"
               autoComplete="current-password"
               aria-invalid={Boolean(form.formState.errors.password)}
               aria-describedby={form.formState.errors.password ? 'login-password-error' : undefined}
@@ -151,7 +153,7 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
             )}
             <Link
               href="/forgot-password"
-              className="inline-flex min-h-6 items-center self-end text-xs font-medium text-primary underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 min-w-11 items-center self-end text-xs font-medium text-primary underline-offset-4 hover:underline"
             >
               Forgot password?
             </Link>
@@ -160,7 +162,7 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
           <Button
             type="submit"
             disabled={form.formState.isSubmitting}
-            className="mt-1 w-full"
+            className="mt-1 min-h-11 w-full"
           >
             {form.formState.isSubmitting ? 'Signing in…' : 'Sign in'}
           </Button>
@@ -170,7 +172,7 @@ export function LoginForm({ nextUrl }: { nextUrl?: string }) {
         <span>New to Itinera?</span>
         <Link
           href={nextUrl ? `/register?next=${encodeURIComponent(nextUrl)}` : '/register'}
-          className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
         >
           Create an account
         </Link>

@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 const CAN_BODY_PATH =
   "M 19 6 L 19 20 C 19 21.1 18.1 22 17 22 L 7 22 C 5.9 22 5 21.1 5 20 L 5 6 Z";
@@ -46,50 +46,50 @@ export const TrashIcon = forwardRef<AnimatedIconHandle, TrashIconProps>(
     const isDark = (filled === "dark" || filled === true) && !originalColor;
     const useRed = color === "currentColor" || originalColor;
     const activeCutout =
-      cutoutColor ?? "var(--snapicon-cutout, var(--card, #FFFFFF))";
+      cutoutColor ?? "var(--snapicon-cutout, var(--card))";
 
     const lidStroke = originalColor
-      ? "#DC2626"
+      ? "var(--destructive)"
       : isDark
         ? useRed
-          ? "#7F1D1D"
+          ? "var(--destructive)"
           : color
         : isLight
           ? useRed
-            ? "#DC2626"
+            ? "var(--destructive)"
             : color
           : color;
     const canStroke = lidStroke;
     const canFill = originalColor
-      ? "#EF4444"
+      ? "var(--destructive)"
       : isDark
         ? useRed
-          ? "#991B1B"
+          ? "var(--destructive)"
           : color
         : isLight
           ? useRed
-            ? "#EF4444"
+            ? "var(--destructive)"
             : color
           : "none";
     const canFillOpacity = originalColor ? 0.96 : isDark ? 1 : isLight ? 0.24 : 0;
     const ribStroke = originalColor
-      ? "#FFFFFF"
+      ? "var(--destructive-foreground)"
       : isDark
         ? useRed
-          ? "#FFFFFF"
+          ? "var(--destructive-foreground)"
           : activeCutout
         : isLight
           ? useRed
-            ? "#DC2626"
+            ? "var(--destructive)"
             : color
           : color;
 
     const activeLidStroke =
-      isOutline && isHoverFilled ? (useRed ? "#DC2626" : color) : lidStroke;
+      isOutline && isHoverFilled ? (useRed ? "var(--destructive)" : color) : lidStroke;
     const activeCanStroke =
-      isOutline && isHoverFilled ? (useRed ? "#DC2626" : color) : canStroke;
+      isOutline && isHoverFilled ? (useRed ? "var(--destructive)" : color) : canStroke;
     const activeRibStroke =
-      isOutline && isHoverFilled ? "#FFFFFF" : ribStroke;
+      isOutline && isHoverFilled ? "var(--destructive-foreground)" : ribStroke;
 
     useEffect(() => {
       setIsHoverFilled(false);
@@ -190,7 +190,7 @@ export const TrashIcon = forwardRef<AnimatedIconHandle, TrashIconProps>(
     };
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -216,7 +216,7 @@ export const TrashIcon = forwardRef<AnimatedIconHandle, TrashIconProps>(
         </defs>
 
         {/* Lid group: handle + top bar */}
-        <motion.g
+        <m.g
           className="trash-lid"
           stroke={activeLidStroke}
           style={{
@@ -229,10 +229,10 @@ export const TrashIcon = forwardRef<AnimatedIconHandle, TrashIconProps>(
         >
           <path d="M3 6h18" />
           <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-        </motion.g>
+        </m.g>
 
         {/* Can body */}
-        <motion.g
+        <m.g
           className="trash-can"
           style={{
             transformBox: "view-box",
@@ -243,10 +243,10 @@ export const TrashIcon = forwardRef<AnimatedIconHandle, TrashIconProps>(
         >
           {isOutline && (
             <g clipPath={`url(#${clipId})`}>
-              <motion.path
+              <m.path
                 className="trash-water"
                 d="M 0 3 C 4 0.5, 8 5.5, 12 3 C 16 0.5, 20 5.5, 24 3 C 28 0.5, 32 5.5, 36 3 C 40 0.5, 44 5.5, 48 3 L 48 32 L 0 32 Z"
-                fill={useRed ? "#EF4444" : color}
+                fill={useRed ? "var(--destructive)" : color}
                 stroke="none"
                 initial={{ y: 24, x: 0 }}
                 style={{ willChange: "transform" }}
@@ -281,9 +281,9 @@ export const TrashIcon = forwardRef<AnimatedIconHandle, TrashIconProps>(
             data-cutout={isDark && !useRed ? "stroke" : undefined}
             style={{ transition: "stroke 260ms ease" }}
           />
-        </motion.g>
+        </m.g>
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

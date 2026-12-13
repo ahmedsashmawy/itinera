@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 export type SearchIconProps = AnimatedIconProps;
 
@@ -22,6 +22,8 @@ export const SearchIcon = forwardRef<AnimatedIconHandle, SearchIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void _cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
@@ -77,7 +79,7 @@ export const SearchIcon = forwardRef<AnimatedIconHandle, SearchIconProps>(
     }, [trigger, start, stop]);
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -123,7 +125,7 @@ export const SearchIcon = forwardRef<AnimatedIconHandle, SearchIconProps>(
         )}
         <path d="m21 21-4.3-4.3" />
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

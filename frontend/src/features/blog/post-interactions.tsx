@@ -196,7 +196,6 @@ function InteractionPanel({ post }: { post: PostDetail }) {
           variant={liked ? "secondary" : "outline"}
           type="button"
           disabled={isLoading || like.isPending}
-          aria-label={liked ? "Unlike post" : "Like post"}
           aria-pressed={liked ?? undefined}
           onClick={() => {
             if (!user) {

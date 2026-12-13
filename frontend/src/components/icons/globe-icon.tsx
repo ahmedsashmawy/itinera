@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useId, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 // Pure Cubic Bezier longitude arcs from North Pole (12,2) to South Pole (12,22):
 // Allows butter-smooth 60fps West -> East conveyor-belt morphing without scaleX pinching
@@ -123,7 +123,7 @@ export const GlobeIcon = forwardRef<AnimatedIconHandle, GlobeIconProps>(
           ease: [0.16, 1, 0.3, 1],
         },
       );
-    }, [animate]);
+    }, [animate, scope]);
 
     const stop = useCallback(() => {
       if (!scope.current) return;
@@ -139,7 +139,7 @@ export const GlobeIcon = forwardRef<AnimatedIconHandle, GlobeIconProps>(
         { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
       );
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -158,7 +158,7 @@ export const GlobeIcon = forwardRef<AnimatedIconHandle, GlobeIconProps>(
     }, [trigger, start, stop]);
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -187,7 +187,7 @@ export const GlobeIcon = forwardRef<AnimatedIconHandle, GlobeIconProps>(
           </clipPath>
         </defs>
 
-        <motion.g
+        <m.g
           className="globe-frame"
           style={{
             transformBox: "view-box",
@@ -210,7 +210,7 @@ export const GlobeIcon = forwardRef<AnimatedIconHandle, GlobeIconProps>(
           {/* Interior Wireframe Grid (Inverted contrast color when filled!) */}
           <g clipPath={`url(#${sphereClipId})`}>
             {/* 3D Perspective Equator Parallel */}
-            <motion.path
+            <m.path
               className="globe-equator"
               d={EQUATOR_FLAT}
               stroke={gridStroke} data-cutout={isSolidDark ? "stroke" : undefined}
@@ -220,7 +220,7 @@ export const GlobeIcon = forwardRef<AnimatedIconHandle, GlobeIconProps>(
             />
 
             {/* Meridian 1: Wraps around from West Limb -> Left Slot */}
-            <motion.path
+            <m.path
               className="globe-meridian-incoming"
               d={MERIDIAN_LIMB_WEST}
               stroke={gridStroke} data-cutout={isSolidDark ? "stroke" : undefined}
@@ -230,7 +230,7 @@ export const GlobeIcon = forwardRef<AnimatedIconHandle, GlobeIconProps>(
             />
 
             {/* Meridian 2: Sweeps across the face from Left Slot -> Center -> Right Slot */}
-            <motion.path
+            <m.path
               className="globe-meridian-mid"
               d={MERIDIAN_LEFT}
               stroke={gridStroke} data-cutout={isSolidDark ? "stroke" : undefined}
@@ -240,7 +240,7 @@ export const GlobeIcon = forwardRef<AnimatedIconHandle, GlobeIconProps>(
             />
 
             {/* Meridian 3: Sweeps from Right Slot -> East Limb */}
-            <motion.path
+            <m.path
               className="globe-meridian-outgoing"
               d={MERIDIAN_RIGHT}
               stroke={gridStroke} data-cutout={isSolidDark ? "stroke" : undefined}
@@ -249,9 +249,9 @@ export const GlobeIcon = forwardRef<AnimatedIconHandle, GlobeIconProps>(
               initial={{ d: MERIDIAN_RIGHT, opacity: 1 }}
             />
           </g>
-        </motion.g>
+        </m.g>
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

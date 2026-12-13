@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 export type CopyIconProps = AnimatedIconProps;
 
@@ -22,6 +22,8 @@ export const CopyIcon = forwardRef<AnimatedIconHandle, CopyIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void _cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
@@ -58,7 +60,7 @@ export const CopyIcon = forwardRef<AnimatedIconHandle, CopyIconProps>(
           ease: "easeInOut",
         },
       );
-    }, [animate]);
+    }, [animate, scope]);
 
     const stop = useCallback(() => {
       if (!scope.current) return;
@@ -69,7 +71,7 @@ export const CopyIcon = forwardRef<AnimatedIconHandle, CopyIconProps>(
         { type: "spring", stiffness: 380, damping: 24, mass: 0.5 },
       );
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -88,7 +90,7 @@ export const CopyIcon = forwardRef<AnimatedIconHandle, CopyIconProps>(
     }, [trigger, start, stop]);
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -111,7 +113,7 @@ export const CopyIcon = forwardRef<AnimatedIconHandle, CopyIconProps>(
       >
         <g opacity={isLightTone ? 0.28 : undefined}>
         {/* Back Sheet */}
-        <motion.rect
+        <m.rect
           className="copy-back"
           width="14"
           height="14"
@@ -126,7 +128,7 @@ export const CopyIcon = forwardRef<AnimatedIconHandle, CopyIconProps>(
 
         {/* Front Sheet */}
         {isSolid ? (
-          <motion.rect
+          <m.rect
             className="copy-front"
             width="13"
             height="13"
@@ -139,13 +141,13 @@ export const CopyIcon = forwardRef<AnimatedIconHandle, CopyIconProps>(
             strokeWidth={2}
           />
         ) : (
-          <motion.path
+          <m.path
             className="copy-front"
             d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
           />
         )}
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

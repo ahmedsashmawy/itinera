@@ -138,7 +138,7 @@ function ReviewCard({ review, canReport, canReply }: { review: HotelReview; canR
       </header>
       {review.comment && <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{review.comment}</p>}
       {review.reply && (
-        <div className="rounded-lg border-l-2 border-primary bg-surface-subtle p-3 text-sm">
+        <div className="rounded-lg border border-border bg-surface-subtle p-3 text-sm">
           <p className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-foreground">
             <ChatCircleTextIcon aria-hidden="true" className="size-4 text-primary" />
             Reply from the hotel

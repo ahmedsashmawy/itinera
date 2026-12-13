@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 export type ClockIconProps = AnimatedIconProps;
 
@@ -22,6 +22,8 @@ export const ClockIcon = forwardRef<AnimatedIconHandle, ClockIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
@@ -30,8 +32,6 @@ export const ClockIcon = forwardRef<AnimatedIconHandle, ClockIconProps>(
     const [scope, animate] = useAnimate();
     const dialStroke = originalColor ? "#475569" : color;
     const dialFill = originalColor ? "#F8FAFC" : (filled ? color : "none");
-    const handColor = originalColor ? "#1E293B" : color;
-    const secondColor = originalColor ? "#EF4444" : color;
     const isSolidDark = (filled === "dark" || filled === true) && !originalColor;
     const isSolid = isSolidDark || Boolean(originalColor);
     const isLight = filled === "light";
@@ -65,7 +65,7 @@ export const ClockIcon = forwardRef<AnimatedIconHandle, ClockIconProps>(
           ease: [0.16, 1, 0.3, 1],
         },
       );
-    }, [animate]);
+    }, [animate, scope]);
 
     const stop = useCallback(() => {
       if (!scope.current) return;
@@ -83,7 +83,7 @@ export const ClockIcon = forwardRef<AnimatedIconHandle, ClockIconProps>(
         { type: "spring", stiffness: 300, damping: 24 },
       );
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -102,7 +102,7 @@ export const ClockIcon = forwardRef<AnimatedIconHandle, ClockIconProps>(
     }, [trigger, start, stop]);
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -125,7 +125,7 @@ export const ClockIcon = forwardRef<AnimatedIconHandle, ClockIconProps>(
       >
         <g opacity={isLightTone ? 0.28 : undefined}>
         {/* Outer Dial Case */}
-        <motion.circle
+        <m.circle
           className="clock-dial"
           cx="12"
           cy="12"
@@ -141,7 +141,7 @@ export const ClockIcon = forwardRef<AnimatedIconHandle, ClockIconProps>(
         />
 
         {/* Minute Hand (Resting at 12 o'clock) */}
-        <motion.line
+        <m.line
           className="clock-minute"
           x1="12"
           y1="12"
@@ -156,7 +156,7 @@ export const ClockIcon = forwardRef<AnimatedIconHandle, ClockIconProps>(
         />
 
         {/* Hour Hand (Resting at 4 o'clock for clear silhouette) */}
-        <motion.line
+        <m.line
           className="clock-hour"
           x1="12"
           y1="12"
@@ -170,7 +170,7 @@ export const ClockIcon = forwardRef<AnimatedIconHandle, ClockIconProps>(
           }}
         />
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

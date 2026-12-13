@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { useAuth } from '@/lib/auth/auth-context';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { getItinerary, linkBooking, unlinkBooking } from '../api';
 import {
   classifyLinkError,
@@ -196,7 +196,7 @@ export function LinkedBookingsPanel({
         <div className="flex flex-col items-end">
           <span className="text-xs text-muted-foreground">Bookings · USD</span>
           <span className="font-mono text-sm font-medium tabular-nums text-foreground">
-            {formatMoney(subtotal, 'USD')}
+            {formatMoney(subtotal, PLATFORM_CURRENCY)}
           </span>
         </div>
       </header>
@@ -230,7 +230,7 @@ export function LinkedBookingsPanel({
                 </span>
               </div>
               <span className="font-mono text-sm tabular-nums text-foreground">
-                {formatMoney(link.amountMinor, 'USD')}
+                {formatMoney(link.amountMinor, PLATFORM_CURRENCY)}
               </span>
               <Button
                 type="button"
@@ -271,13 +271,35 @@ export function LinkedBookingsPanel({
           className="self-start"
           onClick={openLinkDialog}
           disabled={itinerary.days.length === 0 || loading || candidates.length === 0}
+          aria-describedby={
+            itinerary.days.length === 0
+              ? 'link-booking-needs-day'
+              : candidates.length === 0 && !loading
+                ? 'link-booking-needs-confirmed'
+                : undefined
+          }
+          title={
+            itinerary.days.length === 0
+              ? 'Add a day to this itinerary first'
+              : candidates.length === 0
+                ? 'Confirm a flight or hotel booking first'
+                : undefined
+          }
         >
           <LinkIcon data-icon="inline-start" aria-hidden="true" />
           {loading ? 'Loading bookings…' : 'Link a booking'}
         </Button>
         {itinerary.days.length === 0 && (
-          <p className="text-sm text-muted-foreground">
+          <p id="link-booking-needs-day" className="text-sm text-muted-foreground">
             Add a day to this itinerary before linking a booking.
+          </p>
+        )}
+        {itinerary.days.length > 0 && candidates.length === 0 && !loading && (
+          <p id="link-booking-needs-confirmed" className="text-sm text-muted-foreground">
+            No confirmed bookings to link yet — book a flight or stay first.{' '}
+            <Link href="/help#linked-bookings" className="text-primary underline-offset-4 hover:underline">
+              Why link a booking?
+            </Link>
           </p>
         )}
       </div>
@@ -320,7 +342,7 @@ export function LinkedBookingsPanel({
                     >
                       {entry.label}
                       {entry.detail ? ` · ${entry.detail}` : ''} ·{' '}
-                      {formatMoney(entry.amountMinor, 'USD')}
+                      {formatMoney(entry.amountMinor, PLATFORM_CURRENCY)}
                     </SelectItem>
                   ))}
                 </SelectContent>

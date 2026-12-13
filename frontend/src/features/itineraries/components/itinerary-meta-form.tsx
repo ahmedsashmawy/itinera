@@ -22,6 +22,9 @@ import {
   type ItineraryMetaValues,
 } from '../validation';
 
+export const UNSAVED_ITINERARY_MESSAGE =
+  'You have unsaved itinerary details. Leave without saving?';
+
 export function ItineraryMetaForm({
   mode,
   countries,
@@ -29,6 +32,7 @@ export function ItineraryMetaForm({
   submitLabel,
   onSubmit,
   onCancelHref,
+  onDirtyChange,
 }: {
   mode: 'create' | 'edit';
   countries: CountryRow[];
@@ -41,8 +45,10 @@ export function ItineraryMetaForm({
   submitLabel?: string;
   onSubmit: (values: ItineraryMetaValues) => Promise<void>;
   onCancelHref?: string;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [formError, setFormError] = React.useState<string | null>(null);
+  const submitLock = React.useRef(false);
   const form = useForm<ItineraryMetaValues>({
     resolver: zodResolver(itineraryMetaSchema),
     defaultValues: {
@@ -63,6 +69,10 @@ export function ItineraryMetaForm({
 
   const visibility = useWatch({ control, name: 'visibility' }) ?? 'private';
   const countryRows = useWatch({ control, name: 'countries' }) ?? [''];
+
+  React.useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const updateCountry = (index: number, code: string) => {
     const next = [...countryRows];
@@ -90,12 +100,14 @@ export function ItineraryMetaForm({
 
   const submit = handleSubmit(async (values) => {
     setFormError(null);
+    const saved = {
+      ...values,
+      title: values.title.trim(),
+      countries: values.countries.filter(Boolean),
+    };
     try {
-      await onSubmit({
-        ...values,
-        title: values.title.trim(),
-        countries: values.countries.filter(Boolean),
-      });
+      await onSubmit(saved);
+      form.reset(saved);
     } catch (error) {
       setFormError(applyApiErrors(form, error));
     }
@@ -108,7 +120,29 @@ export function ItineraryMetaForm({
   ].filter((item): item is { fieldId: string; label: string } => item !== null);
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
+    <form
+      onSubmit={submit}
+      onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+          event.preventDefault();
+          // Auto-repeat and rapid presses must not create two itineraries.
+          if (
+            event.repeat ||
+            submitLock.current ||
+            isSubmitting ||
+            (mode === 'edit' && !isDirty)
+          ) {
+            return;
+          }
+          submitLock.current = true;
+          void Promise.resolve(submit()).finally(() => {
+            submitLock.current = false;
+          });
+        }
+      }}
+      className="flex flex-col gap-5"
+      noValidate
+    >
       <FormErrorSummary errors={summaryErrors} submitCount={submitCount} headingAs="h2" />
 
       {formError && (
@@ -263,16 +297,30 @@ export function ItineraryMetaForm({
         )}
       </fieldset>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
-        <Button type="submit" disabled={isSubmitting || (mode === 'edit' && !isDirty)}>
-          {isSubmitting
-            ? 'Saving…'
-            : (submitLabel ?? (mode === 'create' ? 'Create itinerary' : 'Save details'))}
-        </Button>
-        {onCancelHref && (
-          <Button asChild variant="ghost">
-            <Link href={onCancelHref}>Cancel</Link>
+      <div className="flex flex-col gap-1.5 border-t border-border pt-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="submit"
+            disabled={isSubmitting || (mode === 'edit' && !isDirty)}
+            aria-describedby={
+              mode === 'edit' && !isDirty && !isSubmitting ? 'save-details-reason' : undefined
+            }
+            title={mode === 'edit' && !isDirty ? 'Edit a field to enable Save details' : undefined}
+          >
+            {isSubmitting
+              ? 'Saving…'
+              : (submitLabel ?? (mode === 'create' ? 'Create itinerary' : 'Save details'))}
           </Button>
+          {onCancelHref && (
+            <Button asChild variant="ghost">
+              <Link href={onCancelHref}>Cancel</Link>
+            </Button>
+          )}
+        </div>
+        {mode === 'edit' && !isDirty && !isSubmitting && (
+          <p id="save-details-reason" className="text-xs text-muted-foreground">
+            No changes to save yet — edit a field above.
+          </p>
         )}
       </div>
     </form>

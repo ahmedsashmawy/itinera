@@ -10,7 +10,7 @@ import {
 import { AnimatedMoney } from '@/components/shared/motion-primitives';
 import { DatePicker } from '@/components/pickers/date-picker';
 import { Button } from '@/components/ui/button';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 
 export interface AnalyticsProviderView {
   providerType: 'airline' | 'hotel';
@@ -60,7 +60,7 @@ export function AdminAnalytics({
   const [start, setStart] = React.useState(from);
   const [end, setEnd] = React.useState(to);
   const [validationError, setValidationError] = React.useState<string | null>(null);
-  const currency = analytics?.currency || 'USD';
+  const currency = analytics?.currency || PLATFORM_CURRENCY;
 
   const chartData = React.useMemo<ChartRow[]>(
     () =>

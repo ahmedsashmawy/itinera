@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useId, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 const SHIELD_PATH =
   "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z";
@@ -25,15 +25,14 @@ export const ShieldCheckIcon = forwardRef<AnimatedIconHandle, ShieldCheckIconPro
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
     // Solid and Light fill fully; Colour keeps the artwork's own tones.
     const isFullFill = (filled === "dark" || filled === true) && !originalColor;
     const [scope, animate] = useAnimate();
-    const shieldStroke = originalColor ? "#059669" : color;
-    const shieldFill = originalColor ? "#10B981" : (filled ? color : "none");
-    const checkColor = originalColor ? "#FFFFFF" : (filled === "dark" || filled === true ? "var(--snapicon-cutout, var(--card, #FFFFFF))" : color);
     const rawId = useId();
     const clipId = `shield-check-clip-${rawId.replace(/:/g, "")}`;
 
@@ -87,7 +86,7 @@ export const ShieldCheckIcon = forwardRef<AnimatedIconHandle, ShieldCheckIconPro
           ease: [0.16, 1, 0.3, 1],
         },
       );
-    }, [animate, isFilledActive]);
+    }, [animate, isFilledActive, scope]);
 
     const stop = useCallback(async () => {
       if (!scope.current) return;
@@ -95,7 +94,7 @@ export const ShieldCheckIcon = forwardRef<AnimatedIconHandle, ShieldCheckIconPro
        animate(".shield-body", { scale: 1 }, { duration: 0.2, ease: "easeOut" });
       animate(".shield-check", { pathLength: 1, opacity: 1 }, { duration: 0.2, ease: "easeOut" });
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -121,7 +120,7 @@ export const ShieldCheckIcon = forwardRef<AnimatedIconHandle, ShieldCheckIconPro
     };
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -149,7 +148,7 @@ export const ShieldCheckIcon = forwardRef<AnimatedIconHandle, ShieldCheckIconPro
         {/* Liquid Wave Fill: visible only when toggled to fill */}
         {isFilledActive && (
           <g clipPath={`url(#${clipId})`}>
-            <motion.path
+            <m.path
               className="shield-water"
               d="M 0 3 C 4 0.5, 8 5.5, 12 3 C 16 0.5, 20 5.5, 24 3 C 28 0.5, 32 5.5, 36 3 C 40 0.5, 44 5.5, 48 3 L 48 32 L 0 32 Z"
               fill={liquidColor}
@@ -161,14 +160,14 @@ export const ShieldCheckIcon = forwardRef<AnimatedIconHandle, ShieldCheckIconPro
         )}
 
         {/* Shield Contour */}
-        <motion.path
+        <m.path
           className="shield-body"
           d={SHIELD_PATH}
           style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
         />
 
         {/* Dynamic Verification Checkmark — High contrast against filled background */}
-        <motion.path
+        <m.path
           className="shield-check"
           d="m9 12 2 2 4-4"
           stroke={checkmarkColor}
@@ -177,7 +176,7 @@ export const ShieldCheckIcon = forwardRef<AnimatedIconHandle, ShieldCheckIconPro
           initial={{ pathLength: 1, opacity: 1 }}
         />
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

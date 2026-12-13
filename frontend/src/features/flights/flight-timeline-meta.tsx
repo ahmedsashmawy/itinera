@@ -59,7 +59,7 @@ function AirportClock({
         <span aria-hidden="true" className="hidden sm:inline">
           {' · '}
         </span>
-        <span className="mt-0.5 block font-mono text-[0.7rem] sm:mt-0 sm:inline">{zone}</span>
+        <span className="mt-0.5 block font-mono text-xs sm:mt-0 sm:inline">{zone}</span>
       </span>
     </div>
   );

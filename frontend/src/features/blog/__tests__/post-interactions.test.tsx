@@ -82,7 +82,7 @@ it("sends guest interactions to sign-in without changing content", async () => {
   const fetchMock = vi.fn(async () => json(initial));
   vi.stubGlobal("fetch", fetchMock);
   show();
-  fireEvent.click(screen.getByRole("button", { name: "Like post" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Like\b/ }));
   fireEvent.click(screen.getByRole("button", { name: "Sign in to comment" }));
   fireEvent.click(screen.getByRole("button", { name: "Report this post" }));
   await waitFor(() => expect(auth.redirectToLogin).toHaveBeenCalledTimes(3));
@@ -115,12 +115,12 @@ it("recovers from duplicate likes and an already-removed like using backend coun
   });
   vi.stubGlobal("fetch", fetchMock);
   show();
-  fireEvent.click(screen.getByRole("button", { name: "Like post" }));
-  const unlike = await screen.findByRole("button", { name: "Unlike post" });
+  fireEvent.click(screen.getByRole("button", { name: /^Like\b/ }));
+  const unlike = await screen.findByRole("button", { name: /^Liked\b/ });
   expect(unlike).toHaveTextContent("6");
   fireEvent.click(unlike);
   expect(
-    await screen.findByRole("button", { name: "Like post" }),
+    await screen.findByRole("button", { name: /^Like\b/ }),
   ).toHaveTextContent("4");
   expect(
     fetchMock.mock.calls.filter(([path]) => String(path).endsWith("/like")),
@@ -220,10 +220,13 @@ it("opens with the viewer’s existing like from the cookie-aware detail", async
   // The ISR page is cookie-free, so it never knows the viewer's like; the
   // client re-read of the detail does.
   const liked: PostDetail = { ...initial, likeCount: 3, likedByViewer: true };
-  const fetchMock = vi.fn(async (_url: string) => json(liked));
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url !== '/api/posts/entry') throw new Error(`Unexpected request: ${url}`);
+    return json(liked);
+  });
   vi.stubGlobal("fetch", fetchMock);
   show({ ...initial, likedByViewer: false });
-  const unlike = await screen.findByRole("button", { name: "Unlike post" });
+  const unlike = await screen.findByRole("button", { name: /^Liked\b/ });
   expect(unlike).toHaveAttribute("aria-pressed", "true");
   expect(unlike).toHaveTextContent("3");
   // No like round-trip on mount: the detail already told us the viewer liked it.

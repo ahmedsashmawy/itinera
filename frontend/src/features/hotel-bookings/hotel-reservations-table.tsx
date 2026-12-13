@@ -32,7 +32,7 @@ import {
 import { reservationParsers } from './reservation-search-params';
 
 const STATUS_LABELS: Record<HotelBookingStatus, string> = {
-  pending_payment: 'Pending payment',
+  pending_payment: 'Pending Payment',
   confirmed: 'Confirmed',
   completed: 'Completed',
   expired: 'Expired',
@@ -258,6 +258,7 @@ export function HotelReservationsTable({ filters, page }: HotelReservationsTable
         )}
         <div className={cn(page.data.length > 0 && 'hidden md:block')}>
           <KiboDataTable
+            sortable={false}
             columns={COLUMNS}
             data={page.data}
             emptyTitle={hasFilters ? 'No reservations match' : 'No reservations yet'}

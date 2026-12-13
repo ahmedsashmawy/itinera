@@ -6,6 +6,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
+import { PLATFORM_CURRENCY } from '@/lib/format/money';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -215,7 +216,7 @@ export function PassengerForm({
         <div className="flex flex-col">
           <span className="text-xs text-muted-foreground">Running total</span>
           <span className="font-mono text-lg font-semibold tabular-nums text-foreground">
-            <AnimatedMoney amountMinor={liveTotalMinor} currency="USD" />
+            <AnimatedMoney amountMinor={liveTotalMinor} currency={PLATFORM_CURRENCY} />
           </span>
         </div>
         <Button type="submit" variant="accent" disabled={isSubmitting || expired} className="w-full sm:w-auto">

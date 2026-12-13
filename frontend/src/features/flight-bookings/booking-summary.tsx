@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRightIcon, TicketIcon } from '@phosphor-icons/react';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -51,7 +51,7 @@ export function BookingSummary({ booking, expired = false, className }: BookingS
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {booking.reference && (
-            <Badge variant="outline" className="font-mono uppercase tracking-wide">
+            <Badge variant="outline" className="font-mono">
               {booking.reference}
             </Badge>
           )}
@@ -66,7 +66,7 @@ export function BookingSummary({ booking, expired = false, className }: BookingS
             className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className="uppercase tracking-wide">
+              <Badge variant="outline">
                 {index === 0 ? legLabel : returnLabel}
               </Badge>
               <span className="text-xs text-muted-foreground">
@@ -86,7 +86,7 @@ export function BookingSummary({ booking, expired = false, className }: BookingS
             <p className="text-xs text-muted-foreground">
               {cabinClassLabel(segment.cabinClass)} · {segment.baggage.freeBags} free bag
               {segment.baggage.freeBags === 1 ? '' : 's'} up to {segment.baggage.maxBagKg} kg ·{' '}
-              {formatMoney(segment.priceMinor, 'USD')} per adult
+              {formatMoney(segment.priceMinor, PLATFORM_CURRENCY)} per adult
             </p>
           </article>
         ))}
@@ -115,12 +115,12 @@ export function BookingSummary({ booking, expired = false, className }: BookingS
                       ` · ${passenger.extraBags.length} extra bag${passenger.extraBags.length === 1 ? '' : 's'} (${passenger.extraBags
                         .map((bag) => `${bag.weightKg} kg`)
                         .join(', ')})`}
-                    {passenger.feeMinor > 0 && ` · ${formatMoney(passenger.feeMinor, 'USD')} baggage`}
+                    {passenger.feeMinor > 0 && ` · ${formatMoney(passenger.feeMinor, PLATFORM_CURRENCY)} baggage`}
                     {passenger.seatNo ? ` · seat ${passenger.seatNo}` : ''}
                   </p>
                 </div>
                 <span className="font-mono text-sm tabular-nums text-foreground">
-                  {formatMoney(fareMinor + passenger.feeMinor, 'USD')}
+                  {formatMoney(fareMinor + passenger.feeMinor, PLATFORM_CURRENCY)}
                 </span>
               </li>
             );
@@ -132,9 +132,9 @@ export function BookingSummary({ booking, expired = false, className }: BookingS
         <div className="flex flex-col">
           <span className="text-xs text-muted-foreground">Total to pay</span>
           <span className="font-mono text-2xl font-semibold tabular-nums text-foreground">
-            <AnimatedMoney amountMinor={booking.totalMinor} currency="USD" />
+            <AnimatedMoney amountMinor={booking.totalMinor} currency={PLATFORM_CURRENCY} />
           </span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             Fare plus extra baggage. Taxes are included in the cabin fare.
           </span>
         </div>
@@ -144,7 +144,7 @@ export function BookingSummary({ booking, expired = false, className }: BookingS
               <TicketIcon aria-hidden="true" data-icon="inline-start" />
               Payment window closed
             </Button>
-            <span className="text-[11px] text-status-danger">
+            <span className="text-xs text-status-danger">
               The hold expired before payment. Search again to book these seats.
             </span>
           </div>

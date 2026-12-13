@@ -194,7 +194,7 @@ export function StayReviewPanel({ bookingId, hotelId, hotelName }: StayReviewPan
             <p className="text-sm text-muted-foreground">No written review, just the rating.</p>
           )}
           {review.reply && (
-            <div className="rounded-lg border-l-2 border-primary bg-surface-subtle p-3 text-sm">
+            <div className="rounded-lg border border-border bg-surface-subtle p-3 text-sm">
               <p className="mb-1 inline-flex items-center gap-1.5 font-medium text-foreground">
                 <ChatCircleTextIcon aria-hidden="true" className="size-4 text-primary" />
                 Reply from {hotelName}

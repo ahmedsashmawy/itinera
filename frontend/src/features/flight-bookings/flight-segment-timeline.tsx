@@ -1,14 +1,7 @@
-import { ArrowRightIcon, ClockIcon } from '@phosphor-icons/react/dist/ssr';
-import { formatDuration } from '@/lib/format/dates';
-import { cabinClassLabel, formatBookingInstant, routeLabel } from './booking-format';
+import { FlightTimelineMeta } from '@/features/flights/flight-timeline-meta';
+import { cabinClassLabel, routeLabel } from './booking-format';
 import type { BookingSegment } from './my-bookings-types';
 
-/**
- * TODO(P3): #265 publishes `<FlightTimelineMeta />`, which renders the same
- * segment instants with the GEN-06 short IANA zone label. Swap this local block
- * for that component as soon as the P3 branch merges; until then keep the zone
- * abbreviation beside every clock so travellers never read a bare UTC time.
- */
 export function FlightSegmentTimeline({ segments }: { segments: BookingSegment[] }) {
   if (segments.length === 0) {
     return <p className="text-sm text-muted-foreground">No flight segments are attached.</p>;
@@ -40,47 +33,15 @@ export function FlightSegmentTimeline({ segments }: { segments: BookingSegment[]
               </span>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center">
-              <div className="flex flex-col gap-0.5">
-                <p className="font-mono text-xl font-semibold tabular-nums text-foreground">
-                  {formatBookingInstant(segment.departureUtc, segment.departureTimeZone, 'time')}
-                  <span className="ml-1.5 align-middle text-xs font-medium text-muted-foreground">
-                    {formatBookingInstant(segment.departureUtc, segment.departureTimeZone, 'shortTimeZone')}
-                  </span>
-                </p>
-                <p className="text-sm font-medium text-foreground">
-                  {segment.departureAirportId ?? routeLabel(segment.departureAirportId, segment.arrivalAirportId)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {formatBookingInstant(segment.departureUtc, segment.departureTimeZone, 'date')}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground sm:flex-col">
-                <span className="hidden h-px flex-1 bg-border sm:block" aria-hidden="true" />
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <ClockIcon aria-hidden="true" className="size-3.5" />
-                  {segment.durationMin ? formatDuration(segment.durationMin) : '—'}
-                </span>
-                <ArrowRightIcon aria-hidden="true" className="size-4 text-route sm:rotate-90" />
-                <span className="hidden h-px flex-1 bg-border sm:block" aria-hidden="true" />
-              </div>
-
-              <div className="flex flex-col gap-0.5 sm:text-right">
-                <p className="font-mono text-xl font-semibold tabular-nums text-foreground">
-                  {formatBookingInstant(segment.arrivalUtc, segment.arrivalTimeZone, 'time')}
-                  <span className="ml-1.5 align-middle text-xs font-medium text-muted-foreground">
-                    {formatBookingInstant(segment.arrivalUtc, segment.arrivalTimeZone, 'shortTimeZone')}
-                  </span>
-                </p>
-                <p className="text-sm font-medium text-foreground">
-                  {segment.arrivalAirportId ?? '—'}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {formatBookingInstant(segment.arrivalUtc, segment.arrivalTimeZone, 'date')}
-                </p>
-              </div>
-            </div>
+            <FlightTimelineMeta
+              departureAirportId={segment.departureAirportId ?? '—'}
+              arrivalAirportId={segment.arrivalAirportId ?? '—'}
+              departureUtc={segment.departureUtc}
+              arrivalUtc={segment.arrivalUtc}
+              departureTimeZone={segment.departureTimeZone}
+              arrivalTimeZone={segment.arrivalTimeZone}
+              durationMin={segment.durationMin ?? 0}
+            />
 
             <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
               {routeLabel(segment.departureAirportId, segment.arrivalAirportId)} ·{' '}

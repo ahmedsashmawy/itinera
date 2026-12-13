@@ -44,12 +44,12 @@ export function EmptyState({
         <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
       </div>
       {actionLabel && actionHref && (
-        <Button asChild variant="outline" size="sm" className="mt-1">
+        <Button asChild variant="outline" size="sm" className="mt-1 min-h-11 min-w-11">
           <Link href={actionHref}>{actionLabel}</Link>
         </Button>
       )}
       {actionLabel && !actionHref && onAction && (
-        <Button type="button" variant="outline" size="sm" onClick={onAction} className="mt-1">
+        <Button type="button" variant="outline" size="sm" onClick={onAction} className="mt-1 min-h-11 min-w-11">
           {actionLabel}
         </Button>
       )}

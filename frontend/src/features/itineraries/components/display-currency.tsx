@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { PLATFORM_CURRENCY } from '@/lib/format/money';
 
 interface DisplayCurrencyContextValue {
   displayCurrency: string;
@@ -22,7 +23,7 @@ export function DisplayCurrencyProvider({
   children: React.ReactNode;
 }) {
   const [displayCurrency, setDisplayCurrencyState] = React.useState(
-    initialCurrency.trim().toUpperCase() || 'USD',
+    initialCurrency.trim().toUpperCase() || PLATFORM_CURRENCY,
   );
 
   const setDisplayCurrency = React.useCallback((currency: string) => {

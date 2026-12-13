@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useId, useEffect, useRef } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 export interface BookmarkIconProps extends AnimatedIconProps {
   /** Optional controlled bookmarked state. If provided, bookmark fills and stays filled when true. */
@@ -34,6 +34,8 @@ export const BookmarkIcon = forwardRef<AnimatedIconHandle, BookmarkIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
@@ -93,7 +95,7 @@ export const BookmarkIcon = forwardRef<AnimatedIconHandle, BookmarkIconProps>(
           ease: [0.16, 1, 0.3, 1],
         },
       );
-    }, [animate]);
+    }, [animate, scope]);
 
     const stop = useCallback(() => {
       if (!scope.current) return;
@@ -113,7 +115,7 @@ export const BookmarkIcon = forwardRef<AnimatedIconHandle, BookmarkIconProps>(
         );
       }
       } catch {}
-    }, [animate, isFilledActive]);
+    }, [animate, isFilledActive, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -139,7 +141,7 @@ export const BookmarkIcon = forwardRef<AnimatedIconHandle, BookmarkIconProps>(
     };
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -160,7 +162,7 @@ export const BookmarkIcon = forwardRef<AnimatedIconHandle, BookmarkIconProps>(
         <g opacity={isLightTone ? 0.28 : undefined}>
         <defs>
           <clipPath id={clipId}>
-            <motion.path
+            <m.path
               className="bookmark-shape"
               d={RIBBON_REST}
               initial={{ d: RIBBON_REST }}
@@ -170,7 +172,7 @@ export const BookmarkIcon = forwardRef<AnimatedIconHandle, BookmarkIconProps>(
 
         {/* Clipped Liquid Wave Fill: surges with theme dark/current color on hover */}
         <g clipPath={`url(#${clipId})`}>
-          <motion.path
+          <m.path
             className="bookmark-water"
             d="M 0 3 C 4 0.5, 8 5.5, 12 3 C 16 0.5, 20 5.5, 24 3 C 28 0.5, 32 5.5, 36 3 C 38 1.8, 40 3, 42 3 L 42 28 L 0 28 Z"
             fill={liquidColor}
@@ -180,13 +182,13 @@ export const BookmarkIcon = forwardRef<AnimatedIconHandle, BookmarkIconProps>(
         </g>
 
         {/* Crisp Outer Ribbon Stroke */}
-        <motion.path
+        <m.path
           className="bookmark-shape"
           d={RIBBON_REST}
           initial={{ d: RIBBON_REST }}
         />
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

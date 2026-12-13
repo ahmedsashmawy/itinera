@@ -1,7 +1,7 @@
 import type { HotelSort, SortOrder } from './search-params';
 
-/** Single platform currency for every hotel price, payment and refund (PRODUCT.md, PAY-04). */
-export const PLATFORM_CURRENCY = 'USD';
+/** Re-exported from the canonical money helper so hotel code has one source of truth. */
+export { PLATFORM_CURRENCY } from '@/lib/format/money';
 
 export const DEFAULT_GUESTS = 2;
 export const DEFAULT_ROOMS = 1;

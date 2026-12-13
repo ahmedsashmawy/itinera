@@ -156,6 +156,9 @@
   --font-display: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+  --shadow-dock: var(--shadow-dock);
   --shadow-pop: var(--shadow-pop);
 
   --radius-sm: calc(var(--radius) - 6px);
@@ -179,6 +182,17 @@
     -webkit-text-size-adjust: 100%;
     scrollbar-color: var(--border) transparent;
     scrollbar-width: thin;
+    /* Reserve the gutter permanently so opening a picker cannot shift layout,
+       even while Radix/vaul lock body scroll for an open dialog. */
+    scrollbar-gutter: stable;
+    overflow-y: scroll;
+  }
+
+  /* react-remove-scroll adds margin-right to <body> when a dialog opens. Our
+     html already reserves the gutter, so that compensation double-counts and
+     visibly shifts the page at phone widths. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
   }
 
   body {
@@ -519,6 +533,12 @@
   .itinera-arc-path,
   .itinera-hub-pulse {
     animation: none !important;
+    transform: none !important;
+  }
+  /* Cards keep their hover feedback via border/shadow, but never move. */
+  .hover-lift,
+  .hover-lift:hover {
+    transition: none !important;
     transform: none !important;
   }
   .itinera-arc-path {

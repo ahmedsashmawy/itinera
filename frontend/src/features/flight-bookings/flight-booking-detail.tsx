@@ -28,7 +28,7 @@ import {
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { CopyButton } from '@/components/shared/copy-button';
 import { Separator } from '@/components/ui/separator';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import {
   bookingTypeLabel,
   cabinClassLabel,
@@ -186,7 +186,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
             A flight change is awaiting payment until{' '}
             {formatBookingTimestamp(booking.changePending.expiresAt)}
             {typeof booking.changePending.newTotalMinor === 'number' && (
-              <> · new total {formatMoney(booking.changePending.newTotalMinor, 'USD')}</>
+              <> · new total {formatMoney(booking.changePending.newTotalMinor, PLATFORM_CURRENCY)}</>
             )}
             .
           </span>
@@ -237,7 +237,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                         {extraBagsLabel(passenger.extraBags)}
                         {passenger.feeMinor > 0 && (
                           <span className="ml-1 text-xs text-muted-foreground">
-                            ({formatMoney(passenger.feeMinor, 'USD')})
+                            ({formatMoney(passenger.feeMinor, PLATFORM_CURRENCY)})
                           </span>
                         )}
                       </TableCell>
@@ -263,7 +263,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                   <span className="text-muted-foreground">
                     {segment.baggage.freeBags} free {segment.baggage.freeBags === 1 ? 'bag' : 'bags'}{' '}
                     up to {segment.baggage.maxBagKg} kg · up to {segment.baggage.maxExtraBags} extra at{' '}
-                    {formatMoney(segment.baggage.extraBagPriceMinor, 'USD')} each
+                    {formatMoney(segment.baggage.extraBagPriceMinor, PLATFORM_CURRENCY)} each
                   </span>
                 </li>
               ))}
@@ -292,11 +292,11 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                   </dd>
                   <dt className="text-muted-foreground">Refund</dt>
                   <dd className="text-right font-mono font-semibold tabular-nums text-foreground">
-                    {formatMoney(booking.cancellation.refundMinor ?? 0, 'USD')}
+                    {formatMoney(booking.cancellation.refundMinor ?? 0, PLATFORM_CURRENCY)}
                   </dd>
                   <dt className="text-muted-foreground">Cancellation fee</dt>
                   <dd className="text-right font-mono tabular-nums text-foreground">
-                    {formatMoney(booking.cancellation.feeMinor, 'USD')}
+                    {formatMoney(booking.cancellation.feeMinor, PLATFORM_CURRENCY)}
                   </dd>
                 </dl>
               </div>
@@ -326,9 +326,9 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                       }
                     >
                       {entry.deltaMinor < 0
-                        ? `Refund ${formatMoney(Math.abs(entry.deltaMinor), 'USD')}`
+                        ? `Refund ${formatMoney(Math.abs(entry.deltaMinor), PLATFORM_CURRENCY)}`
                         : entry.deltaMinor > 0
-                          ? `Paid ${formatMoney(entry.deltaMinor, 'USD')}`
+                          ? `Paid ${formatMoney(entry.deltaMinor, PLATFORM_CURRENCY)}`
                           : 'No fare change'}
                     </span>
                   </li>
@@ -410,7 +410,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                   {isPendingPayment || booking.status === 'expired' ? 'Total due' : 'Total paid'}
                 </span>
                 <span className="font-mono text-xl font-semibold tabular-nums text-foreground">
-                  {formatMoney(booking.totalMinor, 'USD')}
+                  {formatMoney(booking.totalMinor, PLATFORM_CURRENCY)}
                 </span>
               </p>
               <p className="text-xs leading-relaxed text-muted-foreground">

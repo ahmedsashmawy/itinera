@@ -36,7 +36,7 @@ import type {
 } from '@/features/flight-search/types';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { useAuth } from '@/lib/auth/auth-context';
 import { useTheme } from '@/lib/theme/theme-context';
 import { cn } from '@/lib/utils';
@@ -67,7 +67,7 @@ function errorInfo(caught: unknown) {
 }
 
 function formatSignedMoney(amountMinor: number): string {
-  return `${amountMinor < 0 ? '−' : '+'}${formatMoney(Math.abs(amountMinor), 'USD')}`;
+  return `${amountMinor < 0 ? '−' : '+'}${formatMoney(Math.abs(amountMinor), PLATFORM_CURRENCY)}`;
 }
 
 function InlinePaymentForm({
@@ -195,7 +195,7 @@ function FareDifferenceForm({
         </p>
       )}
       <Button type="submit" variant="accent" disabled={!ready || busy}>
-        {busy ? 'Confirming payment…' : `Pay ${formatMoney(intent.deltaMinor, 'USD')}`}
+        {busy ? 'Confirming payment…' : `Pay ${formatMoney(intent.deltaMinor, PLATFORM_CURRENCY)}`}
       </Button>
     </form>
   );
@@ -262,7 +262,7 @@ function LegOptions({
                   </span>
                 </span>
                 <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
-                  {formatMoney(cabin.priceMinor, 'USD')}
+                  {formatMoney(cabin.priceMinor, PLATFORM_CURRENCY)}
                 </span>
               </div>
               <FlightTimelineMeta
@@ -373,7 +373,7 @@ export function FlightChangeDrawer({
         router.refresh();
       } else if (outcome.kind === 'refund') {
         toast.success(
-          `Flight changed. New total ${formatMoney(outcome.totalMinor, 'USD')}${
+          `Flight changed. New total ${formatMoney(outcome.totalMinor, PLATFORM_CURRENCY)}${
             outcome.refundStatus ? ` · ${refundStatusLabel(outcome.refundStatus)}` : ''
           }.`,
         );
@@ -430,7 +430,7 @@ export function FlightChangeDrawer({
           </Button>
         </SheetTrigger>
         {reason && (
-          <p className="max-w-[220px] text-[11px] leading-snug text-muted-foreground">{reason}</p>
+          <p className="max-w-[220px] text-xs leading-snug text-muted-foreground">{reason}</p>
         )}
       </div>
       <SheetContent className="w-full max-w-xl gap-4 overflow-y-auto sm:max-w-2xl">
@@ -508,7 +508,7 @@ export function FlightChangeDrawer({
                 <p className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-muted-foreground">Estimated new total</span>
                   <span className="font-mono font-semibold tabular-nums text-foreground">
-                    {formatMoney(fare.estimatedTotalMinor, 'USD')}
+                    {formatMoney(fare.estimatedTotalMinor, PLATFORM_CURRENCY)}
                   </span>
                 </p>
                 <p className="flex flex-wrap items-baseline justify-between gap-2">
@@ -523,7 +523,7 @@ export function FlightChangeDrawer({
                   </span>
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Current total {formatMoney(booking.totalMinor, 'USD')}. The final amount is
+                  Current total {formatMoney(booking.totalMinor, PLATFORM_CURRENCY)}. The final amount is
                   calculated by the booking service when you submit.
                 </p>
               </div>
@@ -541,7 +541,7 @@ export function FlightChangeDrawer({
                   <CheckCircleIcon aria-hidden="true" className="size-4" />
                   Flight changed
                 </p>
-                <p>New total {formatMoney(settled.totalMinor, 'USD')}.</p>
+                <p>New total {formatMoney(settled.totalMinor, PLATFORM_CURRENCY)}.</p>
                 {settled.kind === 'refund' && settled.refundId && (
                   <p>
                     {refundStatusLabel(settled.refundStatus)} · reference{' '}
@@ -564,8 +564,8 @@ export function FlightChangeDrawer({
                   Pay the fare difference to confirm
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {formatMoney(intent.deltaMinor, 'USD')} due · new total{' '}
-                  {formatMoney(intent.newTotalMinor ?? booking.totalMinor, 'USD')}. Seats are held
+                  {formatMoney(intent.deltaMinor, PLATFORM_CURRENCY)} due · new total{' '}
+                  {formatMoney(intent.newTotalMinor ?? booking.totalMinor, PLATFORM_CURRENCY)}. Seats are held
                   until {formatBookingTimestamp(intent.expiresAt)}.
                 </p>
                 <InlinePaymentForm

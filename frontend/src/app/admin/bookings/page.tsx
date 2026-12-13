@@ -13,7 +13,7 @@ import {
 import { serverApiFetch } from '@/lib/api/server';
 import type { PagedResponse } from '@/lib/api/types';
 import { formatInTimeZone } from '@/lib/format/dates';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { requireAdmin } from '@/features/admin/server-auth';
 import { ServerFilterForm } from '@/features/admin/server-filter-form';
 import { ServerPagination } from '@/features/admin/server-pagination';
@@ -41,7 +41,7 @@ const FILTER_FIELDS = [
     label: 'Status',
     type: 'select' as const,
     options: [
-      { value: 'pending_payment', label: 'Pending payment' },
+      { value: 'pending_payment', label: 'Pending Payment' },
       { value: 'confirmed', label: 'Confirmed' },
       { value: 'completed', label: 'Completed' },
       { value: 'expired', label: 'Expired' },
@@ -149,7 +149,7 @@ export default async function AdminBookingsPage({
                   {bookingDates(row)}
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap font-mono tabular-nums">
-                  {formatMoney(row.totalMinor, 'USD')}
+                  {formatMoney(row.totalMinor, PLATFORM_CURRENCY)}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-xs capitalize">
                   {row.status.replace('_', ' ')}

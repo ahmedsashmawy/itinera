@@ -1,7 +1,7 @@
 'use client';
 
 import { CheckCircleIcon } from '@phosphor-icons/react';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { KiboChoicebox } from '@/components/kibo/choicebox';
@@ -42,7 +42,7 @@ export function FlightReviewCard({
         ? `Only ${cabin.available} seat${cabin.available === 1 ? '' : 's'} left`
         : `${cabin.available} seat${cabin.available === 1 ? '' : 's'} left`,
     description: `${cabin.freeBags} free bag${cabin.freeBags === 1 ? '' : 's'} · up to ${cabin.maxBagKg} kg each`,
-    meta: formatMoney(cabin.priceMinor, 'USD'),
+    meta: formatMoney(cabin.priceMinor, PLATFORM_CURRENCY),
     disabled: disabled || cabin.available < seatsNeeded,
   }));
 
@@ -57,7 +57,7 @@ export function FlightReviewCard({
     >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Badge variant="outline" className="uppercase tracking-wide">
+          <Badge variant="outline">
             {legLabel}
           </Badge>
           {selected && (

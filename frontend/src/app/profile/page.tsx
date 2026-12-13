@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { serverApiFetch } from '@/lib/api/server';
 import type { CurrencyRow, PagedResponse, UserProfile } from '@/lib/api/types';
+import { PLATFORM_CURRENCY } from '@/lib/format/money';
 import { ProfilePanel } from '@/features/auth/profile-panel';
 
 export const dynamic = 'force-dynamic';
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 
 async function loadAllCurrencies(): Promise<CurrencyRow[]> {
   const first = await serverApiFetch<PagedResponse<CurrencyRow>>('/api/reference/currencies?page=1');
-  if (!first.ok || !first.data) return [{ code: 'USD', exponent: 2 }];
+  if (!first.ok || !first.data) return [{ code: PLATFORM_CURRENCY, exponent: 2 }];
 
   const totalPages = first.data.meta.totalPages;
   if (totalPages <= 1) return first.data.data;

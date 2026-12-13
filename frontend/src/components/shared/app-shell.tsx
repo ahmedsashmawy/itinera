@@ -9,6 +9,7 @@ import {
   BriefcaseIcon,
   MonitorIcon,
   MoonIcon,
+  QuestionIcon,
   ShieldIcon,
   SignOutIcon,
   SunIcon,
@@ -106,7 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="relative size-9 min-[375px]:size-10 before:absolute before:-inset-1 before:content-['']"
+                    className="relative size-11 before:absolute before:-inset-1 before:content-['']"
                     aria-label="Open menu"
                     {...menuTriggerProps}
                   >
@@ -122,6 +123,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </SheetTrigger>
                 <SheetContent
                   side="left"
+                  aria-modal="true"
                   onOpenAutoFocus={(event) => {
                     event.preventDefault();
                     firstMobileLinkRef.current?.focus();
@@ -191,7 +193,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               'rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
                               isActive(roleWorkspace.href)
                                 ? 'bg-primary text-primary-foreground'
-                                : 'text-accent hover:bg-surface-subtle',
+                                : 'text-accent-strong hover:bg-surface-subtle',
                             )}
                           >
                             {roleWorkspace.label}
@@ -201,12 +203,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     )}
                     {!user && !isLoading && (
                       <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
-                        <Button asChild variant="outline" size="sm">
+                        <Button asChild variant="outline" size="sm" className="min-h-11">
                           <Link href="/login" onClick={() => setMobileOpen(false)}>
                             Sign in
                           </Link>
                         </Button>
-                        <Button asChild variant="accent" size="sm">
+                        <Button asChild variant="accent" size="sm" className="min-h-11">
                           <Link href="/register" onClick={() => setMobileOpen(false)}>
                             Create account
                           </Link>
@@ -214,6 +216,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </div>
                     )}
                     <div className="mt-auto border-t border-border pt-4">
+                      <Link
+                        href="/help"
+                        onClick={() => setMobileOpen(false)}
+                        className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-foreground hover:text-primary"
+                      >
+                        <QuestionIcon aria-hidden="true" className="size-4" />
+                        Help
+                      </Link>
                       <p className="mb-2 text-xs font-medium text-muted-foreground">Appearance</p>
                       <div className="grid grid-cols-3 gap-1.5">
                         {(
@@ -232,7 +242,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               size="sm"
                               aria-pressed={active}
                               onClick={() => setMode(id)}
-                              className="h-10 gap-1.5 px-2 text-xs"
+                              className="min-h-11 gap-1.5 px-2 text-xs"
                             >
                               <Icon aria-hidden="true" weight={active ? 'fill' : 'regular'} className="size-3.5" />
                               {label}
@@ -287,11 +297,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {/* Named by its content (WCAG 2.5.3): the visible name, then a
                         screen-reader suffix. Below `sm` only the avatar shows, so the
                         name stays in the accessible tree as sr-only text. */}
-                    <Button variant="ghost" className="flex h-10 items-center gap-2 rounded-full pl-1.5 pr-3">
+                    <Button variant="ghost" className="flex min-h-11 items-center gap-2 rounded-full pl-1.5 pr-3">
                       <Avatar aria-hidden="true" className="size-7">
                         <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
                       </Avatar>
-                      <span className="hidden max-w-[120px] truncate text-sm font-medium sm:inline">
+                      <span className="hidden max-w-[120px] truncate text-sm font-medium sm:inline lg:max-w-[180px]">
                         {user.name}
                       </span>
                       <span className="sr-only sm:hidden">{user.name}</span>
@@ -384,14 +394,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Skeleton className="h-8 w-[108px] rounded-md sm:w-[196px]" aria-hidden="true" />
                 ) : (
                   <>
-                    <Button asChild variant="ghost" size="sm" className="hidden px-2.5 sm:inline-flex sm:px-3">
+                    <Button asChild variant="ghost" size="sm" className="hidden min-h-11 px-2.5 sm:inline-flex sm:px-3">
                       <Link href="/login">Sign in</Link>
                     </Button>
                     <Button
                       asChild
                       variant={isActive('/register') ? 'secondary' : 'outline'}
                       size="sm"
-                      className="px-2.5 sm:px-3"
+                      className="min-h-11 px-2.5 sm:px-3"
                     >
                       <Link
                         href="/register"
@@ -421,23 +431,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
-            <Link href="/flights" className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8">
+            <Link href="/flights" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Search Flights
             </Link>
-            <Link href="/hotels" className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8">
+            <Link href="/hotels" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Find Hotels
             </Link>
             <Link
               href="/itineraries/explore"
-              className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8"
+              className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground"
             >
               Explore Itineraries
             </Link>
-            <Link href="/blog" className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8">
+            <Link href="/blog" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Stories
             </Link>
-            <Link href="/profile" className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8">
+            <Link href="/profile" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Profile
+            </Link>
+            <Link href="/help" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
+              Help
             </Link>
           </div>
         </div>

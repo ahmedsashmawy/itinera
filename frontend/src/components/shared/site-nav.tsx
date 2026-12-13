@@ -210,7 +210,10 @@ export function SiteNav({ pathname }: { pathname: string | null }) {
 function MegaPanel({ section }: { section: NavSection }) {
   return (
     <div className="mx-auto grid max-w-[1200px] grid-cols-[1fr_1fr_1fr_minmax(0,18rem)] gap-6 px-4 py-6 sm:px-6 lg:px-8">
-      <ul className="col-span-3 grid grid-cols-3 gap-2">
+      <ul
+        className="col-span-3 grid gap-2"
+        style={{ gridTemplateColumns: `repeat(${section.links.length}, minmax(0, 1fr))` }}
+      >
         {section.links.map((link) => (
           <li key={`${link.href}-${link.title}`}>
             <NavigationMenu.Link asChild>

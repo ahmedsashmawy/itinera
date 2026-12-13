@@ -13,9 +13,6 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: fileURLToPath(new URL('.', import.meta.url)),
   },
-  images: {
-    unoptimized: true,
-  },
   async rewrites() {
     return [
       {

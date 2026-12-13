@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { ClockCountdownIcon, WarningCircleIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
+import { PLATFORM_CURRENCY } from '@/lib/format/money';
 import { Button } from '@/components/ui/button';
 import { AnimatedCountdown, AnimatedMoney } from '@/components/shared/motion-primitives';
 
@@ -30,7 +31,7 @@ export interface HoldCountdownBannerProps {
 export function HoldCountdownBanner({
   holdExpiresAt,
   totalMinor,
-  currency = 'USD',
+  currency = PLATFORM_CURRENCY,
   recoveryHref,
   onExpired,
   className,
@@ -47,6 +48,17 @@ export function HoldCountdownBanner({
 
   const expired = remaining <= 0;
 
+  // Only announce state changes and thresholds. The visible digits tick every
+  // second and must live outside any live region, or screen readers repeat the
+  // whole banner 60 times a minute.
+  const announcement = expired
+    ? 'Hold expired. The seats were released.'
+    : remaining <= 60
+      ? 'Less than one minute remaining to complete passenger details.'
+      : remaining <= 300
+        ? '5 minutes remaining to complete passenger details.'
+        : '';
+
   React.useEffect(() => {
     if (expired && !notifiedRef.current) {
       notifiedRef.current = true;
@@ -56,7 +68,6 @@ export function HoldCountdownBanner({
 
   return (
     <section
-      aria-live="polite"
       className={cn(
         'flex min-w-0 flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between',
         expired
@@ -65,6 +76,9 @@ export function HoldCountdownBanner({
         className,
       )}
     >
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
       <div className="flex items-start gap-3">
         {expired ? (
           <WarningCircleIcon aria-hidden="true" weight="fill" className="mt-0.5 size-5 shrink-0 text-status-danger" />

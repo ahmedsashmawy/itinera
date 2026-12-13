@@ -74,6 +74,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${schibsted.variable} ${onest.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >

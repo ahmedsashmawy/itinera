@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useEffect, useRef, useState, useId, useMemo } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate, AnimatePresence } from "motion/react";
+import { m, useAnimate, AnimatePresence } from "motion/react";
 
 export interface HeartIconProps extends AnimatedIconProps {
   /** Optional controlled liked state. If provided, heart fills and stays filled when true. */
@@ -49,6 +49,8 @@ export const HeartIcon = forwardRef<AnimatedIconHandle, HeartIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void _cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
@@ -97,7 +99,6 @@ export const HeartIcon = forwardRef<AnimatedIconHandle, HeartIconProps>(
       }));
 
       return { miniHearts: hearts, sparkles: spks };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [burstKey, miniHeartSize]);
 
     const liquidColor = originalColor ? "#F43F5E" : color;
@@ -260,19 +261,19 @@ export const HeartIcon = forwardRef<AnimatedIconHandle, HeartIconProps>(
             {burstKey > 0 && (
               <>
                 {/* Expanding Luminous Ripple Halo */}
-                <motion.span
+                <m.span
                   key={`halo-${burstKey}`}
                   initial={{ scale: 0.5, opacity: 0.85 }}
                   animate={{ scale: 1.85, opacity: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
-                  className="absolute rounded-full border border-rose-500/60 pointer-events-none"
+                  className="absolute rounded-full border border-destructive/60 pointer-events-none"
                   style={{ width: baseSize, height: baseSize }}
                 />
 
                 {/* Floating Instagram Vector Mini Hearts */}
                 {miniHearts.map((p) => (
-                  <motion.span
+                  <m.span
                     key={`mini-${burstKey}-${p.id}`}
                     initial={{ opacity: 0, x: 0, y: 0, scale: 0, rotate: 0 }}
                     animate={{
@@ -301,12 +302,12 @@ export const HeartIcon = forwardRef<AnimatedIconHandle, HeartIconProps>(
                       <path d={HEART_PATH} />
                       </g>
                     </svg>
-                  </motion.span>
+                  </m.span>
                 ))}
 
                 {/* Sparkle Micro-Dots */}
                 {sparkles.map((sp) => (
-                  <motion.span
+                  <m.span
                     key={`spk-${burstKey}-${sp.id}`}
                     initial={{ opacity: 0, x: 0, y: 0, scale: 0 }}
                     animate={{
@@ -321,7 +322,7 @@ export const HeartIcon = forwardRef<AnimatedIconHandle, HeartIconProps>(
                       ease: "easeOut",
                       delay: sp.delay,
                     }}
-                    className="absolute size-1 rounded-full bg-rose-300 pointer-events-none shadow-[0_0_6px_#fb7185]"
+                    className="absolute size-1 rounded-full bg-destructive pointer-events-none shadow-[0_0_6px_var(--destructive)]"
                   />
                 ))}
               </>
@@ -330,7 +331,7 @@ export const HeartIcon = forwardRef<AnimatedIconHandle, HeartIconProps>(
         </span>
 
         {/* Crisp Vector Main Heart with Fluid Surge */}
-        <motion.svg
+        <m.svg
           ref={scope}
           xmlns="http://www.w3.org/2000/svg"
           width={size}
@@ -360,7 +361,7 @@ export const HeartIcon = forwardRef<AnimatedIconHandle, HeartIconProps>(
 
           {/* Hydrodynamic Liquid Wave Fill inside Heart Contour */}
           <g clipPath={`url(#${clipId})`}>
-            <motion.path
+            <m.path
               className="heart-water"
               d="M 0 3 C 4 0.5, 8 5.5, 12 3 C 16 0.5, 20 5.5, 24 3 C 28 0.5, 32 5.5, 36 3 C 40 0.5, 44 5.5, 48 3 L 48 32 L 0 32 Z"
               fill={liquidColor}
@@ -372,7 +373,7 @@ export const HeartIcon = forwardRef<AnimatedIconHandle, HeartIconProps>(
           {/* Crisp Vector Heart Stroke */}
           <path d={HEART_PATH} />
           </g>
-        </motion.svg>
+        </m.svg>
       </span>
     );
   },

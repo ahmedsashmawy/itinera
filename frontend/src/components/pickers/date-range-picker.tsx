@@ -39,6 +39,7 @@ export interface DateRangePickerProps {
   /** Hotels count nights, trips count days (a day count includes the last day). */
   nightsLabel?: 'nights' | 'days';
   invalid?: boolean;
+  describedBy?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -148,6 +149,7 @@ export function DateRangePicker({
   onOpenChange,
   nightsLabel = 'nights',
   invalid = false,
+  describedBy,
   disabled = false,
   className,
 }: DateRangePickerProps) {
@@ -213,11 +215,13 @@ export function DateRangePicker({
           icon={<CalendarBlankIcon />}
           appearance={appearance}
           invalid={invalid}
+          describedBy={describedBy}
           disabled={disabled}
           className={className}
         />
       }
       title={label}
+      initialFocusSelector="[data-selected='true'] button:not([disabled]), [data-today='true'] button:not([disabled])"
       className="w-[min(44rem,calc(100vw-2rem))]"
       footer={
         <>

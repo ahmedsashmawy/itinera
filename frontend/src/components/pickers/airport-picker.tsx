@@ -159,6 +159,7 @@ export interface AirportPickerProps {
   /** IATA code to hide (e.g. the other end of the route). */
   exclude?: string;
   invalid?: boolean;
+  describedBy?: string;
   disabled?: boolean;
   id?: string;
   className?: string;
@@ -181,6 +182,7 @@ export function AirportPicker({
   onOpenChange,
   exclude,
   invalid,
+  describedBy,
   disabled,
   id,
   className,
@@ -427,6 +429,7 @@ export function AirportPicker({
           placeholder={placeholder}
           appearance={appearance}
           invalid={invalid}
+          describedBy={describedBy}
           disabled={disabled}
           className={className}
           icon={direction === 'to' ? <AirplaneLandingIcon /> : <AirplaneTakeoffIcon />}

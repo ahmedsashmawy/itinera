@@ -34,6 +34,7 @@ Status (booking states, occupancy): `status-confirmed`, `status-pending`, `statu
 - One accent action per view. If two things are orange, one of them is wrong.
 - Orange text only via `text-accent-strong`; `text-accent` is for icons and strokes on light backgrounds.
 - Theme preference lives in the `itinera-theme` cookie (`light | dark | system`), never `localStorage` (`ACC-19`).
+- **Stripe Elements exception:** `features/payments/stripe-payment-form.tsx` carries resolved hex fallbacks because Stripe's iframe cannot read `var(...)`. Every value is read from the live CSS token first (`cssVar('--token', fallback)`), so the literals are a pre-hydration fallback, not a second source of truth. If a token changes, update both the CSS token and this fallback.
 
 ## 2. Type
 
@@ -51,7 +52,7 @@ The wordmark is set in Figtree 700 (logo only; never use Figtree in the UI).
 
 - **Container:** `max-w-[1200px]` content with `px-4 sm:px-6 lg:px-8`. Wide surfaces (results with filters) may use 1280.
 - **Rhythm:** 4 px base. Section gap 64 (desktop) / 40 (mobile); block gap 24; inside a card 16; inside a control 8–12.
-- **Radii:** `rounded-md` 8 (buttons, chips), `rounded-lg` 12 (inputs, picker fields), `rounded-xl` 16 (cards, popovers, sheets), `rounded-full` (avatars, steppers). Nothing else.
+- **Radii:** `rounded-md` 8 (buttons, chips), `rounded-lg` 12 (inputs, picker fields), `rounded-xl` 16 (cards, popovers, sheets), `rounded-2xl` 20 (major panels, hero surfaces), `rounded-full` (avatars, steppers). Nothing else.
 - **Elevation:** `shadow-card` resting, `shadow-lift` hover (pointer devices only), `shadow-pop` popovers and the search bar, `shadow-dock` sticky bars.
 - **Touch:** every target ≥ 44×44 on touch; 40 minimum visible height on desktop controls.
 - **Breakpoints verified:** 390, 768, 1280. Phones get bottom sheets; ≥ 640 gets popovers.

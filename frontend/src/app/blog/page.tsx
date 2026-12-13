@@ -48,7 +48,7 @@ export default async function BlogPage({ searchParams }: PageProps<'/blog'>) {
           <Input id="story-tag" name="tag" list="story-tags" defaultValue={tag} maxLength={30} placeholder="Any tag" />
           <datalist id="story-tags">{tags.data?.data.map((item) => <option key={item.tag} value={item.tag} />)}</datalist>
         </div>
-        <Button type="submit"><MagnifyingGlassIcon aria-hidden />Search</Button>
+        <Button type="submit" variant="accent"><MagnifyingGlassIcon aria-hidden />Search</Button>
         {(q || tag) && <Button asChild variant="ghost"><Link href="/blog">Clear filters</Link></Button>}
       </form>
       {!!tags.data?.data.length && (

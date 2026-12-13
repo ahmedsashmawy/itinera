@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { CitySelect } from '@/components/shared/reference-selects';
 import { FieldError } from '@/components/shared/field-error';
-import { SortableList } from '@/components/shared/sortable-list';
+import { SortableList, arrayMove, type SortableReorderEvent } from '@/components/shared/sortable-list';
 import type { AirportRow, CityRow, CountryRow, CurrencyRow } from '@/lib/api/types';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -52,10 +52,19 @@ import { EditorDayCard } from './editor-day-card';
 import { EditorTransportPanel } from './editor-transport-panel';
 import { FlightFinder } from './flight-finder';
 import { HotelFinder } from './hotel-finder';
-import { ItineraryMetaForm } from './itinerary-meta-form';
+import { ItineraryMetaForm, UNSAVED_ITINERARY_MESSAGE } from './itinerary-meta-form';
 import { LinkedBookingsPanel } from './linked-bookings-panel';
 
 export const MAX_DAYS = 60;
+
+/** One toast per handled conflict, regardless of which mutation triggered it. */
+export const VERSION_CONFLICT_MESSAGE =
+  'This itinerary changed in another tab. The latest version was loaded — please review your edits.';
+const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please sign in again.';
+
+type MutationOutcome =
+  | { ok: true; itinerary: Itinerary }
+  | { ok: false; reason: 'unauthorized' | 'conflict' };
 
 /**
  * ITN-01 / 05 / 07 / 08 / 10 / 14 / 16 / 25 / 26: the single client island the
@@ -79,15 +88,63 @@ export function ItineraryEditor({
   const router = useRouter();
   const { redirectToLogin } = useAuth();
   const [itinerary, setItinerary] = React.useState(initialItinerary);
-  const [busy, setBusy] = React.useState(false);
+  const [inFlight, setInFlight] = React.useState<ReadonlySet<string>>(() => new Set<string>());
   const [newDayCity, setNewDayCity] = React.useState(
     initialItinerary.days.at(-1)?.cityId ?? '',
   );
   const [addingDay, setAddingDay] = React.useState(false);
   const [newDayError, setNewDayError] = React.useState<string | null>(null);
   const [switchingCurrency, setSwitchingCurrency] = React.useState(false);
+  const [detailsDirty, setDetailsDirty] = React.useState(false);
 
   const effectiveNewDayCity = newDayCity || itinerary.days.at(-1)?.cityId || '';
+
+  // ITN-01: the details form owns RHF's dirty state. Guard every exit that can
+  // leave it behind — reload, and any in-app link (header Back, form Cancel, nav).
+  React.useEffect(() => {
+    if (!detailsDirty) return;
+    // Full navigations (reload, external link) cannot be intercepted in-app.
+    // Modern browsers replace this text with their own generic prompt; keep the
+    // same sentence for engines that honour it and treat the native dialog as
+    // the deliberate fallback to the in-app confirm used for internal links.
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = UNSAVED_ITINERARY_MESSAGE;
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [detailsDirty]);
+
+  React.useEffect(() => {
+    if (!detailsDirty) return;
+    const handleClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const anchor = event.target instanceof Element ? event.target.closest('a') : null;
+      if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      const destination = new URL(anchor.href, window.location.href);
+      if (
+        destination.origin !== window.location.origin ||
+        destination.pathname === window.location.pathname
+      ) {
+        return;
+      }
+      if (!window.confirm(UNSAVED_ITINERARY_MESSAGE)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    document.addEventListener('click', handleClick, true);
+    return () => document.removeEventListener('click', handleClick, true);
+  }, [detailsDirty]);
 
   const cityName = React.useCallback(
     (cityId: string) => cityNameFor(cities, cityId),
@@ -100,39 +157,84 @@ export function ItineraryEditor({
     return fresh;
   }, [itinerary._id]);
 
+  const startAction = React.useCallback((key: string) => {
+    setInFlight((current) => {
+      if (current.has(key)) return current;
+      const next = new Set(current);
+      next.add(key);
+      return next;
+    });
+  }, []);
+
+  const finishAction = React.useCallback((key: string) => {
+    setInFlight((current) => {
+      if (!current.has(key)) return current;
+      const next = new Set(current);
+      next.delete(key);
+      return next;
+    });
+  }, []);
+
+  /** True only for controls that belong to an action currently in flight. */
+  const isBusy = React.useCallback(
+    (keyPrefix: string) => [...inFlight].some((key) => key.startsWith(keyPrefix)),
+    [inFlight],
+  );
+
+  const requireSuccess = React.useCallback((outcome: MutationOutcome): Itinerary => {
+    if (outcome.ok) return outcome.itinerary;
+    // Handled paths are resolved, never re-thrown as a generic error, so the
+    // clear message below is the only toast a conflict produces.
+    if (outcome.reason === 'conflict') throw new Error(VERSION_CONFLICT_MESSAGE);
+    throw new Error(SESSION_EXPIRED_MESSAGE);
+  }, []);
+
   const runMutation = React.useCallback(
-    async (mutation: () => Promise<Itinerary>) => {
-      setBusy(true);
+    async (mutation: () => Promise<Itinerary>, key: string): Promise<MutationOutcome> => {
+      startAction(key);
       try {
         const updated = await mutation();
         setItinerary(updated);
-        return updated;
+        return { ok: true, itinerary: updated };
       } catch (error) {
         if (error instanceof ApiRequestError && error.status === 401) {
           redirectToLogin();
-          return null;
+          return { ok: false, reason: 'unauthorized' };
         }
         if (error instanceof ApiRequestError && error.code === 'VERSION_CONFLICT') {
-          toast.error('This itinerary changed in another tab. Loading the latest version.');
           try {
             await refresh();
           } catch {
             router.refresh();
           }
-          return null;
+          return { ok: false, reason: 'conflict' };
         }
         throw error;
       } finally {
-        setBusy(false);
+        finishAction(key);
       }
     },
-    [redirectToLogin, refresh, router],
+    [finishAction, redirectToLogin, refresh, router, startAction],
+  );
+
+  /** Adapter for child components whose handlers are typed `Promise<void>`. */
+  const runVoidMutation = React.useCallback(
+    async (mutation: () => Promise<Itinerary>, key: string): Promise<void> => {
+      requireSuccess(await runMutation(mutation, key));
+    },
+    [requireSuccess, runMutation],
   );
 
   const saveDetails = async (values: ItineraryMetaValues) => {
-    const updated = await runMutation(() => updateItinerary(itinerary._id, values));
-    if (!updated) return;
-    toast.success('Itinerary details saved');
+    try {
+      requireSuccess(await runMutation(() => updateItinerary(itinerary._id, values), 'details'));
+      toast.success('Itinerary details saved');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save the itinerary details.');
+      // The form owns the dirty flag: a rejected save must keep it set so the
+      // unsaved-changes guard survives a failed request.
+      throw error;
+    }
   };
 
   const addDayWithCity = async () => {
@@ -145,10 +247,7 @@ export function ItineraryEditor({
     if (itinerary.days.length >= MAX_DAYS) return;
     setAddingDay(true);
     try {
-      const updated = await runMutation(() =>
-        addDay(itinerary._id, { cityId: effectiveNewDayCity }),
-      );
-      if (!updated) return;
+      requireSuccess(await runMutation(() => addDay(itinerary._id, { cityId: effectiveNewDayCity }), 'add-day'));
       toast.success('Day added');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not add the day.');
@@ -157,21 +256,53 @@ export function ItineraryEditor({
     }
   };
 
-  const handleReorder = async (event: { activeId: string; newOrder: number }) => {
-    if (event.newOrder === itinerary.days.find((day) => day._id === event.activeId)?.order) {
+  const handleReorder = async (event: SortableReorderEvent) => {
+    const currentDays = [...itinerary.days].sort((a, b) => a.order - b.order);
+    const activeDay = currentDays.find((day) => day._id === event.activeId);
+    if (!activeDay || activeDay.order === event.newOrder) return;
+    const fromIndex = currentDays.findIndex((day) => day._id === event.activeId);
+    const toIndex = event.newOrder - 1;
+    if (fromIndex === -1 || toIndex < 0 || toIndex >= currentDays.length || fromIndex === toIndex) {
       return;
     }
+    const snapshot = itinerary;
+
+    // Reorder locally first so the list responds immediately; the server
+    // response replaces it on success and the snapshot restores it on failure.
+    setItinerary((current) => {
+      const days = [...current.days].sort((a, b) => a.order - b.order);
+      const from = days.findIndex((day) => day._id === event.activeId);
+      const to = event.newOrder - 1;
+      if (from === -1 || to < 0 || to >= days.length || from === to) return current;
+      return {
+        ...current,
+        days: arrayMove(days, from, to).map((day, index) => ({ ...day, order: index + 1 })),
+      };
+    });
+
     try {
-      const updated = await runMutation(() =>
-        reorderDays(itinerary._id, {
-          dayId: event.activeId,
-          newOrder: event.newOrder,
-          version: itinerary.version,
-        }),
+      const outcome = await runMutation(
+        () =>
+          reorderDays(itinerary._id, {
+            dayId: event.activeId,
+            newOrder: event.newOrder,
+            version: itinerary.version,
+          }),
+        `reorder:${event.activeId}`,
       );
-      if (!updated) return;
-      toast.success('Days reordered');
+      if (outcome.ok) {
+        toast.success('Days reordered');
+        return;
+      }
+      if (outcome.reason === 'conflict') {
+        // refresh() already installed the fresh server state; rolling back
+        // would replace it with the stale snapshot.
+        toast.error(VERSION_CONFLICT_MESSAGE);
+        return;
+      }
+      setItinerary(snapshot); // 401: leave with the pre-reorder order intact.
     } catch (error) {
+      setItinerary(snapshot); // Roll back only genuine failures.
       toast.error(error instanceof Error ? error.message : 'Could not reorder the days.');
     }
   };
@@ -267,6 +398,7 @@ export function ItineraryEditor({
           }}
           onSubmit={saveDetails}
           onCancelHref={`/itineraries/${itinerary._id}`}
+          onDirtyChange={setDetailsDirty}
         />
       </section>
 
@@ -292,7 +424,6 @@ export function ItineraryEditor({
               onReorder={(event) => void handleReorder(event)}
               getItemLabel={(item) => `day ${item.day.order}`}
               listAriaLabel="Itinerary days"
-              disabled={busy}
               renderItem={(item, context) => (
                 <EditorDayCard
                   day={item.day}
@@ -301,57 +432,71 @@ export function ItineraryEditor({
                   cityName={cityName}
                   controls={context.controls}
                   isDragging={context.isDragging}
-                  busy={busy}
+                  busy={isBusy(`day:${item.day._id}:`)}
                   onSaveDay={(input: DayInput) =>
-                    runMutation(() => updateDay(itinerary._id, item.day._id, input)).then(
-                      (result) => {
-                        if (!result) throw new Error('The day could not be saved.');
-                      },
+                    runVoidMutation(
+                      () => updateDay(itinerary._id, item.day._id, input),
+                      `day:${item.day._id}:save`,
                     )
                   }
                   onDeleteDay={() =>
-                    runMutation(() => deleteDay(itinerary._id, item.day._id)).then((result) => {
-                      if (!result) throw new Error('The day could not be deleted.');
-                    })
+                    runVoidMutation(
+                      () => deleteDay(itinerary._id, item.day._id),
+                      `day:${item.day._id}:delete`,
+                    )
                   }
                   onAddActivity={(input: ActivityInput) =>
-                    runMutation(() => addActivity(itinerary._id, item.day._id, input)).then(
-                      (result) => {
-                        if (!result) throw new Error('The activity could not be added.');
-                      },
+                    runVoidMutation(
+                      () => addActivity(itinerary._id, item.day._id, input),
+                      `day:${item.day._id}:activity:add`,
                     )
                   }
                   onUpdateActivity={(activityId: string, input: Partial<ActivityInput>) =>
-                    runMutation(() => updateActivity(activityId, input)).then((result) => {
-                      if (!result) throw new Error('The activity could not be saved.');
-                    })
+                    runVoidMutation(
+                      () => updateActivity(activityId, input),
+                      `day:${item.day._id}:activity:${activityId}:update`,
+                    )
                   }
                   onDeleteActivity={(activityId: string) =>
-                    runMutation(() => deleteActivity(activityId)).then((result) => {
-                      if (!result) throw new Error('The activity could not be deleted.');
-                    })
+                    runVoidMutation(
+                      () => deleteActivity(activityId),
+                      `day:${item.day._id}:activity:${activityId}:delete`,
+                    )
                   }
                   onUploadImage={patchActivityImages}
                   onDeleteImage={async (activityId: string, imageId: string) => {
-                    const response = await removeActivityImage(activityId, imageId);
-                    patchActivityImages(activityId, response.images);
+                    const key = `day:${item.day._id}:activity:${activityId}:image-delete`;
+                    startAction(key);
+                    try {
+                      const response = await removeActivityImage(activityId, imageId);
+                      patchActivityImages(activityId, response.images);
+                    } catch (error) {
+                      if (error instanceof ApiRequestError && error.status === 401) {
+                        redirectToLogin();
+                        throw new Error(SESSION_EXPIRED_MESSAGE);
+                      }
+                      throw error;
+                    } finally {
+                      finishAction(key);
+                    }
                   }}
                   onAddBudget={(input: BudgetInput) =>
-                    runMutation(() => addBudget(itinerary._id, item.day._id, input)).then(
-                      (result) => {
-                        if (!result) throw new Error('The budget line could not be added.');
-                      },
+                    runVoidMutation(
+                      () => addBudget(itinerary._id, item.day._id, input),
+                      `day:${item.day._id}:budget:add`,
                     )
                   }
                   onUpdateBudget={(budgetId: string, input: BudgetInput) =>
-                    runMutation(() => updateBudget(budgetId, input)).then((result) => {
-                      if (!result) throw new Error('The budget line could not be saved.');
-                    })
+                    runVoidMutation(
+                      () => updateBudget(budgetId, input),
+                      `day:${item.day._id}:budget:${budgetId}:update`,
+                    )
                   }
                   onDeleteBudget={(budgetId: string) =>
-                    runMutation(() => deleteBudget(budgetId)).then((result) => {
-                      if (!result) throw new Error('The budget line could not be deleted.');
-                    })
+                    runVoidMutation(
+                      () => deleteBudget(budgetId),
+                      `day:${item.day._id}:budget:${budgetId}:delete`,
+                    )
                   }
                 />
               )}
@@ -370,14 +515,14 @@ export function ItineraryEditor({
                 initialCities={cities}
                 ariaLabel="City for the new day"
                 className="w-full"
-                disabled={busy || addingDay || itinerary.days.length >= MAX_DAYS}
+                disabled={addingDay || itinerary.days.length >= MAX_DAYS}
               />
               <FieldError id="new-day-city-error" message={newDayError} />
             </div>
             <Button
               type="button"
               onClick={addDayWithCity}
-              disabled={busy || addingDay || itinerary.days.length >= MAX_DAYS}
+              disabled={addingDay || itinerary.days.length >= MAX_DAYS}
             >
               <PlusIcon data-icon="inline-start" aria-hidden="true" />
               {addingDay ? 'Adding…' : 'Add day'}
@@ -406,22 +551,19 @@ export function ItineraryEditor({
         days={sortedDays}
         cities={cities}
         currencies={currencies}
-        busy={busy}
+        busy={isBusy('transport:')}
         cityName={cityName}
         onAdd={(input: TransportCostInput) =>
-          runMutation(() => addTransportCost(itinerary._id, input)).then((result) => {
-            if (!result) throw new Error('The transport cost could not be added.');
-          })
+          runVoidMutation(() => addTransportCost(itinerary._id, input), 'transport:add')
         }
         onUpdate={(transportId: string, input: TransportCostInput) =>
-          runMutation(() => updateTransportCost(transportId, input)).then((result) => {
-            if (!result) throw new Error('The transport cost could not be saved.');
-          })
+          runVoidMutation(
+            () => updateTransportCost(transportId, input),
+            `transport:${transportId}:update`,
+          )
         }
         onDelete={(transportId: string) =>
-          runMutation(() => deleteTransportCost(transportId)).then((result) => {
-            if (!result) throw new Error('The transport cost could not be deleted.');
-          })
+          runVoidMutation(() => deleteTransportCost(transportId), `transport:${transportId}:delete`)
         }
       />
 

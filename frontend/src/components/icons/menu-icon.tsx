@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 export type MenuIconProps = AnimatedIconProps;
 
@@ -22,9 +22,11 @@ export const MenuIcon = forwardRef<AnimatedIconHandle, MenuIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; they have no visual role here.
+    void originalColor;
+    void _cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
-    const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
     const [scope, animate] = useAnimate();
 
     const start = useCallback(async () => {
@@ -35,7 +37,7 @@ export const MenuIcon = forwardRef<AnimatedIconHandle, MenuIconProps>(
       animate(".menu-line-mid", { opacity: 0, x: -6 }, { duration: 0.2, ease: "easeOut" });
       // Bottom line moves up & rotates -45deg
       animate(".menu-line-bot", { y: -6, rotate: -45 }, { duration: 0.3, ease: "easeInOut" });
-    }, [animate]);
+    }, [animate, scope]);
 
     const stop = useCallback(async () => {
       if (!scope.current) return;
@@ -44,7 +46,7 @@ export const MenuIcon = forwardRef<AnimatedIconHandle, MenuIconProps>(
       animate(".menu-line-mid", { opacity: 1, x: 0 }, { duration: 0.25, ease: "easeIn" });
       animate(".menu-line-bot", { y: 0, rotate: 0 }, { duration: 0.25, ease: "easeInOut" });
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -63,7 +65,7 @@ export const MenuIcon = forwardRef<AnimatedIconHandle, MenuIconProps>(
     }, [trigger, start, stop]);
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -85,7 +87,7 @@ export const MenuIcon = forwardRef<AnimatedIconHandle, MenuIconProps>(
         {...props}
       >
         <g opacity={isLightTone ? 0.28 : undefined}>
-        <motion.line
+        <m.line
           className="menu-line-top"
           x1="4"
           x2="20"
@@ -93,14 +95,14 @@ export const MenuIcon = forwardRef<AnimatedIconHandle, MenuIconProps>(
           y2="6"
           style={{ transformBox: "view-box", originX: "12px", originY: "6px" }}
         />
-        <motion.line
+        <m.line
           className="menu-line-mid"
           x1="4"
           x2="20"
           y1="12"
           y2="12"
         />
-        <motion.line
+        <m.line
           className="menu-line-bot"
           x1="4"
           x2="20"
@@ -109,7 +111,7 @@ export const MenuIcon = forwardRef<AnimatedIconHandle, MenuIconProps>(
           style={{ transformBox: "view-box", originX: "12px", originY: "18px" }}
         />
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

@@ -106,8 +106,8 @@ describe('TravellersPicker', () => {
 
     const increase = screen.getByRole('button', { name: 'Increase Adults' });
     expect(increase).toBeDisabled();
-    expect(increase).toHaveAttribute('title', 'Up to 9 seats per booking');
-    expect(screen.getByText('Up to 9 seats per booking')).toBeInTheDocument();
+    expect(increase).toHaveAttribute('title', 'Maximum 9 seats per booking');
+    expect(screen.getByText('Maximum 9 seats per booking')).toBeInTheDocument();
   });
 
   it('calls onChange when a cabin card is selected', () => {

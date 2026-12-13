@@ -4,8 +4,10 @@ import * as React from 'react';
 import {
   flexRender,
   getCoreRowModel,
+  getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type SortingState,
 } from '@tanstack/react-table';
 import {
   Table,
@@ -22,6 +24,8 @@ export interface KiboDataTableProps<TData, TValue> {
   data: TData[];
   emptyTitle?: string;
   emptyDescription?: string;
+  /** Server-paginated tables must disable client sorting, which only reorders the page. */
+  sortable?: boolean;
 }
 
 export function KiboDataTable<TData, TValue>({
@@ -29,12 +33,18 @@ export function KiboDataTable<TData, TValue>({
   data,
   emptyTitle = 'Nothing here yet',
   emptyDescription = 'No records matched the current filters.',
+  sortable = true,
 }: KiboDataTableProps<TData, TValue>) {
+  const [sorting, setSorting] = React.useState<SortingState>([]);
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Table v8 API
   const table = useReactTable({
     data,
     columns,
+    state: { sorting },
+    onSortingChange: setSorting,
+    enableSorting: sortable,
     getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
   });
 
   if (data.length === 0) {
@@ -46,13 +56,34 @@ export function KiboDataTable<TData, TValue>({
       <TableHeader>
         {table.getHeaderGroups().map((headerGroup) => (
           <TableRow key={headerGroup.id}>
-            {headerGroup.headers.map((header) => (
-              <TableHead key={header.id}>
-                {header.isPlaceholder
-                  ? null
-                  : flexRender(header.column.columnDef.header, header.getContext())}
-              </TableHead>
-            ))}
+            {headerGroup.headers.map((header) => {
+              const canSort = header.column.getCanSort();
+              const sorted = header.column.getIsSorted();
+              const ariaSort =
+                sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none';
+              const headerContent = header.isPlaceholder
+                ? null
+                : flexRender(header.column.columnDef.header, header.getContext());
+
+              return (
+                <TableHead key={header.id} aria-sort={canSort ? ariaSort : undefined}>
+                  {canSort && !header.isPlaceholder ? (
+                    <button
+                      type="button"
+                      onClick={header.column.getToggleSortingHandler()}
+                      className="-mx-2 inline-flex min-h-11 items-center gap-1 rounded-xs px-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      {headerContent}
+                      <span aria-hidden="true" className="text-muted-foreground">
+                        {sorted === 'asc' ? '↑' : sorted === 'desc' ? '↓' : '↕'}
+                      </span>
+                    </button>
+                  ) : (
+                    headerContent
+                  )}
+                </TableHead>
+              );
+            })}
           </TableRow>
         ))}
       </TableHeader>

@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 export type EyeIconProps = AnimatedIconProps;
 
@@ -22,6 +22,8 @@ export const EyeIcon = forwardRef<AnimatedIconHandle, EyeIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void _cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
@@ -59,7 +61,7 @@ export const EyeIcon = forwardRef<AnimatedIconHandle, EyeIconProps>(
           ease: "easeInOut",
         },
       );
-    }, [animate]);
+    }, [animate, scope]);
 
     const stop = useCallback(() => {
       if (!scope.current) return;
@@ -67,7 +69,7 @@ export const EyeIcon = forwardRef<AnimatedIconHandle, EyeIconProps>(
        animate(".eye-contour", { scaleY: 1 }, { type: "spring", stiffness: 300, damping: 24 });
       animate(".eye-pupil", { scale: 1, x: 0 }, { type: "spring", stiffness: 300, damping: 24 });
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -86,7 +88,7 @@ export const EyeIcon = forwardRef<AnimatedIconHandle, EyeIconProps>(
     }, [trigger, start, stop]);
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -109,7 +111,7 @@ export const EyeIcon = forwardRef<AnimatedIconHandle, EyeIconProps>(
       >
         <g opacity={isLightTone ? 0.28 : undefined}>
         {/* Outer Eyelid Shape */}
-        <motion.path
+        <m.path
           className="eye-contour"
           d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"
           fill={isFilled ? color : "none"}
@@ -120,7 +122,7 @@ export const EyeIcon = forwardRef<AnimatedIconHandle, EyeIconProps>(
         />
 
         {/* Dynamic Pupil - Dark in light state, cutout in solid dark */}
-        <motion.circle
+        <m.circle
           className="eye-pupil"
           cx="12"
           cy="12"
@@ -132,7 +134,7 @@ export const EyeIcon = forwardRef<AnimatedIconHandle, EyeIconProps>(
           style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
         />
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

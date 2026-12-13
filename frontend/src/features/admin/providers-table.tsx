@@ -190,6 +190,7 @@ export function ProvidersTable({ rows, meta }: ProvidersTableProps) {
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
           <KiboDataTable
+            sortable={false}
             columns={columns}
             data={rows}
             emptyTitle="No providers found"

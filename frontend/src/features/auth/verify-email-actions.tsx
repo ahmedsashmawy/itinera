@@ -66,7 +66,7 @@ export function VerifyEmailActions({ verified }: { verified: boolean }) {
             id="verify-resend-email"
             type="email"
             autoComplete="email"
-            placeholder="nour@example.com"
+            placeholder="you@example.com"
             value={effectiveEmail}
             onChange={(e) => {
               setEmailInput(e.target.value);

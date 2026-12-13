@@ -9,14 +9,14 @@ import type { CheckoutBooking, CheckoutPolicies } from './checkout-types';
 
 export function BookingSummary({
   booking,
-  bookingId,
   seconds,
 }: {
   booking: CheckoutBooking;
-  bookingId: string;
   seconds: number | null;
 }) {
-  const reference = booking.reference || bookingId;
+  const reference = booking.reference;
+  const stale =
+    booking.status === 'expired' || (seconds === 0 && booking.status === 'pending_payment');
   return (
     <section
       aria-label="Booking summary"
@@ -28,10 +28,18 @@ export function BookingSummary({
           status={seconds === 0 && booking.status === 'pending_payment' ? 'expired' : booking.status}
         />
       </div>
-      <div className="my-4 flex flex-wrap items-center gap-2">
-        <span className="break-all font-mono text-xs text-muted-foreground">{reference}</span>
-        <CopyButton value={reference} size="sm" variant="ghost" ariaLabel="Copy booking reference" />
-      </div>
+      {reference ? (
+        <div className="my-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            Booking reference <span className="font-mono text-foreground">{reference}</span>
+          </span>
+          <CopyButton value={reference} size="sm" variant="ghost" ariaLabel="Copy booking reference" />
+        </div>
+      ) : (
+        <p className="my-4 text-sm text-muted-foreground">
+          A booking reference is issued once payment succeeds.
+        </p>
+      )}
       {'segments' in booking ? (
         <>
           <ul className="divide-y divide-border border-y border-border">
@@ -109,8 +117,12 @@ export function BookingSummary({
           </ul>
         </div>
       )}
-      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-4">
-        <span className="text-sm font-semibold">Total (USD)</span>
+      <div
+        className={`mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-4 ${stale ? 'opacity-60' : ''}`}
+      >
+        <span className="text-sm font-semibold">
+          {stale ? 'Previous total — no longer held' : 'Total (USD)'}
+        </span>
         <span aria-label={formatMoney(booking.totalMinor, 'USD')}>
           <AnimatedMoney amountMinor={booking.totalMinor} currency="USD" className="text-xl" />
         </span>

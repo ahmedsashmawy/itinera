@@ -40,7 +40,7 @@ export function PostList({ posts }: { posts: PostSummary[] }) {
                 {tag && (
                   <Link
                     href={`/tags/${encodeURIComponent(tag)}`}
-                    className="absolute left-3 top-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center rounded-full border border-border bg-card/95 px-2.5 py-0.5 text-xs font-medium text-primary backdrop-blur transition-colors hover:bg-surface-subtle"
+                    className="absolute left-3 top-3 z-10 inline-flex min-h-6 max-w-[calc(100%-1.5rem)] items-center rounded-full border border-border bg-card/95 px-2.5 py-1 text-xs font-medium text-primary backdrop-blur transition-colors before:absolute before:-inset-2.5 before:content-[''] hover:bg-surface-subtle"
                   >
                     <span className="truncate">#{tag}</span>
                   </Link>
@@ -65,14 +65,14 @@ export function PostList({ posts }: { posts: PostSummary[] }) {
                 <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border pt-3 text-xs text-muted-foreground">
                   <span className="flex min-w-0 items-center gap-2">
                     <Avatar aria-hidden="true" className="size-6">
-                      <AvatarFallback className="text-[0.625rem]">
+                      <AvatarFallback className="text-xs">
                         {initialsOf(post.author.name)}
                       </AvatarFallback>
                     </Avatar>
                     {linkedAuthor ? (
                       <Link
                         href={`/authors/${encodeURIComponent(post.author.id!)}`}
-                        className="relative z-10 min-w-0 truncate font-medium text-primary hover:underline"
+                        className="relative z-10 inline-flex min-h-6 min-w-0 items-center truncate font-medium text-primary hover:underline"
                       >
                         {post.author.name}
                       </Link>

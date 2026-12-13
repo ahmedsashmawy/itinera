@@ -18,14 +18,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { CurrencySelect } from '@/components/shared/reference-selects';
 import type { CurrencyRow } from '@/lib/api/types';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
-import { currencyExponent } from '@/lib/format/money';
+import { currencyExponent, PLATFORM_CURRENCY } from '@/lib/format/money';
 import type { Activity } from '../types';
 import { activitySchema, type ActivityValues } from '../editor-validation';
 
 /** Minor units back to the major-unit string the form edits. */
 function costToInput(activity?: Activity | null): string {
   if (!activity || activity.costMinor === undefined) return '';
-  const exponent = currencyExponent(activity.currency ?? 'USD');
+  const exponent = currencyExponent(activity.currency ?? PLATFORM_CURRENCY);
   const major = activity.costMinor / 10 ** exponent;
   return Number.isInteger(major) ? String(major) : major.toFixed(exponent);
 }

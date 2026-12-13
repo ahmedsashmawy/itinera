@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 export type CompassIconProps = AnimatedIconProps;
 
@@ -22,6 +22,8 @@ export const CompassIcon = forwardRef<AnimatedIconHandle, CompassIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; it has no visual role here.
+    void _cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
     const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
@@ -60,7 +62,7 @@ export const CompassIcon = forwardRef<AnimatedIconHandle, CompassIconProps>(
           ease: [0.25, 1, 0.5, 1],
         },
       );
-    }, [animate]);
+    }, [animate, scope]);
 
     const stop = useCallback(() => {
       if (!scope.current) return;
@@ -68,7 +70,7 @@ export const CompassIcon = forwardRef<AnimatedIconHandle, CompassIconProps>(
        animate(".compass-dial", { scale: 1 }, { type: "spring", stiffness: 300, damping: 24 });
       animate(".compass-needle", { rotate: 0 }, { type: "spring", stiffness: 300, damping: 24 });
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -87,7 +89,7 @@ export const CompassIcon = forwardRef<AnimatedIconHandle, CompassIconProps>(
     }, [trigger, start, stop]);
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -110,7 +112,7 @@ export const CompassIcon = forwardRef<AnimatedIconHandle, CompassIconProps>(
       >
         <g opacity={isLightTone ? 0.28 : undefined}>
         {/* Outer Dial Circle */}
-        <motion.circle
+        <m.circle
           className="compass-dial"
           cx="12"
           cy="12"
@@ -123,7 +125,7 @@ export const CompassIcon = forwardRef<AnimatedIconHandle, CompassIconProps>(
         />
 
         {/* Magnetic Needle Diamond - Dark in light state, cutout in dark state */}
-        <motion.polygon
+        <m.polygon
           className="compass-needle"
           points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"
           fill={isLight ? color : isSolidDark ? needleColor : "none"}
@@ -133,7 +135,7 @@ export const CompassIcon = forwardRef<AnimatedIconHandle, CompassIconProps>(
           style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
         />
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

@@ -54,6 +54,8 @@ export interface SnapIconHoverContainerProps {
   iconClassName?: string;
   iconWrapperClassName?: string;
   className?: string;
+  /** Render as `li` when the container is a direct child of a semantic list. */
+  as?: 'div' | 'li';
   children: React.ReactNode;
 }
 
@@ -68,13 +70,14 @@ export function SnapIconHoverContainer({
   iconClassName = 'size-5',
   iconWrapperClassName = 'flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-primary',
   className,
+  as: Tag = 'div',
   children,
 }: SnapIconHoverContainerProps) {
   const { ref, triggerProps } = useIconTrigger();
   const Icon = SNAP_ICONS[iconName];
 
   return (
-    <div className={className} {...triggerProps}>
+    <Tag className={className} {...triggerProps}>
       <div className={iconWrapperClassName}>
         <Icon
           ref={ref}
@@ -86,7 +89,7 @@ export function SnapIconHoverContainer({
         />
       </div>
       {children}
-    </div>
+    </Tag>
   );
 }
 

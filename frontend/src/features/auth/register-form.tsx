@@ -125,8 +125,9 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
             <Label htmlFor="register-name">Full name</Label>
             <Input
               id="register-name"
+              className="min-h-11"
               autoComplete="name"
-              placeholder="Nour Hassan"
+              placeholder="Alex Morgan"
               aria-invalid={Boolean(form.formState.errors.name)}
               aria-describedby={form.formState.errors.name ? 'register-name-error' : undefined}
               {...form.register('name')}
@@ -142,9 +143,10 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
             <Label htmlFor="register-email">Email</Label>
             <Input
               id="register-email"
+              className="min-h-11"
               type="email"
               autoComplete="email"
-              placeholder="nour@example.com"
+              placeholder="you@example.com"
               aria-invalid={Boolean(form.formState.errors.email)}
               aria-describedby={form.formState.errors.email ? 'register-email-error' : undefined}
               {...form.register('email')}
@@ -160,6 +162,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
             <Label htmlFor="register-password">Password</Label>
             <PasswordInput
               id="register-password"
+              className="min-h-11"
               autoComplete="new-password"
               aria-invalid={Boolean(form.formState.errors.password)}
               aria-describedby={
@@ -180,7 +183,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
           </div>
 
           <div className="flex flex-col gap-1.5 pt-1">
-            <div className="flex items-start gap-2.5">
+            <div className="flex items-center gap-2.5">
               <Controller
                 control={form.control}
                 name="consentAccepted"
@@ -195,7 +198,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
                     aria-describedby={
                       form.formState.errors.consentAccepted ? 'register-consent-error' : undefined
                     }
-                    className="-ml-1 -mt-0.5"
+                    className="size-11 -ml-1 -mt-0.5"
                   />
                 )}
               />
@@ -204,9 +207,26 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
                 htmlFor="register-consent"
                 className="text-xs font-normal leading-relaxed text-muted-foreground"
               >
-                I agree to the Itinera Terms of Service and Privacy Policy for booking and account processing.
+                I agree to the Itinera terms for booking and account processing.
               </Label>
             </div>
+            <p className="pl-[3.25rem] text-xs text-muted-foreground sm:pl-8">
+                Read the{" "}
+                <Link
+                  href="/terms"
+                  className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  Terms of Service
+                </Link>{" "}
+                and the{" "}
+                <Link
+                  href="/privacy"
+                  className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  Privacy Policy
+                </Link>
+                .
+              </p>
             {form.formState.errors.consentAccepted && (
               <p id="register-consent-error" className="text-xs text-status-danger">
                 {form.formState.errors.consentAccepted.message}
@@ -214,7 +234,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
             )}
           </div>
 
-          <Button type="submit" variant="accent" disabled={form.formState.isSubmitting} className="mt-1 w-full">
+          <Button type="submit" variant="accent" disabled={form.formState.isSubmitting} className="mt-1 min-h-11 w-full">
             {form.formState.isSubmitting ? 'Creating account…' : 'Create account'}
           </Button>
         </CardContent>
@@ -223,7 +243,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
         <span>Already have an account?</span>
         <Link
           href={nextUrl ? `/login?next=${encodeURIComponent(nextUrl)}` : '/login'}
-          className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline-offset-4 hover:underline"
         >
           Sign in
         </Link>

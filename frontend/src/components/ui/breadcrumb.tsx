@@ -33,7 +33,10 @@ export const BreadcrumbLink = React.forwardRef<HTMLAnchorElement, BreadcrumbLink
     return (
       <Comp
         ref={ref}
-        className={cn('transition-colors hover:text-foreground', className)}
+        className={cn(
+          'inline-flex min-h-11 min-w-11 items-center transition-colors hover:text-foreground',
+          className,
+        )}
         {...props}
       />
     );

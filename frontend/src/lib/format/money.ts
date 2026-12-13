@@ -1,3 +1,6 @@
+/** Single currency used by platform prices, payments and refunds (PAY-04). */
+export const PLATFORM_CURRENCY = 'USD';
+
 /**
  * PAY-04 / ITN-18: Integer minor-unit currency formatting.
  * JPY carries exponent 0; standard ISO currencies carry exponent 2.
@@ -42,10 +45,10 @@ export function currencyExponent(currency: string): number {
 
 export function formatMoney(
   amountMinor: number,
-  currency = 'USD',
+  currency = PLATFORM_CURRENCY,
   locale = 'en-US',
 ): string {
-  const code = currency.trim().toUpperCase() || 'USD';
+  const code = currency.trim().toUpperCase() || PLATFORM_CURRENCY;
   const exponent = currencyExponent(code);
   const divisor = 10 ** exponent;
   const majorValue = amountMinor / divisor;
@@ -58,7 +61,7 @@ export function formatMoney(
   }).format(majorValue);
 }
 
-export function toMinorUnits(majorAmount: number, currency = 'USD'): number {
+export function toMinorUnits(majorAmount: number, currency = PLATFORM_CURRENCY): number {
   const exponent = currencyExponent(currency);
   return Math.round(majorAmount * 10 ** exponent);
 }

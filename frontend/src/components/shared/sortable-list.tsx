@@ -104,10 +104,15 @@ function SortableRow<T extends { id: string }>({
         type="button"
         variant="ghost"
         size="icon"
-        className="relative size-9 before:absolute before:-inset-1 before:content-['']"
-        disabled={disabled || index === 0}
+        className="relative size-9 aria-disabled:pointer-events-none aria-disabled:opacity-45 before:absolute before:-inset-1 before:content-['']"
+        // Keep the focused button focusable while a mutation is in flight.
+        // Toggling the native `disabled` attribute would drop focus to <body>.
+        aria-disabled={disabled || index === 0}
         aria-label={`Move ${label} up`}
-        onClick={() => onMoveStep(-1)}
+        onClick={() => {
+          if (disabled || index === 0) return;
+          onMoveStep(-1);
+        }}
       >
         <ArrowUpIcon aria-hidden="true" className="size-4" />
       </Button>
@@ -115,10 +120,13 @@ function SortableRow<T extends { id: string }>({
         type="button"
         variant="ghost"
         size="icon"
-        className="relative size-9 before:absolute before:-inset-1 before:content-['']"
-        disabled={disabled || index === total - 1}
+        className="relative size-9 aria-disabled:pointer-events-none aria-disabled:opacity-45 before:absolute before:-inset-1 before:content-['']"
+        aria-disabled={disabled || index === total - 1}
         aria-label={`Move ${label} down`}
-        onClick={() => onMoveStep(1)}
+        onClick={() => {
+          if (disabled || index === total - 1) return;
+          onMoveStep(1);
+        }}
       >
         <ArrowDownIcon aria-hidden="true" className="size-4" />
       </Button>

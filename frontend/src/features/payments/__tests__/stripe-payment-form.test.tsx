@@ -12,11 +12,29 @@ import { StripePaymentForm } from "../stripe-payment-form";
 
 const stripe = vi.hoisted(() => ({ confirmPayment: vi.fn() }));
 const elements = vi.hoisted(() => ({}));
+const captured = vi.hoisted(() => ({
+  appearance: undefined as Record<string, unknown> | undefined,
+}));
+const theme = vi.hoisted(() => ({
+  resolvedTheme: "light" as "light" | "dark",
+}));
 vi.mock("../stripe-client", () => ({
   getStripePromise: () => Promise.resolve(stripe),
 }));
+vi.mock("@/lib/theme/theme-context", () => ({
+  useTheme: () => ({ resolvedTheme: theme.resolvedTheme, mode: theme.resolvedTheme, setMode: vi.fn() }),
+}));
 vi.mock("@stripe/react-stripe-js", () => ({
-  Elements: ({ children }: { children: ReactNode }) => children,
+  Elements: ({
+    children,
+    options,
+  }: {
+    children: ReactNode;
+    options?: { appearance?: Record<string, unknown> };
+  }) => {
+    captured.appearance = options?.appearance;
+    return children;
+  },
   PaymentElement: ({ onReady }: { onReady: () => void }) => (
     <button onClick={onReady} type="button">
       Mount test card field
@@ -47,6 +65,8 @@ async function submit() {
 describe("Stripe confirmation", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    captured.appearance = undefined;
+    theme.resolvedTheme = "light";
     window.history.replaceState(null, "", "/checkout/flight/booking-1");
   });
   afterEach(cleanup);
@@ -106,5 +126,68 @@ describe("Stripe confirmation", () => {
     expect(callbacks.onSubmitted).toHaveBeenCalledOnce();
     expect(callbacks.onDeclined).not.toHaveBeenCalled();
     expect(stripe.confirmPayment).toHaveBeenCalledOnce();
+  });
+
+  it("maps the light design tokens into the Stripe appearance", async () => {
+    render(
+      <StripePaymentForm
+        bookingType="flight"
+        bookingId="booking-1"
+        paymentId="payment-1"
+        clientSecret="placeholder"
+        {...callbacks}
+      />,
+    );
+    await screen.findByRole("button", { name: "Pay now" });
+    expect(captured.appearance).toEqual(
+      expect.objectContaining({ theme: "stripe", labels: "floating" }),
+    );
+    expect(captured.appearance?.variables).toEqual(
+      expect.objectContaining({
+        colorPrimary: "#1e3a8a",
+        accessibleColorOnColorPrimary: "#ffffff",
+        colorBackground: "#ffffff",
+        colorText: "#0f172a",
+        colorTextSecondary: "#475569",
+        colorDanger: "#b91c1c",
+        colorSuccess: "#166534",
+        colorWarning: "#92400e",
+        fontSizeBase: "16px",
+        spacingUnit: "4px",
+        borderRadius: "8px",
+      }),
+    );
+    expect(captured.appearance?.variables).toHaveProperty(
+      "fontFamily",
+      expect.stringContaining("system-ui"),
+    );
+  });
+
+  it("maps the dark design tokens into the Stripe appearance", async () => {
+    theme.resolvedTheme = "dark";
+    render(
+      <StripePaymentForm
+        bookingType="hotel"
+        bookingId="booking-2"
+        paymentId="payment-2"
+        clientSecret="placeholder-dark"
+        {...callbacks}
+      />,
+    );
+    await screen.findByRole("button", { name: "Pay now" });
+    expect(captured.appearance).toEqual(
+      expect.objectContaining({ theme: "night", labels: "floating" }),
+    );
+    expect(captured.appearance?.variables).toEqual(
+      expect.objectContaining({
+        colorPrimary: "#60a5fa",
+        accessibleColorOnColorPrimary: "#0f172a",
+        colorBackground: "#111827",
+        colorText: "#f8fafc",
+        colorDanger: "#f87171",
+        colorSuccess: "#4ade80",
+        colorWarning: "#fcd34d",
+      }),
+    );
   });
 });

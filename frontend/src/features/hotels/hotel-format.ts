@@ -1,8 +1,8 @@
 import type { KiboGalleryImage } from '@/components/kibo/image-zoom';
 import type { CancellationTier, HotelView } from './hotel-types';
 
-/** Hotel prices, payments and refunds are all in the single platform currency (PRODUCT.md). */
-export const PLATFORM_CURRENCY = 'USD';
+/** Re-exported from the canonical money helper so hotel code has one source of truth. */
+export { PLATFORM_CURRENCY } from '@/lib/format/money';
 
 /** HTL-02 / HTL-08: the backend rejects stays and status windows longer than this. */
 export const MAX_STAY_NIGHTS = 92;

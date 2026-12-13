@@ -10,6 +10,7 @@ import {
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
+import { PLATFORM_CURRENCY } from '@/lib/format/money';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { AnimatedMoney } from '@/components/shared/motion-primitives';
@@ -336,9 +337,9 @@ export function FlightBookWizard({
             <div className="flex flex-col">
               <span className="text-xs text-muted-foreground">Estimated fare total</span>
               <span className="font-mono text-2xl font-semibold tabular-nums text-foreground">
-                <AnimatedMoney amountMinor={estimatedTotalMinor} currency="USD" />
+                <AnimatedMoney amountMinor={estimatedTotalMinor} currency={PLATFORM_CURRENCY} />
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Extra baggage is added with the passenger details.
               </span>
             </div>

@@ -249,7 +249,7 @@ export function OccupancyGrid({ page, from, to, today }: OccupancyGridProps) {
                     )}
                   >
                     <span className="block font-mono tabular-nums">{shortDateLabel(date)}</span>
-                    <span className="block text-[0.6875rem] font-normal">
+                    <span className="block text-xs font-normal">
                       {weekdayLabel(date)}
                       {date === today ? ' · today' : ''}
                     </span>

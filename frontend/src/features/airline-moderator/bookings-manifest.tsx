@@ -155,7 +155,7 @@ export function BookingsManifest({ flight, initialBookings }: BookingsManifestPr
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-xs uppercase tracking-wide text-muted-foreground">Departs</span>
+            <span className="text-xs font-medium text-muted-foreground">Departs</span>
             <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
               {formatInTimeZone(flight.departureUtc, flight.departureAirport.timeZone, 'date')}{' '}
               {formatInTimeZone(flight.departureUtc, flight.departureAirport.timeZone, 'time')}
@@ -165,7 +165,7 @@ export function BookingsManifest({ flight, initialBookings }: BookingsManifestPr
             </span>
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-xs uppercase tracking-wide text-muted-foreground">Arrives</span>
+            <span className="text-xs font-medium text-muted-foreground">Arrives</span>
             <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
               {formatInTimeZone(flight.arrivalUtc, flight.arrivalAirport.timeZone, 'date')}{' '}
               {formatInTimeZone(flight.arrivalUtc, flight.arrivalAirport.timeZone, 'time')}
@@ -175,13 +175,13 @@ export function BookingsManifest({ flight, initialBookings }: BookingsManifestPr
             </span>
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-xs uppercase tracking-wide text-muted-foreground">Duration</span>
+            <span className="text-xs font-medium text-muted-foreground">Duration</span>
             <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
               {formatDuration(flight.durationMin)}
             </span>
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-xs uppercase tracking-wide text-muted-foreground">Bookings</span>
+            <span className="text-xs font-medium text-muted-foreground">Bookings</span>
             <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
               {meta?.total ?? 0}
             </span>

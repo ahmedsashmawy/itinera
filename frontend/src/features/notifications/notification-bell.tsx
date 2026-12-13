@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { ArrowRightIcon, CheckIcon } from '@phosphor-icons/react';
 import { BellIcon } from '@/components/icons/bell-icon';
 import { useIconTrigger } from '@/components/icons/use-icon-trigger';
@@ -140,7 +140,7 @@ export function NotificationBell() {
           variant="ghost"
           size="icon"
           aria-label={ariaLabel}
-          className="relative size-9"
+          className="relative size-11"
           {...bellTriggerProps}
         >
           <BellIcon
@@ -155,7 +155,7 @@ export function NotificationBell() {
           {unreadCount > 0 ? (
             <span
               aria-hidden="true"
-              className="absolute right-0.5 top-0.5 flex size-4 min-w-4 items-center justify-center rounded-full bg-accent px-0.5 text-[10px] font-semibold leading-none text-accent-foreground tabular-nums"
+              className="absolute right-0.5 top-0.5 flex size-4 min-w-4 items-center justify-center rounded-full bg-accent px-0.5 text-xs font-semibold leading-none text-accent-foreground tabular-nums"
             >
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
@@ -195,7 +195,7 @@ export function NotificationBell() {
           <ul className="max-h-80 divide-y divide-border overflow-y-auto">
             <AnimatePresence mode="popLayout" initial={false}>
               {unreadRows.map((row) => (
-                <motion.li
+                <m.li
                   key={row._id}
                   layout
                   initial={{ opacity: 0, y: -4 }}
@@ -221,14 +221,14 @@ export function NotificationBell() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-8 shrink-0"
+                    className="size-11 shrink-0"
                     disabled={markRead.isPending}
                     aria-label={`Mark ${NOTIFICATION_LABELS[row.type]} as read`}
                     onClick={() => markRead.mutate(row._id)}
                   >
                     <CheckIcon aria-hidden="true" className="size-4" />
                   </Button>
-                </motion.li>
+                </m.li>
               ))}
             </AnimatePresence>
           </ul>

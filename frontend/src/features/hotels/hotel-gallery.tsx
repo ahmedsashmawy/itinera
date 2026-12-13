@@ -71,6 +71,7 @@ export function HotelGallery({ hotelName, images }: HotelGalleryProps) {
         alt={hero.alt}
         images={images}
         initialIndex={0}
+        priority
         className="aspect-[16/10] sm:aspect-[21/9]"
       />
     );
@@ -90,6 +91,7 @@ export function HotelGallery({ hotelName, images }: HotelGalleryProps) {
                   alt={image.alt}
                   images={images}
                   initialIndex={index}
+                  priority={index === 0}
                   className="aspect-[16/10]"
                 />
               </CarouselItem>
@@ -105,6 +107,7 @@ export function HotelGallery({ hotelName, images }: HotelGalleryProps) {
           alt={hero.alt}
           images={images}
           initialIndex={0}
+          priority
           className="col-span-2 row-span-2 aspect-auto h-full"
         />
         {thumbs.map((image, index) => (

@@ -7,7 +7,7 @@ import {
   ShieldCheckIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/lib/utils';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -155,7 +155,7 @@ function CabinRow({ flightId, cabin, bookable }: CabinRowProps) {
         <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end sm:text-right">
           <div className="flex flex-col">
             <span className="font-mono text-xl font-semibold tabular-nums text-foreground sm:text-2xl">
-              {formatMoney(cabin.priceMinor, 'USD')}
+              {formatMoney(cabin.priceMinor, PLATFORM_CURRENCY)}
             </span>
             <span className="text-xs text-muted-foreground">per traveler</span>
           </div>
@@ -163,7 +163,7 @@ function CabinRow({ flightId, cabin, bookable }: CabinRowProps) {
             <Button asChild>
               <Link
                 href={`/flights/book?flightId=${flightId}&cabinId=${cabin.id}`}
-                aria-label={`Select ${label} on this flight`}
+                aria-label={`Select cabin: ${label}`}
               >
                 Select cabin
                 <ArrowRightIcon aria-hidden="true" />
@@ -228,7 +228,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
       <header className="flex flex-col gap-5 border-b border-border pb-6 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            <span className="font-mono text-xs font-medium text-muted-foreground">
               {airline.code} · {flight.flightNumber}
             </span>
             <Badge variant={status.variant}>{status.label}</Badge>
@@ -345,7 +345,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
                         Extra bag
                       </dt>
                       <dd className="text-right font-mono font-semibold tabular-nums text-foreground">
-                        {formatMoney(baggagePolicy.extraBagPriceMinor, 'USD')}
+                        {formatMoney(baggagePolicy.extraBagPriceMinor, PLATFORM_CURRENCY)}
                       </dd>
                     </div>
                     <div className="flex items-start justify-between gap-3">

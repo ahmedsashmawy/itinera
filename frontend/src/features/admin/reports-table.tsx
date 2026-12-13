@@ -227,6 +227,7 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
           <KiboDataTable
+            sortable={false}
             columns={columns}
             data={rows}
             emptyTitle={status === 'open' ? 'No open reports' : `No ${status} reports`}

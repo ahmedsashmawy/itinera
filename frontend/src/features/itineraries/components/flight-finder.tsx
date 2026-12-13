@@ -20,7 +20,7 @@ import {
 import { EmptyState } from '@/components/shared/empty-state';
 import { FieldError } from '@/components/shared/field-error';
 import type { AirportRow } from '@/lib/api/types';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { getItineraryFlights } from '../api';
 import type { ItineraryFlightsView, SearchFlight } from '../types';
 
@@ -82,7 +82,7 @@ function FlightRow({ flight, cabinClass }: { flight: SearchFlight; cabinClass: s
       <div className="flex flex-wrap items-center gap-2">
         {price !== undefined && (
           <span className="font-mono text-sm tabular-nums text-foreground">
-            {formatMoney(price, 'USD')}
+            {formatMoney(price, PLATFORM_CURRENCY)}
           </span>
         )}
         <Button asChild variant="outline" size="sm">

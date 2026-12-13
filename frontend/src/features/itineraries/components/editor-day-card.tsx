@@ -28,7 +28,7 @@ import { CitySelect, CurrencySelect } from '@/components/shared/reference-select
 import { KiboImageZoom, type KiboGalleryImage } from '@/components/kibo/image-zoom';
 import { ImageUploadField } from '@/features/media/image-upload-field';
 import type { CityRow, CurrencyRow } from '@/lib/api/types';
-import { formatMoney, toMinorUnits } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY, toMinorUnits } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { formatCalendarDate } from '../dates';
 import type { Activity, ActivityInput, BudgetInput, BudgetEntry, ItineraryDay } from '../types';
@@ -145,7 +145,7 @@ export function EditorDayCard({
   } | null>(null);
   const [budgetCategory, setBudgetCategory] = React.useState<string>('food');
   const [budgetAmount, setBudgetAmount] = React.useState('');
-  const [budgetCurrency, setBudgetCurrency] = React.useState('USD');
+  const [budgetCurrency, setBudgetCurrency] = React.useState(PLATFORM_CURRENCY);
   const [savingBudget, setSavingBudget] = React.useState(false);
   const [budgetErrors, setBudgetErrors] = React.useState<
     FieldMessages<'category' | 'amount' | 'currency'>

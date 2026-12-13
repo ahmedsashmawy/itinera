@@ -128,6 +128,7 @@ export function DatePicker({
           />
         }
         title={label}
+        initialFocusSelector="[data-selected='true'] button:not([disabled]), [data-today='true'] button:not([disabled])"
         className="w-[min(21rem,calc(100vw-2rem))]"
         footer={
           value ? (

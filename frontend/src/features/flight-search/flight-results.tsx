@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRightIcon, TicketIcon } from '@phosphor-icons/react';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/empty-state';
@@ -13,7 +13,7 @@ import { AnimatedMoney, StaggerItem, StaggerList } from '@/components/shared/mot
 import { formatCalendarDate } from './calendar';
 import { FlightOptionCard } from './flight-option-card';
 import { cabinClassLabel } from './labels';
-import { buildBookHref, buildSearchQuery } from './params';
+import { buildBookHref, buildSearchQuery, resultsHref } from './params';
 import type {
   FlightSearchInput,
   FlightSearchMeta,
@@ -126,7 +126,7 @@ export function FlightResults({
             title="No outbound flights found"
             description="No scheduled flight on this date has enough seats for your party. Try another date, cabin or price range."
             actionLabel="Edit search"
-            actionHref="/flights"
+            actionHref={resultsHref(input)}
             headingAs="h3"
           />
         ) : (
@@ -180,7 +180,7 @@ export function FlightResults({
               title="No return flights found"
               description="No scheduled return flight on this date has enough seats. Try another return date."
               actionLabel="Edit search"
-              actionHref="/flights"
+              actionHref={resultsHref(input)}
               headingAs="h3"
             />
           ) : (
@@ -240,7 +240,7 @@ export function FlightResults({
                 </span>
                 <span className="block text-xs text-muted-foreground">
                   {cabinClassLabel(outboundSelection.cabin.cabinClass)} ·{' '}
-                  {formatMoney(outboundSelection.cabin.priceMinor, 'USD')} per adult
+                  {formatMoney(outboundSelection.cabin.priceMinor, PLATFORM_CURRENCY)} per adult
                 </span>
               </dd>
             </div>
@@ -255,7 +255,7 @@ export function FlightResults({
                       </span>
                       <span className="block text-xs text-muted-foreground">
                         {cabinClassLabel(returnSelection.cabin.cabinClass)} ·{' '}
-                        {formatMoney(returnSelection.cabin.priceMinor, 'USD')} per adult
+                        {formatMoney(returnSelection.cabin.priceMinor, PLATFORM_CURRENCY)} per adult
                       </span>
                     </>
                   ) : (
@@ -274,10 +274,10 @@ export function FlightResults({
               {estimatedTotal === null ? (
                 '—'
               ) : (
-                <AnimatedMoney amountMinor={estimatedTotal} currency="USD" />
+                <AnimatedMoney amountMinor={estimatedTotal} currency={PLATFORM_CURRENCY} />
               )}
             </span>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Fare only · baggage added after seats are held
             </span>
           </div>

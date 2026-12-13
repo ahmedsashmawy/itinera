@@ -264,7 +264,7 @@ export function SeatMapPicker({
         </p>
       </div>
 
-      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-muted-foreground" aria-label="Seat map legend">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground" aria-label="Seat map legend">
         <li className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className={cn('size-3 rounded border', SEAT_STYLES.available)} />
           Available
@@ -345,7 +345,7 @@ export function SeatMapPicker({
                     aria-pressed={isSelected}
                     onClick={() => assign.mutate(seat.seatNo)}
                     className={cn(
-                      'flex h-9 min-w-0 items-center justify-center rounded-md border font-mono text-[11px] tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none',
+                      'flex h-9 min-w-0 items-center justify-center rounded-md border font-mono text-xs tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none',
                       isOccupied
                         ? SEAT_STYLES.occupied
                         : isSelected

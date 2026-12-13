@@ -2,7 +2,7 @@
 
 import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
 import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { m, useAnimate } from "motion/react";
 
 export type ShareIconProps = AnimatedIconProps;
 
@@ -22,9 +22,11 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
     },
     ref,
   ) => {
+    // Accepted for API parity and stripped from `...props`; they have no visual role here.
+    void originalColor;
+    void _cutoutColor;
     // Light is the solid artwork in one soft tone, with no outline.
     const isLightTone = filledProp === "light";
-    const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
     const [scope, animate] = useAnimate();
 
     const start = useCallback(() => {
@@ -106,7 +108,7 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
           ease: [0.22, 1, 0.36, 1],
         },
       );
-    }, [animate]);
+    }, [animate, scope]);
 
     const stop = useCallback(() => {
       if (!scope.current) return;
@@ -122,7 +124,7 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
         { duration: 0.15, ease: "easeOut" },
       );
       } catch {}
-    }, [animate]);
+    }, [animate, scope]);
 
     useImperativeHandle(ref, () => ({
       startAnimation: start,
@@ -141,7 +143,7 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
     }, [trigger, start, stop]);
 
     return (
-      <motion.svg
+      <m.svg
         ref={scope}
         xmlns="http://www.w3.org/2000/svg"
         width={size}
@@ -167,7 +169,7 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
         <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
 
         {/* Travelling Signal Packets along the exact link vectors */}
-        <motion.circle
+        <m.circle
           className="share-packet-top"
           cx="8.59"
           cy="10.49"
@@ -180,7 +182,7 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
             transformBox: "view-box",
           }}
         />
-        <motion.circle
+        <m.circle
           className="share-packet-bottom"
           cx="8.59"
           cy="13.51"
@@ -195,7 +197,7 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
         />
 
         {/* Central Source Hub Node */}
-        <motion.circle
+        <m.circle
           className="share-hub"
           cx="6"
           cy="12"
@@ -209,7 +211,7 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
         />
 
         {/* Receiver Node Top */}
-        <motion.circle
+        <m.circle
           className="share-node-top"
           cx="18"
           cy="5"
@@ -223,7 +225,7 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
         />
 
         {/* Receiver Node Bottom */}
-        <motion.circle
+        <m.circle
           className="share-node-bottom"
           cx="18"
           cy="19"
@@ -236,7 +238,7 @@ export const ShareIcon = forwardRef<AnimatedIconHandle, ShareIconProps>(
           }}
         />
         </g>
-      </motion.svg>
+      </m.svg>
     );
   },
 );

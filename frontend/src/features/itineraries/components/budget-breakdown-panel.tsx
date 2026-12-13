@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { CurrencySelect } from '@/components/shared/reference-selects';
 import { AnimatedMoney } from '@/components/shared/motion-primitives';
 import type { CurrencyRow } from '@/lib/api/types';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { BUDGET_CATEGORY_LABELS } from '../types';
 import type { BudgetTotals } from '../types';
 
@@ -104,7 +104,7 @@ export function BudgetBreakdownPanel({
         <div className="min-w-0 rounded-lg bg-surface-subtle/70 p-3">
           <dt className="text-xs text-muted-foreground">Bookings (USD)</dt>
           <dd className="text-sm font-medium text-foreground">
-            <AnimatedMoney amountMinor={actual} currency="USD" />
+            <AnimatedMoney amountMinor={actual} currency={PLATFORM_CURRENCY} />
           </dd>
         </div>
         <div className="min-w-0 rounded-lg bg-surface-subtle/70 p-3">
@@ -139,7 +139,7 @@ export function BudgetBreakdownPanel({
                   </span>
                   {row.actualMinor > 0 && (
                     <span className="text-xs text-muted-foreground">
-                      actual {formatMoney(row.actualMinor, 'USD')}
+                      actual {formatMoney(row.actualMinor, PLATFORM_CURRENCY)}
                     </span>
                   )}
                 </span>
@@ -169,7 +169,7 @@ export function BudgetBreakdownPanel({
                     />
                     {row.actualMinor > 0 && (
                       <span className="text-xs text-muted-foreground">
-                        + {formatMoney(row.actualMinor, 'USD')}
+                        + {formatMoney(row.actualMinor, PLATFORM_CURRENCY)}
                       </span>
                     )}
                   </span>

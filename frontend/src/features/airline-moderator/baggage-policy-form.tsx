@@ -2,16 +2,18 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api/client';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { formatMoney, toMinorUnits } from '@/lib/format/money';
+import { PLATFORM_CURRENCY } from '@/features/hotels/hotel-format';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Stepper } from '@/components/pickers/stepper';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormErrorSummary } from '@/components/shared/form-error-summary';
@@ -19,21 +21,21 @@ import type { AirlineProfile } from './types';
 
 const baggageSchema = z.object({
   freeBags: z
-    .number({ invalid_type_error: 'Enter the number of free bags.' })
+    .number({ error: 'Enter the number of free bags.' })
     .int('Use a whole number of bags.')
     .min(0, 'Free bags cannot be negative.')
     .max(10, 'Keep free bags to 10 or fewer.'),
   maxBagKg: z
-    .number({ invalid_type_error: 'Enter the weight limit.' })
+    .number({ error: 'Enter the weight limit.' })
     .int('Use a whole number of kilograms.')
     .min(1, 'Each bag must allow at least 1 kg.')
     .max(100, 'Keep the limit to 100 kg or fewer.'),
   extraBagPriceMinor: z
-    .number({ invalid_type_error: 'Enter the extra-bag price.' })
+    .number({ error: 'Enter the extra-bag price.' })
     .positive('The extra-bag price must be greater than 0.')
     .max(100000, 'Keep the extra-bag price realistic.'),
   maxExtraBags: z
-    .number({ invalid_type_error: 'Enter the maximum extra bags.' })
+    .number({ error: 'Enter the maximum extra bags.' })
     .int('Use a whole number of bags.')
     .min(0, 'Extra bags cannot be negative.')
     .max(10, 'Keep extra bags to 10 or fewer.'),
@@ -84,8 +86,8 @@ export function BaggagePolicyForm({ airline }: { airline: AirlineProfile }) {
   // eslint-disable-next-line react-hooks/incompatible-library -- React Hook Form watch API
   const priceMajor = form.watch('extraBagPriceMinor');
   const priceHint = Number.isFinite(priceMajor) && priceMajor > 0
-    ? `Charged as ${formatMoney(toMinorUnits(priceMajor, 'USD'), 'USD')} per extra bag.`
-    : 'Enter the amount in USD; it is stored as whole cents.';
+    ? `Charged as ${formatMoney(toMinorUnits(priceMajor, PLATFORM_CURRENCY), PLATFORM_CURRENCY)} per extra bag.`
+    : `Enter the amount in ${PLATFORM_CURRENCY}; it is stored as whole cents.`;
 
   const summaryErrors = SUMMARY_FIELDS.flatMap((entry) =>
     errors[entry.field]?.message ? [{ fieldId: entry.fieldId, label: entry.label }] : [],
@@ -99,7 +101,7 @@ export function BaggagePolicyForm({ airline }: { airline: AirlineProfile }) {
         body: JSON.stringify({
           freeBags: values.freeBags,
           maxBagKg: values.maxBagKg,
-          extraBagPriceMinor: toMinorUnits(values.extraBagPriceMinor, 'USD'),
+          extraBagPriceMinor: toMinorUnits(values.extraBagPriceMinor, PLATFORM_CURRENCY),
           maxExtraBags: values.maxExtraBags,
         }),
       });
@@ -145,16 +147,20 @@ export function BaggagePolicyForm({ airline }: { airline: AirlineProfile }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="baggage-free-bags">Free bags per passenger</Label>
-              <Input
-                id="baggage-free-bags"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={10}
-                step={1}
-                aria-invalid={Boolean(errors.freeBags)}
-                aria-describedby={errors.freeBags ? 'baggage-free-bags-error' : undefined}
-                {...form.register('freeBags', { valueAsNumber: true })}
+              <Controller
+                control={form.control}
+                name="freeBags"
+                render={({ field }) => (
+                  <Stepper
+                    id="baggage-free-bags"
+                    label="Free bags per passenger"
+                    value={field.value}
+                    min={0}
+                    max={10}
+                    onChange={field.onChange}
+                    description={errors.freeBags?.message}
+                  />
+                )}
               />
               {errors.freeBags ? (
                 <p id="baggage-free-bags-error" className="text-xs text-status-danger">
@@ -184,7 +190,7 @@ export function BaggagePolicyForm({ airline }: { airline: AirlineProfile }) {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="baggage-extra-price">Extra-bag price (USD)</Label>
+              <Label htmlFor="baggage-extra-price">Extra-bag price ({PLATFORM_CURRENCY})</Label>
               <Input
                 id="baggage-extra-price"
                 type="number"
@@ -210,18 +216,20 @@ export function BaggagePolicyForm({ airline }: { airline: AirlineProfile }) {
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="baggage-max-extra">Maximum extra bags</Label>
-              <Input
-                id="baggage-max-extra"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={10}
-                step={1}
-                aria-invalid={Boolean(errors.maxExtraBags)}
-                aria-describedby={
-                  errors.maxExtraBags ? 'baggage-max-extra-error' : 'baggage-max-extra-hint'
-                }
-                {...form.register('maxExtraBags', { valueAsNumber: true })}
+              <Controller
+                control={form.control}
+                name="maxExtraBags"
+                render={({ field }) => (
+                  <Stepper
+                    id="baggage-max-extra"
+                    label="Maximum extra bags"
+                    value={field.value}
+                    min={0}
+                    max={10}
+                    onChange={field.onChange}
+                    description={errors.maxExtraBags?.message}
+                  />
+                )}
               />
               {errors.maxExtraBags ? (
                 <p id="baggage-max-extra-error" className="text-xs text-status-danger">

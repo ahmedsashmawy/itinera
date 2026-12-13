@@ -2,9 +2,10 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { m, useReducedMotion, useScroll, useTransform } from 'motion/react';
 import { ArrowUpRightIcon } from '@phosphor-icons/react';
 import { cn } from '@/lib/utils';
+import { PLATFORM_CURRENCY } from '@/lib/format/money';
 import { Separator } from '@/components/ui/separator';
 import { ViewTransitionLink } from '@/components/shared/motion-primitives';
 
@@ -50,7 +51,7 @@ const CORRIDORS: CorridorItem[] = [
     departureTz: 'Africa/Cairo',
     arrivalTz: 'America/New_York',
     destinationCity: 'New York',
-    localCurrency: 'USD',
+    localCurrency: PLATFORM_CURRENCY,
     href: '/flights?departureAirportId=CAI&arrivalAirportId=JFK',
     from: { code: 'CAI', x: 266, y: 150 },
     to: { code: 'JFK', x: 72, y: 106 },
@@ -145,7 +146,7 @@ export function CartographicHero() {
       className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)]"
     >
       <div className="overflow-hidden border-b border-border bg-surface-subtle/55 px-4 py-2.5 sm:px-5 sm:py-3">
-        <motion.div style={shouldReduceMotion ? undefined : { y: mapY }}>
+        <m.div style={shouldReduceMotion ? undefined : { y: mapY }}>
           <svg viewBox="0 0 480 210" aria-hidden="true" className="h-auto max-h-[120px] w-full select-none sm:max-h-[175px]">
           {/* Coordinate graticule hairlines */}
           <g stroke="var(--border)" strokeWidth="1" strokeOpacity="0.85">
@@ -251,7 +252,7 @@ export function CartographicHero() {
             );
           })}
           </svg>
-        </motion.div>
+        </m.div>
       </div>
 
       <div className="px-5 py-3.5 sm:px-6">

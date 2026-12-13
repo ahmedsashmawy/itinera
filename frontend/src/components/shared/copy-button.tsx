@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { CheckIcon } from '@phosphor-icons/react';
 import { CopyIcon } from '@/components/icons/copy-icon';
 import { useIconTrigger } from '@/components/icons/use-icon-trigger';
@@ -77,7 +77,7 @@ export function CopyButton({
     >
       <span className="relative inline-flex items-center justify-center">
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
+          <m.span
             key={copied ? 'copied' : 'copy'}
             initial={
               shouldReduceMotion
@@ -115,7 +115,7 @@ export function CopyButton({
                 <span>{label}</span>
               </>
             )}
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       </span>
     </Button>
