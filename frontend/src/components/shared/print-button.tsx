@@ -2,8 +2,9 @@
 
 import * as React from 'react';
 import { useReactToPrint } from 'react-to-print';
-import { PrinterIcon } from '@phosphor-icons/react';
 import { Button, type ButtonProps } from '@/components/ui/button';
+import { PrinterIcon } from '@/components/icons/printer-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 
 export interface PrintButtonProps {
   contentRef: React.RefObject<HTMLElement | null>;
@@ -29,6 +30,7 @@ export function PrintButton({
     contentRef,
     documentTitle,
   });
+  const { ref, triggerProps } = useIconTrigger();
 
   return (
     <Button
@@ -37,8 +39,14 @@ export function PrintButton({
       size={size}
       onClick={() => handlePrint()}
       className={className}
+      {...triggerProps}
     >
-      <PrinterIcon aria-hidden="true" className="size-4" />
+      <PrinterIcon
+        ref={ref}
+        size={16}
+        aria-hidden="true"
+        className="size-4"
+      />
       <span>{label}</span>
     </Button>
   );

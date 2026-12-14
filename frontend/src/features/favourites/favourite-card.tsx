@@ -4,14 +4,15 @@ import type { ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import {
-  BuildingsIcon,
-  CalendarDotsIcon,
-  EyeSlashIcon,
-  MapPinIcon,
-  MapTrifoldIcon,
-  StarIcon,
-  TrashIcon,
-} from '@phosphor-icons/react';
+  Building2 as BuildingsIcon,
+  CalendarDays as CalendarDotsIcon,
+  EyeOff as EyeSlashIcon,
+  MapPin as MapPinIcon,
+  Map as MapTrifoldIcon,
+  Star as StarIcon,
+} from 'lucide-react';
+import { TrashIcon } from '@/components/icons/trash-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { countryName, humanizeCityId, normalizeMediaUrl } from '@/features/hotels/hotel-format';
@@ -60,6 +61,7 @@ function RemoveButton({
   removing,
   onRemove,
 }: Pick<FavouriteCardProps, 'favourite' | 'removing' | 'onRemove'>) {
+  const { ref, triggerProps } = useIconTrigger();
   return (
     <Button
       type="button"
@@ -67,8 +69,9 @@ function RemoveButton({
       size="sm"
       disabled={removing}
       onClick={() => onRemove(favourite)}
+      {...triggerProps}
     >
-      <TrashIcon data-icon="inline-start" aria-hidden="true" />
+      <TrashIcon ref={ref} duration={0.8} size={16} aria-hidden="true" />
       {removing ? 'Removing…' : 'Remove'}
       <span className="sr-only"> {favouriteLabel(favourite)} from favourites</span>
     </Button>
@@ -141,7 +144,7 @@ function HotelCard({
           />
         ) : (
           <div className="flex size-full items-center justify-center text-primary">
-            <BuildingsIcon aria-hidden="true" weight="duotone" className="size-10 opacity-70" />
+            <BuildingsIcon aria-hidden="true" className="size-10 opacity-70" />
           </div>
         )}
       </div>
@@ -169,7 +172,7 @@ function HotelCard({
           {hotel.starClass > 0 ? <span>{hotel.starClass}-star hotel</span> : null}
           {hotel.ratingAvg > 0 ? (
             <span className="inline-flex items-center gap-1 text-foreground">
-              <StarIcon aria-hidden="true" weight="fill" className="size-4 text-accent" />
+              <StarIcon aria-hidden="true" fill="currentColor" className="size-4 text-accent" />
               <span className="font-mono tabular-nums">{hotel.ratingAvg.toFixed(1)}</span>
               <span className="text-muted-foreground">out of 5</span>
             </span>

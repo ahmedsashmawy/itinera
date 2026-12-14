@@ -4,19 +4,19 @@ import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { CopyButton } from '@/components/shared/copy-button';
 import { AnimatedCountdown, AnimatedMoney } from '@/components/shared/motion-primitives';
 import { formatInTimeZone } from '@/lib/format/dates';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import type { CheckoutBooking, CheckoutPolicies } from './checkout-types';
 
 export function BookingSummary({
   booking,
-  bookingId,
   seconds,
 }: {
   booking: CheckoutBooking;
-  bookingId: string;
   seconds: number | null;
 }) {
-  const reference = booking.reference || bookingId;
+  const reference = booking.reference;
+  const stale =
+    booking.status === 'expired' || (seconds === 0 && booking.status === 'pending_payment');
   return (
     <section
       aria-label="Booking summary"
@@ -28,10 +28,18 @@ export function BookingSummary({
           status={seconds === 0 && booking.status === 'pending_payment' ? 'expired' : booking.status}
         />
       </div>
-      <div className="my-4 flex flex-wrap items-center gap-2">
-        <span className="break-all font-mono text-xs text-muted-foreground">{reference}</span>
-        <CopyButton value={reference} size="sm" variant="ghost" ariaLabel="Copy booking reference" />
-      </div>
+      {reference ? (
+        <div className="my-4 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-muted-foreground">
+            Booking reference <span className="font-mono text-foreground">{reference}</span>
+          </span>
+          <CopyButton value={reference} size="sm" variant="ghost" ariaLabel="Copy booking reference" />
+        </div>
+      ) : (
+        <p className="my-4 text-sm text-muted-foreground">
+          A booking reference is issued once payment succeeds.
+        </p>
+      )}
       {'segments' in booking ? (
         <>
           <ul className="divide-y divide-border border-y border-border">
@@ -42,7 +50,7 @@ export function BookingSummary({
                 </h3>
                 <p className="capitalize">
                   {leg.cabinClass?.replaceAll('_', ' ')} ·{' '}
-                  <span className="font-mono tabular-nums">{formatMoney(leg.priceMinor, 'USD')}</span>
+                  <span className="font-mono tabular-nums">{formatMoney(leg.priceMinor, PLATFORM_CURRENCY)}</span>
                 </p>
                 <p>
                   Departs{' '}
@@ -70,7 +78,7 @@ export function BookingSummary({
                     <>
                       {' '}
                       · {person.extraBags.length} extra {person.extraBags.length === 1 ? 'bag' : 'bags'}{' '}
-                      <span className="font-mono tabular-nums">({formatMoney(person.feeMinor, 'USD')})</span>
+                      <span className="font-mono tabular-nums">({formatMoney(person.feeMinor, PLATFORM_CURRENCY)})</span>
                     </>
                   )}
                 </li>
@@ -98,10 +106,10 @@ export function BookingSummary({
                 </p>
                 <p className="text-muted-foreground">
                   <span className="font-mono tabular-nums">
-                    {formatMoney(room.pricePerNightMinor, 'USD')}
+                    {formatMoney(room.pricePerNightMinor, PLATFORM_CURRENCY)}
                   </span>{' '}
                   per night ·{' '}
-                  <span className="font-mono tabular-nums">{formatMoney(room.subtotalMinor, 'USD')}</span>{' '}
+                  <span className="font-mono tabular-nums">{formatMoney(room.subtotalMinor, PLATFORM_CURRENCY)}</span>{' '}
                   total
                 </p>
               </li>
@@ -109,10 +117,14 @@ export function BookingSummary({
           </ul>
         </div>
       )}
-      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-4">
-        <span className="text-sm font-semibold">Total (USD)</span>
-        <span aria-label={formatMoney(booking.totalMinor, 'USD')}>
-          <AnimatedMoney amountMinor={booking.totalMinor} currency="USD" className="text-xl" />
+      <div
+        className={`mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-4 ${stale ? 'opacity-60' : ''}`}
+      >
+        <span className="text-sm font-semibold">
+          {stale ? 'Previous total, no longer held' : `Total (${PLATFORM_CURRENCY})`}
+        </span>
+        <span aria-label={formatMoney(booking.totalMinor, PLATFORM_CURRENCY)}>
+          <AnimatedMoney amountMinor={booking.totalMinor} currency={PLATFORM_CURRENCY} className="text-xl" />
         </span>
       </div>
       {booking.status === 'pending_payment' && booking.holdExpiresAt && (
@@ -165,7 +177,7 @@ export function PolicyTerms({ policies }: { policies: CheckoutPolicies }) {
                 {baggagePolicy.freeBags} included per passenger, up to {baggagePolicy.maxBagKg} kg per bag. Up
                 to {baggagePolicy.maxExtraBags} extra at{' '}
                 <span className="font-mono tabular-nums">
-                  {formatMoney(baggagePolicy.extraBagPriceMinor, 'USD')}
+                  {formatMoney(baggagePolicy.extraBagPriceMinor, PLATFORM_CURRENCY)}
                 </span>{' '}
                 each.
               </>

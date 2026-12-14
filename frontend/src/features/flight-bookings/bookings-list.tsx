@@ -1,17 +1,17 @@
 import Link from 'next/link';
 import {
-  AirplaneTiltIcon,
-  ArrowRightIcon,
-  CalendarDotsIcon,
-  UsersThreeIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  Plane as AirplaneTiltIcon,
+  ArrowRight as ArrowRightIcon,
+  CalendarDays as CalendarDotsIcon,
+  UsersRound as UsersThreeIcon,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { EmptyState } from '@/components/shared/empty-state';
 import { cn } from '@/lib/utils';
 import type { PagedResponse } from '@/lib/api/types';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import {
   bookingGroupLabel,
   bookingTypeLabel,
@@ -68,7 +68,7 @@ function FlightBookingRowCard({ row }: { row: FlightBookingRow }) {
         </div>
         <div className="flex shrink-0 flex-col items-start gap-0.5 sm:items-end">
           <span className="font-mono text-base font-semibold tabular-nums text-foreground">
-            {formatMoney(row.totalMinor, 'USD')}
+            {formatMoney(row.totalMinor, PLATFORM_CURRENCY)}
           </span>
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <UsersThreeIcon aria-hidden="true" className="size-3.5" />
@@ -113,8 +113,8 @@ function FlightBookingRowCard({ row }: { row: FlightBookingRow }) {
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
         <span className="break-words text-xs text-muted-foreground">
           {row.passengers.length > 0
-            ? `Travellers: ${row.passengers.join(', ')}`
-            : 'No traveller names added yet'}
+            ? `Travelers: ${row.passengers.join(', ')}`
+            : 'No traveler names added yet'}
         </span>
         <Button asChild variant="outline" size="sm">
           <Link href={flightBookingDetailHref(row.bookingId)}>
@@ -175,7 +175,7 @@ export function BookingsList({
           description={empty.description}
           actionLabel={group === 'upcoming' ? 'Search flights' : undefined}
           actionHref={group === 'upcoming' ? '/flights' : undefined}
-          icon={<AirplaneTiltIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          icon={<AirplaneTiltIcon aria-hidden="true" className="size-5" />}
         />
       ) : (
         <>

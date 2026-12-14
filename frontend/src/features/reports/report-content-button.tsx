@@ -2,10 +2,12 @@
 
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FlagIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { FlagIcon } from '@/components/icons/flag-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -63,6 +65,7 @@ export function ReportContentButton({
   const [open, setOpen] = React.useState(false);
   const [duplicateMessage, setDuplicateMessage] = React.useState<string | null>(null);
   const [formError, setFormError] = React.useState<string | null>(null);
+  const { ref, triggerProps } = useIconTrigger();
 
   const form = useForm<ReportFormValues>({
     resolver: zodResolver(reportSchema),
@@ -122,8 +125,9 @@ export function ReportContentButton({
           disabled={isLoading}
           aria-label={size === 'icon' ? `${label} this ${TARGET_LABELS[targetType]}` : undefined}
           title={size === 'icon' ? `${label} this ${TARGET_LABELS[targetType]}` : undefined}
+          {...triggerProps}
         >
-          <FlagIcon aria-hidden="true" data-icon="inline-start" />
+          <FlagIcon ref={ref} size={16} aria-hidden="true" data-icon="inline-start" />
           {size === 'icon' ? null : label}
         </Button>
       </DialogTrigger>
@@ -165,7 +169,7 @@ export function ReportContentButton({
 
           {duplicateMessage ? (
             <Alert variant="warning" role="status">
-              <WarningCircleIcon aria-hidden="true" weight="duotone" />
+              <WarningCircleIcon aria-hidden="true" />
               <AlertTitle>Already reported</AlertTitle>
               <AlertDescription>{duplicateMessage}</AlertDescription>
             </Alert>
@@ -173,7 +177,7 @@ export function ReportContentButton({
 
           {formError ? (
             <Alert variant="destructive">
-              <WarningCircleIcon aria-hidden="true" weight="duotone" />
+              <WarningCircleIcon aria-hidden="true" />
               <AlertTitle>Could not submit report</AlertTitle>
               <AlertDescription>{formError}</AlertDescription>
             </Alert>

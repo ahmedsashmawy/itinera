@@ -101,7 +101,7 @@ describe('GEN-02: itinerary editors show validation errors next to the field', (
 
   it('flight finder: flags the origin and the passenger mix inline, and does not search', () => {
     renderWithClient(
-      <FlightFinder itineraryId="itinerary-1" airports={[]} hasDays defaultDate="2027-01-10" />,
+      <FlightFinder itineraryId="itinerary-1" hasDays defaultDate="2027-01-10" />,
     );
 
     // Infants is a −/+ stepper, so two clicks take it to 2 with a single adult.

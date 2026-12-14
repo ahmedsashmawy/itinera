@@ -29,7 +29,7 @@ export function VerifyEmailActions({ verified }: { verified: boolean }) {
     e.preventDefault();
     const cleaned = effectiveEmail.trim();
     if (!cleaned || !cleaned.includes('@')) {
-      setError('Enter the email address associated with your account.');
+      setError('Enter your account email.');
       return;
     }
     setPending(true);
@@ -53,9 +53,9 @@ export function VerifyEmailActions({ verified }: { verified: boolean }) {
   return (
     <div className="flex flex-col gap-3">
       <Alert variant="warning">
-        <AlertTitle>Need a fresh 24-hour verification link?</AlertTitle>
+        <AlertTitle>Need a new 24-hour verification link?</AlertTitle>
         <AlertDescription>
-          Enter your account email below to request a new verification message immediately.
+          Enter your account email to get a new verification message.
         </AlertDescription>
       </Alert>
 
@@ -66,7 +66,7 @@ export function VerifyEmailActions({ verified }: { verified: boolean }) {
             id="verify-resend-email"
             type="email"
             autoComplete="email"
-            placeholder="nour@example.com"
+            placeholder="you@example.com"
             value={effectiveEmail}
             onChange={(e) => {
               setEmailInput(e.target.value);

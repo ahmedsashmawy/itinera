@@ -1,10 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
+import { Stepper } from '@/components/pickers/stepper';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -283,32 +284,40 @@ function RoomFormBody({ hotelId, room, onBusyChange, onClose, onSaved }: RoomFor
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={fieldId('beds')}>Beds</Label>
-            <Input
-              id={fieldId('beds')}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={20}
-              step={1}
-              aria-invalid={Boolean(errors.beds)}
-              aria-describedby={describedBy('beds')}
-              {...form.register('beds')}
+            <Controller
+              control={form.control}
+              name="beds"
+              render={({ field }) => (
+                <Stepper
+                  id={fieldId('beds')}
+                  label="Beds"
+                  value={Number(field.value)}
+                  min={1}
+                  max={20}
+                  onChange={(next) => field.onChange(String(next))}
+                  description={errors.beds?.message}
+                />
+              )}
             />
             {fieldError('beds')}
           </div>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={fieldId('maxOccupancy')}>Maximum guests</Label>
-            <Input
-              id={fieldId('maxOccupancy')}
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={20}
-              step={1}
-              aria-invalid={Boolean(errors.maxOccupancy)}
-              aria-describedby={describedBy('maxOccupancy')}
-              {...form.register('maxOccupancy')}
+            <Controller
+              control={form.control}
+              name="maxOccupancy"
+              render={({ field }) => (
+                <Stepper
+                  id={fieldId('maxOccupancy')}
+                  label="Maximum guests"
+                  value={Number(field.value)}
+                  min={1}
+                  max={20}
+                  onChange={(next) => field.onChange(String(next))}
+                  description={errors.maxOccupancy?.message}
+                />
+              )}
             />
             {fieldError('maxOccupancy')}
           </div>
@@ -327,7 +336,7 @@ function RoomFormBody({ hotelId, room, onBusyChange, onClose, onSaved }: RoomFor
               {...form.register('price')}
             />
             <p id={`${fieldId('price')}-hint`} className="text-xs text-muted-foreground">
-              Hotel prices and refunds are in {PLATFORM_CURRENCY}; travellers can view converted estimates.
+              Hotel prices and refunds are in {PLATFORM_CURRENCY}; travelers can view converted estimates.
             </p>
             {fieldError('price')}
           </div>

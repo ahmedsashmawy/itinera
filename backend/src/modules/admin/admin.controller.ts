@@ -184,6 +184,7 @@ export class AdminController {
             provider: { _id: '674a1f0e8b3c2a0012ab34cf', type: 'airline', name: 'Nile Air' },
             dates: { departureUtc: '2026-12-01T08:00:00.000Z' },
             totalMinor: 24500,
+            currency: 'EGP',
             status: 'confirmed',
             createdAt: '2026-11-18T09:30:00.000Z',
           },
@@ -277,7 +278,7 @@ export class AdminController {
       example: {
         from: null,
         to: null,
-        currency: 'USD',
+        currency: 'EGP',
         totals: { bookings: 42, revenueMinor: 512000, flightBookings: 27, hotelBookings: 15 },
         providers: [
           { providerType: 'airline', providerId: '674a1f0e8b3c2a0012ab34cf', providerName: 'Nile Air', bookings: 12, revenueMinor: 184000 },

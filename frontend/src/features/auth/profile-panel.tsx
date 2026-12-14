@@ -6,11 +6,17 @@ import { useRouter } from 'next/navigation';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { isValidPhoneNumber } from 'react-phone-number-input';
 import { toast } from 'sonner';
-import { CheckCircleIcon, KeyIcon, ShieldWarningIcon } from '@phosphor-icons/react';
+import {
+  CircleCheck as CheckCircleIcon,
+  KeyRound as KeyIcon,
+  ShieldAlert as ShieldWarningIcon,
+} from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError, type CurrencyRow, type UserProfile } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
+import { PLATFORM_CURRENCY } from '@/lib/format/money';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -18,14 +24,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { PhoneField } from '@/components/pickers/phone-field';
+import { CurrencySelect } from '@/components/shared/reference-selects';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { deactivateAccount } from './deactivate-account-action';
@@ -37,8 +37,8 @@ const profileSchema = z.object({
     .string()
     .trim()
     .refine(
-      (val) => val === '' || /^\+?[0-9\s\-()]{7,20}$/.test(val),
-      'Enter a valid phone number (7-20 digits) or leave blank.',
+      (val) => val === '' || isValidPhoneNumber(val),
+      'Enter a valid phone number or leave blank.',
     ),
   preferredCurrency: z.string().trim().length(3, 'Select a 3-letter currency code.'),
 });
@@ -153,7 +153,7 @@ export function ProfilePanel({
     <div className="flex flex-col gap-6">
       {!profile.emailVerifiedAt && (
         <Alert variant="warning">
-          <ShieldWarningIcon aria-hidden="true" weight="duotone" />
+          <ShieldWarningIcon aria-hidden="true" />
           <AlertTitle>Verify your email before booking</AlertTitle>
           <AlertDescription className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
             <span>
@@ -173,7 +173,7 @@ export function ProfilePanel({
               <Badge variant={profile.emailVerifiedAt ? 'confirmed' : 'pending'}>
                 {profile.emailVerifiedAt ? (
                   <>
-                    <CheckCircleIcon aria-hidden="true" weight="fill" className="size-3.5" />
+                    <CheckCircleIcon aria-hidden="true" fill="currentColor" className="size-3.5" />
                     Verified email
                   </>
                 ) : (
@@ -182,7 +182,7 @@ export function ProfilePanel({
               </Badge>
             </div>
             <CardDescription>
-              Updates to your display currency drive itinerary budget conversions across Itinera.
+              Your display currency sets the currency used for itinerary budgets.
             </CardDescription>
           </CardHeader>
           <form onSubmit={form.handleSubmit(onSave)} noValidate>
@@ -226,52 +226,42 @@ export function ProfilePanel({
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="prof-phone">Phone (optional)</Label>
-                  <Input
-                    id="prof-phone"
-                    placeholder="+201234567890"
-                    aria-invalid={Boolean(form.formState.errors.phone)}
-                    aria-describedby={form.formState.errors.phone ? 'prof-phone-error' : undefined}
-                    {...form.register('phone')}
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Controller
+                    control={form.control}
+                    name="phone"
+                    render={({ field }) => (
+                      <PhoneField
+                        label="Phone (optional)"
+                        id="prof-phone"
+                        name={field.name}
+                        value={field.value || undefined}
+                        onChange={(value) => field.onChange(value ?? '')}
+                        invalid={Boolean(form.formState.errors.phone)}
+                        error={form.formState.errors.phone?.message}
+                      />
+                    )}
                   />
-                  {form.formState.errors.phone && (
-                    <p id="prof-phone-error" className="text-xs text-status-danger">
-                      {form.formState.errors.phone.message}
-                    </p>
-                  )}
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="prof-currency">Preferred currency</Label>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-sm font-medium text-foreground">Preferred currency</span>
                   <Controller
                     control={form.control}
                     name="preferredCurrency"
                     render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger
-                          ref={field.ref}
-                          id="prof-currency"
-                          aria-label="Preferred currency"
-                          aria-invalid={Boolean(form.formState.errors.preferredCurrency)}
-                          aria-describedby={
-                            form.formState.errors.preferredCurrency
-                              ? 'prof-currency-error'
-                              : undefined
-                          }
-                        >
-                          <SelectValue placeholder="Currency" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {currencyList.map((currency) => (
-                              <SelectItem key={currency.code} value={currency.code}>
-                                <span className="font-mono">{currency.code}</span>
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                      <CurrencySelect
+                        value={field.value}
+                        onChange={field.onChange}
+                        initialCurrencies={currencyList}
+                        ariaLabel="Preferred currency"
+                        placeholder="Currency"
+                        className={
+                          form.formState.errors.preferredCurrency
+                            ? 'border-status-danger ring-1 ring-status-danger'
+                            : undefined
+                        }
+                      />
                     )}
                   />
                   {form.formState.errors.preferredCurrency && (
@@ -302,7 +292,7 @@ export function ProfilePanel({
             <CardHeader>
               <CardTitle as="h2" className="text-lg">Account standing</CardTitle>
               <CardDescription>
-                Role, active provider scope, and session security controls.
+                Your role and assigned provider.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-3 text-sm">
@@ -323,7 +313,7 @@ export function ProfilePanel({
               )}
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Platform settlement</span>
-                <span className="font-mono text-xs text-muted-foreground">USD</span>
+                <span className="font-mono text-xs text-muted-foreground">{PLATFORM_CURRENCY}</span>
               </div>
             </CardContent>
           </Card>
@@ -333,8 +323,8 @@ export function ProfilePanel({
               <CardHeader>
                 <CardTitle as="h2" className="text-lg text-status-danger">Deactivate account</CardTitle>
                 <CardDescription>
-                  Deactivating revokes every active session and removes profile access. Blocked if
-                  you hold upcoming confirmed flights or hotel stays.
+                  Deactivating revokes every active session and removes profile access.
+                  Deactivation is blocked while you have upcoming confirmed flights or hotel stays.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-3">
@@ -370,6 +360,7 @@ export function ProfilePanel({
         description="Your active sessions will close immediately. Existing published comments render as Deleted user, and deactivation is blocked if you have upcoming confirmed bookings."
         confirmLabel="Yes, deactivate account"
         cancelLabel="Cancel"
+        requireHold
         isPending={deactivating}
         onConfirm={handleDeactivate}
       />

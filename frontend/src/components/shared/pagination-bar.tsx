@@ -1,6 +1,6 @@
 'use client';
 
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { ChevronLeft as CaretLeftIcon, ChevronRight as CaretRightIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { PageMeta } from '@/lib/api/types';
 

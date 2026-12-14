@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
+import { DownloadIcon } from '@/components/icons/download-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth/auth-context';
 
@@ -25,6 +26,7 @@ export function ETicketButton({
 }) {
   const { redirectToLogin } = useAuth();
   const [isPending, setIsPending] = useState(false);
+  const { ref, triggerProps } = useIconTrigger();
 
   const download = async () => {
     if (isPending) return;
@@ -70,8 +72,8 @@ export function ETicketButton({
   };
 
   return (
-    <Button type="button" variant="outline" size="sm" disabled={isPending} onClick={download}>
-      <DownloadSimpleIcon data-icon="inline-start" aria-hidden="true" />
+    <Button type="button" variant="outline" size="sm" disabled={isPending} onClick={download} {...triggerProps}>
+      <DownloadIcon ref={ref} duration={0.8} size={16} aria-hidden="true" data-icon="inline-start" />
       {isPending ? 'Preparing…' : 'Download e-ticket'}
     </Button>
   );

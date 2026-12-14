@@ -2,6 +2,7 @@ import * as React from 'react';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatMoney } from '@/lib/format/money';
 import { HotelBookingDetail } from '../hotel-booking-detail';
 import { NoopResizeObserver, bookingFixture, json, renderWithQuery } from './test-utils';
 
@@ -49,13 +50,14 @@ describe('HotelBookingDetail', () => {
 
     renderWithQuery(<HotelBookingDetail initialBooking={booking} />);
 
-    expect(screen.getByText('HTL-7Q2K9M')).toBeInTheDocument();
+    // Once in the header, once under the confirmed stay's check-in QR code.
+    expect(screen.getAllByText('HTL-7Q2K9M')).toHaveLength(2);
     expect(screen.getByText('Your stay is confirmed')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel reservation' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Refund (50%)')).toBeInTheDocument();
-    expect(within(dialog).getAllByText('$270.00')).toHaveLength(2);
+    expect(within(dialog).getAllByText(formatMoney(27_000).replace(/\u00a0/g, ' '))).toHaveLength(2);
     expect(within(dialog).getByText(/All 2 rooms are released/)).toBeInTheDocument();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel reservation' }));
@@ -66,7 +68,9 @@ describe('HotelBookingDetail', () => {
       .filter(([url]) => String(url).endsWith('/cancel'))
       .map(([, init]) => JSON.parse(String(init?.body)));
     expect(bodies).toEqual([{ confirm: false }, { confirm: true }]);
-    expect(toastMock.success).toHaveBeenCalledWith('Reservation cancelled. $270.00 will be refunded.');
+    expect(toastMock.success).toHaveBeenCalledWith(
+      `Reservation cancelled. ${formatMoney(27_000)} will be refunded.`,
+    );
   });
 
   it('explains a 409 VERSION_CONFLICT instead of cancelling', async () => {
@@ -100,7 +104,7 @@ describe('HotelBookingDetail', () => {
 
     expect(screen.getByText('Your rooms are on hold')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Continue to payment/ })).toHaveAttribute('href', '/checkout/hotel/bk1');
-    expect(screen.getByText('A booking reference is issued once payment succeeds.')).toBeInTheDocument();
+    expect(screen.getByText('A booking reference is issued after payment.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(/minutes left/)).toBeInTheDocument());
   });
 });

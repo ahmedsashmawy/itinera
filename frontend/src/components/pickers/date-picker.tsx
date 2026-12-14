@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { CalendarBlankIcon } from '@phosphor-icons/react';
+import { Calendar as CalendarBlankIcon } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
 import { CalendarChevron, calendarClassNames } from './calendar-classnames';
@@ -128,6 +128,7 @@ export function DatePicker({
           />
         }
         title={label}
+        initialFocusSelector="[data-selected='true'] button:not([disabled]), [data-today='true'] button:not([disabled])"
         className="w-[min(21rem,calc(100vw-2rem))]"
         footer={
           value ? (

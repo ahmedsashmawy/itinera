@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { AirplaneTiltIcon, ArrowsLeftRightIcon } from '@phosphor-icons/react';
+import { Plane as AirplaneTiltIcon, ArrowLeftRight as ArrowsLeftRightIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -19,8 +19,7 @@ import {
 } from '@/components/ui/select';
 import { EmptyState } from '@/components/shared/empty-state';
 import { FieldError } from '@/components/shared/field-error';
-import type { AirportRow } from '@/lib/api/types';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { getItineraryFlights } from '../api';
 import type { ItineraryFlightsView, SearchFlight } from '../types';
 
@@ -82,7 +81,7 @@ function FlightRow({ flight, cabinClass }: { flight: SearchFlight; cabinClass: s
       <div className="flex flex-wrap items-center gap-2">
         {price !== undefined && (
           <span className="font-mono text-sm tabular-nums text-foreground">
-            {formatMoney(price, 'USD')}
+            {formatMoney(price, PLATFORM_CURRENCY)}
           </span>
         )}
         <Button asChild variant="outline" size="sm">
@@ -104,7 +103,6 @@ export function FlightFinder({
   defaultDate,
 }: {
   itineraryId: string;
-  airports: AirportRow[];
   hasDays: boolean;
   defaultDate: string;
 }) {

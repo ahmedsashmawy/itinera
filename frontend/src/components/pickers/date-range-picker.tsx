@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { CalendarBlankIcon } from '@phosphor-icons/react';
+import { Calendar as CalendarBlankIcon } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -27,10 +27,16 @@ export interface DateRangePickerProps {
   onChange: (value: DateRangeValue) => void;
   /** `single` is the one-way case: only `from` is kept. */
   mode?: 'range' | 'single';
-  /** Earliest selectable day. Defaults to today. */
+  /** Permit days before today and drop the booking horizon when no bounds are given. */
+  allowPastDates?: boolean;
+  /** Earliest selectable day. Defaults to today unless `allowPastDates` is set. */
   minDate?: string;
-  /** Latest selectable day. Defaults to today + 355 days. */
+  /** Latest selectable day. Defaults to today + 355 days unless `allowPastDates` is set. */
   maxDate?: string;
+  /** Text on the closed field while empty. Defaults to "Add dates". */
+  placeholder?: string;
+  /** Visible hint while a range is incomplete. Defaults to "Pick a return date". */
+  emptyHint?: string;
   /** `bar` = segment of the combined search bar; `field` = standalone control. */
   appearance?: 'bar' | 'field';
   /** Controlled open state; omit to let the picker manage its own. */
@@ -39,6 +45,7 @@ export interface DateRangePickerProps {
   /** Hotels count nights, trips count days (a day count includes the last day). */
   nightsLabel?: 'nights' | 'days';
   invalid?: boolean;
+  describedBy?: string;
   disabled?: boolean;
   className?: string;
 }
@@ -141,13 +148,17 @@ export function DateRangePicker({
   value,
   onChange,
   mode = 'range',
+  allowPastDates = false,
   minDate,
   maxDate,
+  placeholder = 'Add dates',
+  emptyHint = 'Pick a return date',
   appearance = 'field',
   open,
   onOpenChange,
   nightsLabel = 'nights',
   invalid = false,
+  describedBy,
   disabled = false,
   className,
 }: DateRangePickerProps) {
@@ -162,8 +173,15 @@ export function DateRangePicker({
   };
 
   const today = React.useMemo(() => startOfToday(), []);
-  const earliest = React.useMemo(() => parseIsoDate(minDate) ?? startOfToday(), [minDate]);
-  const latest = React.useMemo(() => parseIsoDate(maxDate) ?? addDays(startOfToday(), HORIZON_DAYS), [maxDate]);
+  // Explicit bounds always win; only the default bounds depend on allowPastDates.
+  const earliest = React.useMemo(
+    () => parseIsoDate(minDate) ?? (allowPastDates ? undefined : startOfToday()),
+    [minDate, allowPastDates],
+  );
+  const latest = React.useMemo(
+    () => parseIsoDate(maxDate) ?? (allowPastDates ? undefined : addDays(startOfToday(), HORIZON_DAYS)),
+    [maxDate, allowPastDates],
+  );
 
   const from = parseIsoDate(value.from);
   const to = parseIsoDate(value.to);
@@ -187,14 +205,19 @@ export function DateRangePicker({
     });
   };
 
+  const disabledDays = [
+    ...(earliest ? [{ before: earliest }] : []),
+    ...(latest ? [{ after: latest }] : []),
+  ];
+
   const calendarProps = {
     weekStartsOn: 1 as const,
     numberOfMonths: months,
     pagedNavigation: months > 1,
-    defaultMonth: from ?? startOfMonth(earliest),
-    startMonth: startOfMonth(earliest),
-    endMonth: startOfMonth(latest),
-    disabled: [{ before: earliest }, { after: latest }],
+    defaultMonth: from ?? startOfMonth(earliest ?? today),
+    startMonth: earliest ? startOfMonth(earliest) : undefined,
+    endMonth: latest ? startOfMonth(latest) : undefined,
+    disabled: disabledDays,
     classNames: calendarClassNames({ single: mode === 'single' }),
     components: { Chevron: CalendarChevron },
     className: 'w-full',
@@ -208,16 +231,18 @@ export function DateRangePicker({
         <PickerField
           label={label}
           value={valueText}
-          placeholder="Add dates"
+          placeholder={placeholder}
           hint={hint}
           icon={<CalendarBlankIcon />}
           appearance={appearance}
           invalid={invalid}
+          describedBy={describedBy}
           disabled={disabled}
           className={className}
         />
       }
       title={label}
+      initialFocusSelector="[data-selected='true'] button:not([disabled]), [data-today='true'] button:not([disabled])"
       className="w-[min(44rem,calc(100vw-2rem))]"
       footer={
         <>
@@ -226,7 +251,7 @@ export function DateRangePicker({
               Reset
             </Button>
             {mode === 'range' && !complete ? (
-              <span className="text-xs text-muted-foreground">Pick a return date</span>
+              <span className="text-xs text-muted-foreground">{emptyHint}</span>
             ) : null}
           </div>
           <Button

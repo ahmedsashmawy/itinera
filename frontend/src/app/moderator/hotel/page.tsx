@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowSquareOutIcon, WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { ExternalLink as ArrowSquareOutIcon, CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { serverApiFetch } from '@/lib/api/server';
@@ -56,7 +56,7 @@ export default async function HotelModeratorPage() {
   const timesMissing = !hotel.checkInTime || !hotel.checkOutTime;
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex min-w-0 max-w-2xl flex-col gap-2">
           <h1 className="break-words font-display text-3xl font-semibold tracking-tight text-foreground">
@@ -87,9 +87,9 @@ export default async function HotelModeratorPage() {
       {timesMissing && (
         <Alert variant="warning">
           <WarningCircleIcon aria-hidden="true" />
-          <AlertTitle>Guests cannot book yet</AlertTitle>
+          <AlertTitle>Check-in and check-out times missing</AlertTitle>
           <AlertDescription>
-            Set the check-in and check-out times under Policies. Until both are set the hotel cannot take bookings.
+            Set the check-in and check-out times under Policies so guests see them on your hotel page and booking summary.
           </AlertDescription>
         </Alert>
       )}

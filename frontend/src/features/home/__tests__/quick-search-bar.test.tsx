@@ -99,7 +99,7 @@ describe('QuickSearchBar', () => {
     expect(screen.getByRole('button', { name: /^departure airport/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^arrival airport/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^departure date/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^travellers/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^travelers/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /search flights/i }));
 

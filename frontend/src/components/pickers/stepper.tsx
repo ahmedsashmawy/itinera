@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { MinusIcon, PlusIcon } from '@phosphor-icons/react';
+import { Minus as MinusIcon, Plus as PlusIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface StepperProps {
@@ -92,7 +92,7 @@ export function Stepper({
     }
   };
 
-  const buttonSize = size === 'sm' ? 'size-8' : 'size-10';
+  const buttonSize = size === 'sm' ? 'size-11' : 'size-11 sm:size-10';
   const iconSize = size === 'sm' ? 'size-3.5' : 'size-4';
   const buttonClass = cn(
     'inline-flex shrink-0 items-center justify-center rounded-full border border-input bg-card text-foreground transition-colors duration-150 [transition-timing-function:var(--ease-out)] hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-card',

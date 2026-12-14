@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { serverApiFetch } from '@/lib/api/server';
 import { AccountsTable } from '@/features/admin/accounts-table';
@@ -6,6 +7,8 @@ import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/quer
 import type { AccountView, PagedRows } from '@/features/admin/types';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Admin · Accounts' };
 
 export default async function AdminAccountsPage({
   searchParams,

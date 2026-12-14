@@ -1,6 +1,12 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRightIcon, BedIcon, BuildingsIcon, MapPinIcon, StarIcon } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowRight as ArrowRightIcon,
+  Bed as BedIcon,
+  Building2 as BuildingsIcon,
+  MapPin as MapPinIcon,
+  Star as StarIcon,
+} from 'lucide-react';
 import { formatMoney } from '@/lib/format/money';
 import { PLATFORM_CURRENCY, normalizeUploadUrl, type HotelSearchResult } from './hotel-search-query';
 
@@ -37,7 +43,7 @@ export function HotelResultCard({ hotel, href, cityName, countryName, nights }: 
           />
         ) : (
           <div className="flex size-full items-center justify-center text-primary">
-            <BuildingsIcon aria-hidden="true" weight="duotone" className="size-10 opacity-70" />
+            <BuildingsIcon aria-hidden="true" className="size-10 opacity-70" />
           </div>
         )}
       </div>
@@ -50,7 +56,7 @@ export function HotelResultCard({ hotel, href, cityName, countryName, nights }: 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
           {rated ? (
             <span className="inline-flex items-center gap-1 font-medium text-foreground">
-              <StarIcon aria-hidden="true" weight="fill" className="size-4 text-accent" />
+              <StarIcon aria-hidden="true" fill="currentColor" className="size-4 text-accent" />
               <span className="font-mono tabular-nums">{hotel.ratingAvg.toFixed(1)}</span>
               <span className="font-normal text-muted-foreground">
                 ({hotel.ratingCount} {hotel.ratingCount === 1 ? 'rating' : 'ratings'})

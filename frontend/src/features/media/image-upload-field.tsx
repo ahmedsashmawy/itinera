@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { WarningCircleIcon } from '@phosphor-icons/react';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { KiboDropzone } from '@/components/kibo/dropzone';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -86,7 +86,7 @@ export function ImageUploadField({
     <div className="flex flex-col gap-3">
       {errorMessage ? (
         <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
+          <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>Upload not accepted</AlertTitle>
           <AlertDescription>{errorMessage}</AlertDescription>
         </Alert>
@@ -94,7 +94,7 @@ export function ImageUploadField({
 
       {remaining === 0 ? (
         <p className="rounded-xl border border-dashed border-border bg-surface-subtle/50 px-4 py-6 text-center text-sm text-muted-foreground">
-          {label} — all {maxFiles} image{maxFiles === 1 ? '' : 's'} added.
+          {label}: all {maxFiles} image{maxFiles === 1 ? '' : 's'} added.
         </p>
       ) : (
         <KiboDropzone

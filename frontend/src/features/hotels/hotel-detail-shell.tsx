@@ -1,13 +1,13 @@
 import * as React from 'react';
 import Link from 'next/link';
 import {
-  CheckIcon,
-  InfoIcon,
-  MapPinIcon,
-  ProhibitIcon,
-  StarIcon,
-  WarningIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  Check as CheckIcon,
+  Info as InfoIcon,
+  MapPin as MapPinIcon,
+  Ban as ProhibitIcon,
+  Star as StarIcon,
+  TriangleAlert as WarningIcon,
+} from 'lucide-react';
 import { SnapIconTermCard } from '@/components/icons/snap-icon-slot';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -18,6 +18,14 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import {
   countryName,
   describeCancellationTiers,
@@ -62,7 +70,7 @@ export function HotelDetailShell({
   const images = toGalleryImages(hotel);
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -85,11 +93,13 @@ export function HotelDetailShell({
             {hotel.name}
           </h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
-            <span className="inline-flex items-center gap-1" title={starClassLabel(hotel.starClass)}>
-              <span className="sr-only">{starClassLabel(hotel.starClass)}</span>
-              {Array.from({ length: hotel.starClass }, (_, index) => (
-                <StarIcon key={index} aria-hidden="true" weight="fill" className="size-4 text-accent" />
-              ))}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="font-medium text-foreground">{starClassLabel(hotel.starClass)}</span>
+              <span aria-hidden="true" className="inline-flex items-center gap-1">
+                {Array.from({ length: hotel.starClass }, (_, index) => (
+                  <StarIcon key={index} fill="currentColor" className="size-4 text-accent" />
+                ))}
+              </span>
             </span>
             <span className="inline-flex min-w-0 items-center gap-1.5">
               <MapPinIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -152,7 +162,7 @@ export function HotelDetailShell({
               <ul className="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
                 {hotel.amenities.map((amenity) => (
                   <li key={amenity} className="flex items-center gap-2 text-sm text-foreground">
-                    <CheckIcon aria-hidden="true" weight="bold" className="size-4 shrink-0 text-primary" />
+                    <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
                     {amenity}
                   </li>
                 ))}
@@ -202,39 +212,35 @@ function HotelPolicies({ hotel }: { hotel: HotelView }) {
       <div className="flex flex-col gap-3">
         <h3 className="text-base font-semibold text-foreground">Cancellation policy</h3>
         {rows.length > 0 ? (
-          <div className="overflow-hidden rounded-lg border border-border">
-            <table className="w-full text-sm">
-              <caption className="sr-only">Refund by how early you cancel</caption>
-              <thead className="bg-surface-subtle text-left text-xs text-muted-foreground">
-                <tr>
-                  <th scope="col" className="px-4 py-2.5 font-medium">
-                    When you cancel
-                  </th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">
-                    Refund
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border bg-card">
-                {rows.map((row) => (
-                  <tr key={row.daysBefore}>
-                    <td className="px-4 py-3 text-foreground">{row.window}</td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
-                      {row.refundPercent}%
-                    </td>
-                  </tr>
-                ))}
-                {noRefundWindow && (
-                  <tr>
-                    <td className="px-4 py-3 text-foreground">{noRefundWindow}</td>
-                    <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
-                      0%
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <caption className="sr-only">Refund by how early you cancel</caption>
+            <TableHeader className="text-left text-xs text-muted-foreground">
+              <TableRow>
+                <TableHead scope="col" className="font-medium">
+                  When you cancel
+                </TableHead>
+                <TableHead scope="col" className="text-right font-medium">
+                  Refund
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="bg-card">
+              {rows.map((row) => (
+                <TableRow key={row.daysBefore}>
+                  <TableCell>{row.window}</TableCell>
+                  <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    {row.refundPercent}%
+                  </TableCell>
+                </TableRow>
+              ))}
+              {noRefundWindow && (
+                <TableRow>
+                  <TableCell>{noRefundWindow}</TableCell>
+                  <TableCell className="text-right font-mono font-semibold tabular-nums">0%</TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         ) : (
           <p className="inline-flex items-start gap-2 text-sm text-muted-foreground">
             <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

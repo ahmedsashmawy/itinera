@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -35,9 +35,102 @@ const fields = z.object({
 type Values = z.infer<typeof fields>;
 const labels = { title: 'Title', body: 'Post text', tags: 'Tags', status: 'Visibility' };
 
+type DraftValues = Pick<Values, 'title' | 'body' | 'tags' | 'status'>;
+const DRAFT_PREFIX = 'itinera:post-draft:';
+const AUTOSAVE_DELAY_MS = 500;
+
+// A tiny external store so useSyncExternalStore can read the draft without a
+// setState-in-effect, and so same-tab writes/clears update the snapshot too.
+const draftListeners = new Set<() => void>();
+
+function subscribeDraft(listener: () => void) {
+  draftListeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    draftListeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
+}
+
+function getServerDraftSnapshot(): string | null {
+  return null;
+}
+
+function draftKeyFor(postId?: string): string {
+  return `${DRAFT_PREFIX}${postId ?? 'new'}`;
+}
+
+function readDraft(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function notifyDraftListeners(): void {
+  draftListeners.forEach((listener) => listener());
+}
+
+function writeDraft(key: string, values: DraftValues): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(values));
+  } catch {
+    // Storage may be unavailable (private mode/quota); editing still works.
+  }
+  notifyDraftListeners();
+}
+
+function clearDraft(key: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore unavailable storage.
+  }
+  notifyDraftListeners();
+}
+
+function parseDraft(raw: string | null): DraftValues | null {
+  if (!raw) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const candidate = parsed as Record<string, unknown>;
+    if (
+      typeof candidate.title !== 'string' ||
+      typeof candidate.body !== 'string' ||
+      (candidate.status !== 'draft' && candidate.status !== 'published') ||
+      !Array.isArray(candidate.tags) ||
+      !candidate.tags.every((tag) => typeof tag === 'string')
+    ) {
+      return null;
+    }
+    return {
+      title: candidate.title,
+      body: candidate.body,
+      tags: candidate.tags,
+      status: candidate.status,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function PostComposer({ post }: { post?: ComposerPost }) {
   const id = useId();
   const router = useRouter();
+  const draftKey = draftKeyFor(post?.id);
+  const rawDraft = useSyncExternalStore(
+    subscribeDraft,
+    () => readDraft(draftKey),
+    getServerDraftSnapshot,
+  );
+  const storedDraft = useMemo(() => parseDraft(rawDraft), [rawDraft]);
+  const [draftResolved, setDraftResolved] = useState(false);
+  const restoredDraftRef = useRef(false);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [formError, setFormError] = useState('');
   const [savedItineraryId, setSavedItineraryId] = useState(post?.itineraryId ?? null);
@@ -58,11 +151,11 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
       status: post?.status ?? 'draft',
     },
   });
-  const [title, body, visibility] = useWatch({
+  const [title, body, tags, visibility] = useWatch({
     control: form.control,
-    name: ['title', 'body', 'status'],
+    name: ['title', 'body', 'tags', 'status'],
   });
-  const { errors, submitCount, isSubmitting } = form.formState;
+  const { errors, submitCount, isSubmitting, isDirty } = form.formState;
   const summary = (Object.keys(labels) as Array<keyof Values>)
     .filter((name) => errors[name])
     .map((name) => ({ fieldId: `${id}-${name}`, label: labels[name] }));
@@ -75,6 +168,50 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
         ? 'Move to drafts'
         : 'Save draft';
 
+  // Autosave only real edits; the baseline stays untouched so the form remains
+  // dirty and the beforeunload guard keeps protecting unsaved content.
+  useEffect(() => {
+    if (!isDirty) return;
+    const timeout = window.setTimeout(() => {
+      writeDraft(draftKey, {
+        title: title ?? '',
+        body: body ?? '',
+        tags: tags ?? [],
+        status: visibility ?? 'draft',
+      });
+    }, AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [draftKey, isDirty, title, body, tags, visibility]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isDirty]);
+
+  // A new post has no server data to overwrite, so its draft can be restored
+  // automatically once the client snapshot is available after hydration.
+  useEffect(() => {
+    if (post || !storedDraft || isDirty || restoredDraftRef.current) return;
+    restoredDraftRef.current = true;
+    form.reset(storedDraft);
+  }, [post, storedDraft, isDirty, form]);
+
+  function restoreDraft() {
+    if (!storedDraft) return;
+    form.reset(storedDraft);
+    setDraftResolved(true);
+  }
+
+  function discardDraft() {
+    clearDraft(draftKey);
+    setDraftResolved(true);
+  }
+
   async function submit(values: Values) {
     if (busy.current || navigating) return;
     busy.current = true;
@@ -84,6 +221,7 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
       if (post && itineraryId !== savedItineraryId) await persistItinerary(post.id);
       const result = await savePost(post?.id ?? null, values, post ? null : itineraryId);
       if (!result.ok) throw new ApiRequestError(result.error);
+      clearDraft(draftKey);
       toast.success(values.status === 'published' ? 'Published post saved.' : 'Draft saved.');
       form.reset(post ? values : undefined);
       startNavigation(() => {
@@ -148,6 +286,25 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
       </header>
       <form noValidate onSubmit={(event) => void form.handleSubmit(submit)(event)} className="space-y-6">
         <FormErrorSummary errors={summary} submitCount={submitCount} />
+        {post && storedDraft && !draftResolved && !isDirty && (
+          <div role="status" className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+            <p className="font-medium">You have unsaved changes from a previous session.</p>
+            <p className="text-muted-foreground">Review them before they replace the saved post.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={restoreDraft}>
+                Restore draft
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={discardDraft}>
+                Discard draft
+              </Button>
+            </div>
+          </div>
+        )}
+        {!post && storedDraft && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Restored your saved draft.
+          </p>
+        )}
         {needsSignIn && (
           <p role="alert" className="rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-sm">
             Your session expired.{' '}

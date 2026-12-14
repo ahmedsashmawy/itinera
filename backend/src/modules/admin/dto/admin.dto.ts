@@ -171,6 +171,7 @@ export class AdminBookingView {
   @ApiProperty({ type: BookingProviderView }) provider: BookingProviderView;
   @ApiProperty({ type: BookingDatesView }) dates: BookingDatesView;
   @ApiProperty({ example: 24500 }) totalMinor: number;
+  @ApiProperty({ example: 'EGP', description: 'Platform currency of totalMinor.' }) currency: string;
   @ApiProperty({ enum: BOOKING_STATUSES }) status: BookingStatus;
   @ApiProperty({ example: '2026-11-18T09:30:00.000Z' }) createdAt: string;
 }
@@ -232,7 +233,7 @@ export class ProviderAnalyticsView {
 export class AnalyticsView {
   @ApiProperty({ example: '2026-11-01T00:00:00.000Z', nullable: true }) from: string | null;
   @ApiProperty({ example: '2026-11-30T23:59:59.999Z', nullable: true }) to: string | null;
-  @ApiProperty({ example: 'USD' }) currency: string;
+  @ApiProperty({ example: 'EGP' }) currency: string;
   @ApiProperty({ type: AnalyticsTotalsView }) totals: AnalyticsTotalsView;
   @ApiProperty({ type: [ProviderAnalyticsView] }) providers: ProviderAnalyticsView[];
 }

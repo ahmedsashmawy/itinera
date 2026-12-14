@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,8 @@ import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/quer
 import type { ReportStatus, ReportTargetType, ReportView } from '@/features/admin/admin-data-types';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Admin · Reports' };
 
 const STATUS_TABS: Array<{ value: ReportStatus; label: string }> = [
   { value: 'open', label: 'Open' },

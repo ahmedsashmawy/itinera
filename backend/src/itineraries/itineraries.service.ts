@@ -9,7 +9,6 @@ import { PdfDocumentService } from '../common/pdf/pdf-document.service';
 import {
   PageMeta,
   PageQueryDto,
-  Paginated,
   buildMeta,
   buildPage,
   pageQuery,
@@ -875,7 +874,7 @@ export class ItinerariesService {
             time: activity.time,
             costMinor: activity.costMinor,
             currency: activity.currency,
-            images: [],
+            images: [...activity.images],
           })),
           budgets: day.budgets.map((budget) => ({
             category: budget.category,
@@ -1390,21 +1389,17 @@ export class ItinerariesService {
     return new Map(rows.map((row) => [String(row._id), row.name]));
   }
 
-  private mapPage(page: Paginated<Itinerary>, quote: RateQuote) {
-    return {
-      data: (page.data as unknown as StoredItinerary[]).map((row) => this.view(row, quote)),
-      meta: page.meta,
-    };
-  }
-
   /** The read-time rate table: one snapshot per request, never a second cache. */
   private async quote(display?: string, caller?: AuthContext): Promise<RateQuote> {
     const fallback = caller ? await this.userCurrency(caller) : this.platformCurrency;
     const code = await this.currency.assertSupported(display ?? fallback);
     const snapshot = await this.fx.getRates();
-    if (!snapshot) return { displayCurrency: code, rates: {}, available: false };
+    if (!snapshot) {
+      return { displayCurrency: code, platformCurrency: this.platformCurrency, rates: {}, available: false };
+    }
     return {
       displayCurrency: code,
+      platformCurrency: this.platformCurrency,
       rates: snapshot.rates,
       rateDate: snapshot.date,
       available: true,

@@ -60,7 +60,7 @@ export function resolveLoadingRoute(
     case '/reset-password':
       return { variant: 'auth', label: 'Preparing password reset…', authFields: 2 };
     case '/change-password':
-      return { variant: 'auth', label: 'Checking account security…', authFields: 3 };
+      return { variant: 'auth', label: 'Checking your session…', authFields: 3 };
     case '/verify-email':
       return { variant: 'auth', label: 'Verifying email link…', authFields: 1 };
     case '/profile':
@@ -152,7 +152,7 @@ export function resolveLoadingRoute(
     return { variant: 'detail', label: 'Loading traveler story…' };
   }
   if (path.startsWith('/authors/')) {
-    return { variant: 'detail', label: 'Loading author showcase…' };
+    return { variant: 'detail', label: 'Loading author profile…' };
   }
 
   return { variant: 'detail', label: 'Loading page…' };
@@ -190,7 +190,7 @@ function LoadingStatusLine({
 
 function HomeSkeleton({ label }: { label: string }) {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-9 px-4 py-8 sm:px-6 lg:gap-10 lg:px-8 lg:py-10">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-9 px-4 py-8 sm:px-6 lg:gap-10 lg:px-8 lg:py-10">
       <section className="grid gap-8 lg:grid-cols-12 lg:items-center">
         <div className="flex min-w-0 flex-col gap-5 lg:col-span-6">
           <LoadingStatusLine label={label} />
@@ -297,7 +297,7 @@ function AuthSkeleton({ label, authFields }: { label: string; authFields: number
   const fieldCount = Math.max(1, Math.min(4, authFields));
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-7xl items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-12rem)] max-w-[1200px] items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
       <div className="flex w-full max-w-md flex-col gap-5 rounded-xl border border-border bg-card p-6 shadow-[var(--shadow-card)]">
         <LoadingStatusLine label={label} />
         <div className="flex flex-col gap-2">
@@ -322,7 +322,7 @@ function AuthSkeleton({ label, authFields }: { label: string; authFields: number
 
 function ProfileSkeleton({ label }: { label: string }) {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-2">
         <LoadingStatusLine label={label} />
         <Skeleton className="h-9 w-64 max-w-full" />
@@ -379,7 +379,7 @@ function ProfileSkeleton({ label }: { label: string }) {
 
 function SearchSkeleton({ label }: { label: string }) {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-2">
         <LoadingStatusLine label={label} />
         <Skeleton className="h-9 w-72 max-w-full" />
@@ -435,7 +435,7 @@ function SearchSkeleton({ label }: { label: string }) {
 
 function DetailSkeleton({ label }: { label: string }) {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-2.5">
         <LoadingStatusLine label={label} />
         <Skeleton className="h-4 w-48 max-w-full" />
@@ -484,7 +484,7 @@ function DetailSkeleton({ label }: { label: string }) {
 
 function TableSkeleton({ label }: { label: string }) {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
           <LoadingStatusLine label={label} />
@@ -534,7 +534,7 @@ function TableSkeleton({ label }: { label: string }) {
 
 function DashboardSkeleton({ label }: { label: string }) {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-2">
           <LoadingStatusLine label={label} />
@@ -594,7 +594,7 @@ function DashboardSkeleton({ label }: { label: string }) {
 
 function EditorSkeleton({ label }: { label: string }) {
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-2.5">
         <LoadingStatusLine label={label} />
         <Skeleton className="h-9 w-72 max-w-full" />

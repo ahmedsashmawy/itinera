@@ -2,8 +2,8 @@
 
 import * as React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRightIcon, CheckIcon } from '@phosphor-icons/react';
+import { AnimatePresence, m } from 'motion/react';
+import { ArrowRight as ArrowRightIcon, Check as CheckIcon } from 'lucide-react';
 import { BellIcon } from '@/components/icons/bell-icon';
 import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import Link from 'next/link';
@@ -19,7 +19,7 @@ import { EmptyState } from '@/components/shared/empty-state';
 import { apiFetch } from '@/lib/api/client';
 import type { PageMeta } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 
 export interface NotificationPayload {
   reference?: string;
@@ -27,6 +27,7 @@ export interface NotificationPayload {
   bookingId?: string;
   status?: string;
   amountMinor?: number;
+  currency?: string;
   effectiveDate?: string;
 }
 
@@ -50,9 +51,6 @@ export interface NotificationListResponse {
   meta: PageMeta & { unreadCount: number };
 }
 
-/** GEN-01: the backend stores notification amounts in the platform currency (USD). */
-const PLATFORM_CURRENCY = 'USD';
-
 const NOTIFICATION_LABELS: Record<NotificationRow['type'], string> = {
   booking_confirmed: 'Booking confirmed',
   booking_cancelled: 'Booking cancelled',
@@ -67,7 +65,7 @@ function payloadSummary(row: NotificationRow): string {
   if (row.payload.reference) parts.push(row.payload.reference);
   if (row.payload.bookingType) parts.push(row.payload.bookingType);
   if (typeof row.payload.amountMinor === 'number') {
-    parts.push(formatMoney(row.payload.amountMinor, PLATFORM_CURRENCY));
+    parts.push(formatMoney(row.payload.amountMinor, row.payload.currency ?? PLATFORM_CURRENCY));
   }
   if (row.payload.status) parts.push(row.payload.status);
   return parts.length > 0 ? parts.join(' · ') : NOTIFICATION_LABELS[row.type];
@@ -82,6 +80,15 @@ function displayDate(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(parsed);
+}
+
+/** Deep-link a booking notification to its flight/hotel detail page. */
+export function bookingNotificationHref(row: NotificationRow): string | null {
+  const { bookingId, bookingType } = row.payload;
+  if (!bookingId) return null;
+  if (bookingType === 'flight') return `/bookings/flights/${bookingId}`;
+  if (bookingType === 'hotel') return `/bookings/hotels/${bookingId}`;
+  return null;
 }
 
 /**
@@ -114,6 +121,18 @@ export function NotificationBell() {
     },
   });
 
+  const markAllRead = useMutation({
+    mutationFn: () => apiFetch('/api/notifications/read-all', { method: 'PATCH' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications', 'bell'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications', 'inbox'] });
+      toast.success('All notifications are now marked as read.');
+    },
+    onError: () => {
+      toast.error('Could not update your notifications. Please try again.');
+    },
+  });
+
   const unreadCount = data?.meta.unreadCount ?? 0;
   const { ref: bellRef, start: ringBell, triggerProps: bellTriggerProps } = useIconTrigger();
   const prevUnreadRef = React.useRef(0);
@@ -140,22 +159,19 @@ export function NotificationBell() {
           variant="ghost"
           size="icon"
           aria-label={ariaLabel}
-          className="relative size-9"
+          className="relative size-11"
           {...bellTriggerProps}
         >
           <BellIcon
             ref={bellRef}
-            trigger="manual"
             size={18}
-            strokeWidth={1.65}
-            filled={open}
             aria-hidden="true"
             className="size-4.5"
           />
           {unreadCount > 0 ? (
             <span
               aria-hidden="true"
-              className="absolute right-0.5 top-0.5 flex size-4 min-w-4 items-center justify-center rounded-full bg-accent px-0.5 text-[10px] font-semibold leading-none text-accent-foreground tabular-nums"
+              className="absolute right-0.5 top-0.5 flex size-4 min-w-4 items-center justify-center rounded-full bg-accent px-0.5 text-xs font-semibold leading-none text-accent-foreground tabular-nums"
             >
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
@@ -167,9 +183,21 @@ export function NotificationBell() {
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
           <h3 className="font-display text-base font-semibold text-foreground">Notifications</h3>
           {unreadCount > 0 ? (
-            <Badge variant="accent" className="tabular-nums">
-              {unreadCount} unread
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="accent" className="tabular-nums">
+                {unreadCount} unread
+              </Badge>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                disabled={markAllRead.isPending}
+                onClick={() => markAllRead.mutate()}
+              >
+                Mark all as read
+              </Button>
+            </div>
           ) : null}
         </div>
 
@@ -180,8 +208,8 @@ export function NotificationBell() {
         ) : unreadRows.length === 0 ? (
           unreadCount > 0 ? (
             <p role="status" className="px-4 py-6 text-sm text-muted-foreground">
-              You have {unreadCount} unread notification{unreadCount === 1 ? '' : 's'}. Use the View
-              all notifications link below to open them.
+              You have {unreadCount} unread notification{unreadCount === 1 ? '' : 's'}. Open all
+              notifications to read them.
             </p>
           ) : (
             <EmptyState
@@ -194,42 +222,62 @@ export function NotificationBell() {
         ) : (
           <ul className="max-h-80 divide-y divide-border overflow-y-auto">
             <AnimatePresence mode="popLayout" initial={false}>
-              {unreadRows.map((row) => (
-                <motion.li
-                  key={row._id}
-                  layout
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, x: 16 }}
-                  transition={{ duration: 0.18 }}
-                  className="flex items-start gap-3 px-4 py-3"
-                >
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {unreadRows.map((row) => {
+                const href = bookingNotificationHref(row);
+                const date = displayDate(row.createdAt);
+                const details = (
+                  <>
                     <p className="text-sm font-medium text-foreground">
                       {NOTIFICATION_LABELS[row.type]}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
                       {payloadSummary(row)}
                     </p>
-                    {displayDate(row.createdAt) ? (
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        {displayDate(row.createdAt)}
-                      </p>
+                    {date ? (
+                      <p className="text-xs text-muted-foreground tabular-nums">{date}</p>
                     ) : null}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 shrink-0"
-                    disabled={markRead.isPending}
-                    aria-label={`Mark ${NOTIFICATION_LABELS[row.type]} as read`}
-                    onClick={() => markRead.mutate(row._id)}
+                  </>
+                );
+                return (
+                  <m.li
+                    key={row._id}
+                    layout
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, x: 16 }}
+                    transition={{ duration: 0.18 }}
+                    className="flex items-start gap-3 px-4 py-3"
                   >
-                    <CheckIcon aria-hidden="true" className="size-4" />
-                  </Button>
-                </motion.li>
-              ))}
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      {href ? (
+                        <Link
+                          href={href}
+                          onClick={() => {
+                            markRead.mutate(row._id);
+                            setOpen(false);
+                          }}
+                          className="flex min-w-0 flex-col gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {details}
+                        </Link>
+                      ) : (
+                        details
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-11 shrink-0"
+                      disabled={markRead.isPending}
+                      aria-label={`Mark ${NOTIFICATION_LABELS[row.type]} as read`}
+                      onClick={() => markRead.mutate(row._id)}
+                    >
+                      <CheckIcon aria-hidden="true" className="size-4" />
+                    </Button>
+                  </m.li>
+                );
+              })}
             </AnimatePresence>
           </ul>
         )}

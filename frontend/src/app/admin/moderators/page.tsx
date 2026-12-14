@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import { ModeratorCreateForm } from '@/features/admin/moderator-create-form';
 import { requireAdmin } from '@/features/admin/server-auth';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Admin · Moderators' };
 
 export default async function AdminModeratorsPage() {
   const admin = await requireAdmin();

@@ -2,15 +2,21 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarBlankIcon, CurrencyCircleDollarIcon, TicketIcon } from '@phosphor-icons/react';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  Calendar as CalendarBlankIcon,
+  CircleDollarSign as CurrencyCircleDollarIcon,
+  Ticket as TicketIcon,
+} from 'lucide-react';
 import {
   ITINERA_CHART_PALETTE,
   ItineraBarChart,
 } from '@/components/shared/itinera-chart';
-import { AnimatedMoney } from '@/components/shared/motion-primitives';
-import { DatePicker } from '@/components/pickers/date-picker';
+import { AnimatedMoney, AnimatedNumber } from '@/components/shared/motion-primitives';
+import { DateRangePicker } from '@/components/pickers/date-range-picker';
+import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 
 export interface AnalyticsProviderView {
   providerType: 'airline' | 'hotel';
@@ -60,7 +66,7 @@ export function AdminAnalytics({
   const [start, setStart] = React.useState(from);
   const [end, setEnd] = React.useState(to);
   const [validationError, setValidationError] = React.useState<string | null>(null);
-  const currency = analytics?.currency || 'USD';
+  const currency = analytics?.currency || PLATFORM_CURRENCY;
 
   const chartData = React.useMemo<ChartRow[]>(
     () =>
@@ -70,6 +76,38 @@ export function AdminAnalytics({
         revenueMinor: provider.revenueMinor,
       })) ?? [],
     [analytics],
+  );
+
+  const columns = React.useMemo<ColumnDef<AnalyticsProviderView>[]>(
+    () => [
+      {
+        accessorKey: 'providerName',
+        header: 'Provider',
+        cell: ({ row }) => <span className="font-medium">{row.original.providerName}</span>,
+      },
+      {
+        accessorKey: 'providerType',
+        header: 'Type',
+        cell: ({ row }) => (
+          <span className="capitalize text-muted-foreground">{row.original.providerType}</span>
+        ),
+      },
+      {
+        accessorKey: 'bookings',
+        header: 'Bookings',
+        cell: ({ row }) => <span className="tabular-nums">{row.original.bookings}</span>,
+      },
+      {
+        accessorKey: 'revenueMinor',
+        header: 'Revenue',
+        cell: ({ row }) => (
+          <span className="font-mono tabular-nums">
+            {formatMoney(row.original.revenueMinor, currency)}
+          </span>
+        ),
+      },
+    ],
+    [currency],
   );
 
   const formatCurrencyTick = (value: number) => formatMoney(value, currency);
@@ -102,26 +140,18 @@ export function AdminAnalytics({
         }}
         className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:flex-row sm:flex-wrap sm:items-end"
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-56">
-          <DatePicker
-            label="From"
-            id="analytics-from"
-            name="from"
-            value={start || undefined}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-80">
+          <DateRangePicker
+            allowPastDates
+            startLabel="From"
+            endLabel="To"
+            placeholder="Select date range"
+            emptyHint="Pick an end date"
+            nightsLabel="days"
+            value={{ from: start || undefined, to: end || undefined }}
             onChange={(next) => {
-              setStart(next ?? '');
-              setValidationError(null);
-            }}
-          />
-        </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-56">
-          <DatePicker
-            label="To"
-            id="analytics-to"
-            name="to"
-            value={end || undefined}
-            onChange={(next) => {
-              setEnd(next ?? '');
+              setStart(next.from ?? '');
+              setEnd(next.to ?? '');
               setValidationError(null);
             }}
           />
@@ -170,18 +200,20 @@ export function AdminAnalytics({
                 <TicketIcon aria-hidden="true" className="size-4 text-primary" />
                 Bookings
               </span>
-              <span className="font-display text-2xl font-semibold text-foreground tabular-nums">
-                {analytics.totals.bookings}
-              </span>
+              <AnimatedNumber
+                value={analytics.totals.bookings}
+                className="font-display text-2xl font-semibold text-foreground tabular-nums"
+              />
               <span className="text-xs text-muted-foreground">
                 {analytics.totals.flightBookings} flights · {analytics.totals.hotelBookings} stays
               </span>
             </div>
             <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
               <span className="text-xs font-medium text-muted-foreground">Providers analyzed</span>
-              <span className="font-display text-2xl font-semibold text-foreground tabular-nums">
-                {analytics.providers.length}
-              </span>
+              <AnimatedNumber
+                value={analytics.providers.length}
+                className="font-display text-2xl font-semibold text-foreground tabular-nums"
+              />
               <span className="text-xs text-muted-foreground">Airlines and hotels with bookings</span>
             </div>
             <div className="flex flex-col gap-2 rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
@@ -230,31 +262,13 @@ export function AdminAnalytics({
           </div>
 
           {chartData.length > 0 ? (
-            <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
-              <table className="w-full caption-bottom text-sm">
-                <thead className="bg-surface-subtle [&_tr]:border-b">
-                  <tr>
-                    <th className="px-4 py-3 text-left font-medium">Provider</th>
-                    <th className="px-4 py-3 text-left font-medium">Type</th>
-                    <th className="px-4 py-3 text-right font-medium">Bookings</th>
-                    <th className="px-4 py-3 text-right font-medium">Revenue</th>
-                  </tr>
-                </thead>
-                <tbody className="[&_tr:last-child]:border-0">
-                  {analytics.providers.map((provider) => (
-                    <tr key={provider.providerId} className="border-b border-border">
-                      <td className="px-4 py-3 font-medium">{provider.providerName}</td>
-                      <td className="px-4 py-3 capitalize text-muted-foreground">
-                        {provider.providerType}
-                      </td>
-                      <td className="px-4 py-3 text-right tabular-nums">{provider.bookings}</td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums">
-                        {formatMoney(provider.revenueMinor, currency)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="[&_td:nth-child(3)]:text-right [&_td:nth-child(4)]:text-right [&_th:nth-child(3)]:text-right [&_th:nth-child(4)]:text-right">
+              <KiboDataTable
+                sortable
+                columns={columns}
+                data={analytics.providers}
+                exportCsv={{ filename: 'provider-analytics.csv' }}
+              />
             </div>
           ) : null}
         </>

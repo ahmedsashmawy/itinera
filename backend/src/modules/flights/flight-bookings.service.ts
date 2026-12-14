@@ -1024,6 +1024,7 @@ export class FlightBookingsService {
   async expireLapsedHolds(now: Date = new Date()): Promise<number> {
     const due = await this.bookings
       .find({ status: 'pending_payment', holdExpiresAt: { $lte: now } }, { _id: 1, holdExpiresAt: 1 })
+      .limit(50)
       .lean<Array<{ _id: Types.ObjectId; holdExpiresAt: Date }>>()
       .exec();
     let expired = 0;
@@ -1063,6 +1064,7 @@ export class FlightBookingsService {
   async expireLapsedChanges(now: Date = new Date()): Promise<number> {
     const due = await this.bookings
       .find({ 'changePending.expiresAt': { $lte: now } }, { _id: 1 })
+      .limit(50)
       .lean<Array<{ _id: Types.ObjectId }>>()
       .exec();
     let released = 0;

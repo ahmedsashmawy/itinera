@@ -2,7 +2,11 @@
 
 import * as React from 'react';
 import { Command } from 'cmdk';
-import { CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
+import {
+  ChevronsUpDown as CaretUpDownIcon,
+  Check as CheckIcon,
+  Search as MagnifyingGlassIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -99,12 +103,12 @@ export const KiboCombobox = React.memo(function KiboCombobox({
         align="start"
       >
         <Command loop className="flex w-full flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground">
-          <div className="flex items-center gap-2 border-b border-border px-3 py-2 focus-within:bg-surface-subtle/40 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring">
+          <div className="flex items-center gap-2 rounded-t-xl border-b border-border px-3 py-2 focus-within:bg-surface-subtle/40">
             <MagnifyingGlassIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             <Command.Input
               aria-label={searchPlaceholder}
               placeholder={searchPlaceholder}
-              className="flex h-8 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
+              className="flex h-8 w-full rounded-md bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0 md:text-sm"
             />
           </div>
           <Command.List id={listId} className="max-h-60 overflow-y-auto p-1">
@@ -141,7 +145,7 @@ export const KiboCombobox = React.memo(function KiboCombobox({
                     <div className="flex min-w-0 items-center gap-2">
                       <CheckIcon
                         aria-hidden="true"
-                        weight="bold"
+
                         className={cn('size-4 shrink-0 text-primary', isSelected ? 'opacity-100' : 'opacity-0')}
                       />
                       <span className="truncate">{opt.label}</span>

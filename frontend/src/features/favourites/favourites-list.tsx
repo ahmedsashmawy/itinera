@@ -3,10 +3,11 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { HeartIcon } from '@phosphor-icons/react';
+import { Heart as HeartIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
+import { AnimatedList, AnimatedListItem } from '@/components/shared/motion-primitives';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import { ApiRequestError } from '@/lib/api/types';
@@ -33,7 +34,7 @@ const EMPTY_COPY: Record<
 > = {
   all: {
     title: 'No favourites yet',
-    description: 'Save hotels and public itineraries with the heart button to find them here later.',
+    description: 'Save hotels and public itineraries to find them here later.',
     actionLabel: 'Find a hotel',
     actionHref: '/hotels',
   },
@@ -127,7 +128,7 @@ export function FavouritesList({ initialData, type }: FavouritesListProps) {
       {visible.length === 0 ? (
         <EmptyState
           headingAs="h2"
-          icon={<HeartIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          icon={<HeartIcon aria-hidden="true" className="size-5" />}
           title={meta.page > 1 && meta.total > 0 ? 'Nothing on this page' : empty.title}
           description={
             meta.page > 1 && meta.total > 0
@@ -140,16 +141,17 @@ export function FavouritesList({ initialData, type }: FavouritesListProps) {
           }
         />
       ) : (
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Saved favourites">
+        <AnimatedList className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((favourite) => (
-            <FavouriteCard
-              key={favourite.id}
-              favourite={favourite}
-              removing={removingId === favourite.id}
-              onRemove={setConfirming}
-            />
+            <AnimatedListItem key={favourite.id}>
+              <FavouriteCard
+                favourite={favourite}
+                removing={removingId === favourite.id}
+                onRemove={setConfirming}
+              />
+            </AnimatedListItem>
           ))}
-        </ul>
+        </AnimatedList>
       )}
 
       <PaginationBar meta={meta} onPageChange={goTo} />

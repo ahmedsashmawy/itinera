@@ -1,13 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import { WarningIcon } from '@phosphor-icons/react';
+import { TriangleAlert as WarningIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { CurrencySelect } from '@/components/shared/reference-selects';
 import { AnimatedMoney } from '@/components/shared/motion-primitives';
 import type { CurrencyRow } from '@/lib/api/types';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { BUDGET_CATEGORY_LABELS } from '../types';
 import type { BudgetTotals } from '../types';
 
@@ -80,7 +80,7 @@ export function BudgetBreakdownPanel({
           <AlertTitle>Conversion unavailable</AlertTitle>
           <AlertDescription>
             No cached rate covers {totals.displayCurrency} today. Planned amounts stay in their
-            original currencies instead of being guessed.
+            original currencies.
           </AlertDescription>
         </Alert>
       )}
@@ -102,9 +102,9 @@ export function BudgetBreakdownPanel({
           </dd>
         </div>
         <div className="min-w-0 rounded-lg bg-surface-subtle/70 p-3">
-          <dt className="text-xs text-muted-foreground">Bookings (USD)</dt>
+          <dt className="text-xs text-muted-foreground">Bookings ({PLATFORM_CURRENCY})</dt>
           <dd className="text-sm font-medium text-foreground">
-            <AnimatedMoney amountMinor={actual} currency="USD" />
+            <AnimatedMoney amountMinor={actual} currency={PLATFORM_CURRENCY} />
           </dd>
         </div>
         <div className="min-w-0 rounded-lg bg-surface-subtle/70 p-3">
@@ -118,6 +118,11 @@ export function BudgetBreakdownPanel({
         </div>
       </dl>
 
+      {totals.byDay.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
+          Add a day to see the breakdown.
+        </p>
+      ) : (
       <div className="grid gap-4">
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-foreground">By category</h3>
@@ -139,7 +144,7 @@ export function BudgetBreakdownPanel({
                   </span>
                   {row.actualMinor > 0 && (
                     <span className="text-xs text-muted-foreground">
-                      actual {formatMoney(row.actualMinor, 'USD')}
+                      actual {formatMoney(row.actualMinor, PLATFORM_CURRENCY)}
                     </span>
                   )}
                 </span>
@@ -169,7 +174,7 @@ export function BudgetBreakdownPanel({
                     />
                     {row.actualMinor > 0 && (
                       <span className="text-xs text-muted-foreground">
-                        + {formatMoney(row.actualMinor, 'USD')}
+                        + {formatMoney(row.actualMinor, PLATFORM_CURRENCY)}
                       </span>
                     )}
                   </span>
@@ -179,6 +184,7 @@ export function BudgetBreakdownPanel({
           )}
         </div>
       </div>
+      )}
     </section>
   );
 }

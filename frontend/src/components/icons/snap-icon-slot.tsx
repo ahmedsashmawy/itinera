@@ -50,43 +50,42 @@ const SNAP_ICONS: Record<SnapIconName, SnapIconComponent> = {
 export interface SnapIconHoverContainerProps {
   iconName: SnapIconName;
   iconSize?: number;
-  strokeWidth?: number;
   iconClassName?: string;
   iconWrapperClassName?: string;
   className?: string;
+  /** Render as `li` when the container is a direct child of a semantic list. */
+  as?: 'div' | 'li';
   children: React.ReactNode;
 }
 
 /**
  * Client hover/focus container so Server Components can render parent-triggered
- * Snapicon highlights without passing component references across the RSC boundary.
+ * AnimateIcons (Lucide) highlights without passing component references across the RSC boundary.
  */
 export function SnapIconHoverContainer({
   iconName,
   iconSize = 20,
-  strokeWidth = 1.65,
   iconClassName = 'size-5',
   iconWrapperClassName = 'flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-primary',
   className,
+  as: Tag = 'div',
   children,
 }: SnapIconHoverContainerProps) {
   const { ref, triggerProps } = useIconTrigger();
   const Icon = SNAP_ICONS[iconName];
 
   return (
-    <div className={className} {...triggerProps}>
+    <Tag className={className} {...triggerProps}>
       <div className={iconWrapperClassName}>
         <Icon
           ref={ref}
-          trigger="manual"
           size={iconSize}
-          strokeWidth={strokeWidth}
           aria-hidden="true"
           className={iconClassName}
         />
       </div>
       {children}
-    </div>
+    </Tag>
   );
 }
 
@@ -98,7 +97,7 @@ export interface SnapIconTermCardProps {
 }
 
 /**
- * Valid `<dl>` term/value card whose Snapicon animates when hovering anywhere on the card.
+ * Valid `<dl>` term/value card whose AnimateIcons (Lucide) icon animates when hovering anywhere on the card.
  */
 export function SnapIconTermCard({
   iconName,
@@ -120,9 +119,7 @@ export function SnapIconTermCard({
       <dt className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <Icon
           ref={ref}
-          trigger="manual"
           size={14}
-          strokeWidth={1.7}
           aria-hidden="true"
           className="size-3.5 shrink-0"
         />

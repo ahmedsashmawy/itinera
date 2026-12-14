@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { serverApiFetch } from '@/lib/api/server';
 import { AccessNotice } from '@/features/hotel-bookings/access-notice';
@@ -49,7 +49,7 @@ export default async function HotelRoomsPage({ searchParams }: { searchParams: P
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
       <header className="flex max-w-2xl flex-col gap-2">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">Rooms</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">

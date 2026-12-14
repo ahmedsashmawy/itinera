@@ -31,7 +31,9 @@ import { STRIPE } from './ports/stripe.port';
 /**
  * P7's lane. The two ports are the only place these routes touch another lane's
  * data (bookings) or the outside world (Stripe), so P4/P6 can swap the booking
- * binding and a keyless machine still boots with the local Stripe stand-in.
+ * binding. The in-memory Stripe stand-in is only for tests or an explicit
+ * `ALLOW_LOCAL_STRIPE=true`; elsewhere a keyless machine fails fast through
+ * StripeAdapter instead of silently charging nothing.
  */
 @Module({
   imports: [
@@ -59,10 +61,19 @@ import { STRIPE } from './ports/stripe.port';
     {
       provide: STRIPE,
       inject: [ConfigService],
-      useFactory: (config: ConfigService) =>
-        config.get<string>('STRIPE_SECRET_KEY')
-          ? new StripeAdapter(config)
-          : new LocalStripeAdapter(config),
+      useFactory: (config: ConfigService) => {
+        // PAY-01: never silently fall back to the fake Stripe in a deployed
+        // environment. Tests (NODE_ENV=test) and an explicit opt-in may use it;
+        // everyone else gets the real adapter, which throws cleanly when the
+        // key is missing instead of accepting payments that never reach Stripe.
+        const allowLocal =
+          config.get<string>('NODE_ENV') === 'test' ||
+          config.get<string>('ALLOW_LOCAL_STRIPE') === 'true';
+        if (!config.get<string>('STRIPE_SECRET_KEY') && allowLocal) {
+          return new LocalStripeAdapter(config);
+        }
+        return new StripeAdapter(config);
+      },
     },
   ],
   exports: [PaymentsService, RefundsService],

@@ -8,8 +8,11 @@ export function formatInTimeZone(
   variant: 'time' | 'datetime' | 'date' | 'shortTimeZone' = 'datetime',
   locale = 'en-US',
 ): string {
+  // Seeded/legacy rows can carry a missing or malformed timestamp. Fall back
+  // instead of rendering "undefined"/"Invalid Date" (or throwing downstream).
+  if (utcIso === null || utcIso === undefined || utcIso === '') return '—';
   const date = typeof utcIso === 'string' ? new Date(utcIso) : utcIso;
-  if (Number.isNaN(date.getTime())) return String(utcIso);
+  if (Number.isNaN(date.getTime())) return '—';
 
   const zone = timeZone || 'UTC';
 

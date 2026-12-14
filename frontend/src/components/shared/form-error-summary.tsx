@@ -49,7 +49,7 @@ export function FormErrorSummary({
       tabIndex={-1}
       aria-labelledby={headingId}
       className={cn(
-        'rounded-lg border border-status-danger-border bg-status-danger-bg p-3.5 text-sm text-status-danger focus:outline-2 focus:outline-offset-2 focus:outline-ring',
+        'animate-itinera-in rounded-lg border border-status-danger-border bg-status-danger-bg p-3.5 text-sm text-status-danger focus:outline-2 focus:outline-offset-2 focus:outline-ring',
         className,
       )}
     >

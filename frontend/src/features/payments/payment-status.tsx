@@ -9,7 +9,7 @@ import { CopyButton } from '@/components/shared/copy-button';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import type { BookingType, CheckoutBooking, PaymentStatus, RefundStatus } from './checkout-types';
 
 export function PaymentMonitor({
@@ -116,7 +116,7 @@ export function RefundSummary({
   const refund = useQuery({
     queryKey: ['checkout-refund', cancellation.refundId],
     queryFn: ({ signal }) =>
-      apiFetch<{ status: RefundStatus; amountMinor: number }>(
+      apiFetch<{ status: RefundStatus; amountMinor: number; currency?: string }>(
         `/api/refunds/${encodeURIComponent(cancellation.refundId!)}`,
         { signal, cache: 'no-store' },
       ),
@@ -129,6 +129,7 @@ export function RefundSummary({
   }, [refund.error, redirectToLogin]);
   const status = refund.data?.status ?? cancellation.refundStatus;
   const amount = refund.data?.amountMinor ?? cancellation.refundMinor;
+  const currency = refund.data?.currency ?? PLATFORM_CURRENCY;
   const labels = { pending: 'Pending', refunded: 'Refunded', failed: 'Failed' } as const;
   const tones = { pending: 'pending', refunded: 'confirmed', failed: 'danger' } as const;
   return (
@@ -137,7 +138,7 @@ export function RefundSummary({
         <h2 className="font-display text-2xl">Refund</h2>
         {status && <KiboStatus label={labels[status]} tone={tones[status]} />}
       </div>
-      {amount !== undefined && <p className="font-mono tabular-nums">{formatMoney(amount, 'USD')}</p>}
+      {amount !== undefined && <p className="font-mono tabular-nums">{formatMoney(amount, currency)}</p>}
       {cancellation.refundId && !status && !refund.error && <p role="status">Checking refund status…</p>}
       {refund.error && (
         <div>

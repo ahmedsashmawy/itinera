@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Dialog as SheetPrimitive } from 'radix-ui';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { XIcon } from '@phosphor-icons/react';
+import { X as XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const Sheet = SheetPrimitive.Root;
@@ -64,7 +64,7 @@ export const SheetContent = React.forwardRef<
       {children}
       <SheetPrimitive.Close
         aria-label="Close panel"
-        className="absolute right-3 top-3 inline-flex size-9 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring before:absolute before:-inset-1 before:content-['']"
+        className="absolute right-3 top-3 inline-flex size-11 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring before:absolute before:-inset-1 before:content-['']"
       >
         <XIcon aria-hidden="true" className="size-4" />
       </SheetPrimitive.Close>

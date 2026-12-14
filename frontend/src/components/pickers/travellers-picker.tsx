@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { CheckIcon, InfoIcon, UsersIcon } from '@phosphor-icons/react';
+import { Check as CheckIcon, Info as InfoIcon, Users as UsersIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { PickerField } from './picker-field';
@@ -26,6 +26,8 @@ export interface TravellersPickerProps {
   hideInfants?: boolean;
   /** Seat cap for adults + children. Infants sit on laps. Defaults to 9. */
   maxTotal?: number;
+  /** Noun for the capacity rule: "seats" on flights, "guests" on hotels. */
+  capacityNoun?: string;
   label?: string;
   appearance?: 'bar' | 'field';
   /** Controlled open state; omit to let the picker manage its own. */
@@ -33,6 +35,9 @@ export interface TravellersPickerProps {
   onOpenChange?: (open: boolean) => void;
   disabled?: boolean;
   className?: string;
+  /** Marks the trigger invalid and links it to a visible error message. */
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 const CABIN_OPTIONS: ReadonlyArray<{ value: CabinClass; label: string; description: string }> = [
@@ -77,12 +82,15 @@ export function TravellersPicker({
   showCabin = true,
   hideInfants = false,
   maxTotal = 9,
-  label = 'Travellers',
+  capacityNoun = 'seats',
+  label = 'Travelers',
   appearance = 'field',
   open,
   onOpenChange,
   disabled = false,
   className,
+  invalid = false,
+  describedBy,
 }: TravellersPickerProps) {
   const reactId = React.useId();
   const cabinLabelId = `${reactId}-cabin-label`;
@@ -111,7 +119,7 @@ export function TravellersPicker({
   ].join(', ');
   const hint = showCabin ? `${cabinOption.label} · ${ages}` : ages;
 
-  const valueText = pluralize(travellerCount, 'traveller', 'travellers');
+  const valueText = pluralize(travellerCount, 'traveler', 'travelers');
 
   const handleAdults = (adults: number) => {
     update({ adults, infants: Math.min(value.infants, adults) });
@@ -152,11 +160,7 @@ export function TravellersPicker({
   // Only limits a user can run into are explained here; the adult minimum is
   // carried by the disabled − button's reason instead of a permanent note.
   const limitNote =
-    seats >= maxTotal
-      ? `Up to ${maxTotal} seats per booking`
-      : !hideInfants && value.infants > 0 && value.infants >= value.adults
-        ? 'Each infant needs an adult'
-        : null;
+    seats >= maxTotal ? `Maximum ${maxTotal} ${capacityNoun} per booking` : null;
 
   return (
     <PickerSurface
@@ -170,6 +174,8 @@ export function TravellersPicker({
           icon={<UsersIcon />}
           appearance={appearance}
           disabled={disabled}
+          invalid={invalid}
+          describedBy={describedBy}
           className={className}
         />
       }
@@ -178,7 +184,7 @@ export function TravellersPicker({
       footer={
         <>
           <span className="text-xs text-muted-foreground">
-            {seats} of {maxTotal} seats
+            {seats} of {maxTotal} {capacityNoun}
           </span>
           <Button type="button" variant="default" onClick={() => handleOpenChange(false)}>
             Done
@@ -188,15 +194,16 @@ export function TravellersPicker({
     >
       <div className="flex flex-col gap-4">
         <div className="divide-y divide-border">
-          <TravellerRow name="Adults" description="Age 12+">
+          <TravellerRow name="Adults" description="Age 12+ · at least one adult">
             <Stepper
               label="Adults"
               value={value.adults}
               min={1}
               max={maxTotal - value.children}
               onChange={handleAdults}
+              description="At least one adult is required. Use the arrow keys to change."
               decrementDisabledReason="At least one adult is required"
-              incrementDisabledReason={`Up to ${maxTotal} seats per booking`}
+              incrementDisabledReason={`Maximum ${maxTotal} ${capacityNoun} per booking`}
             />
           </TravellerRow>
           <TravellerRow name="Children" description="Age 2–11">
@@ -206,7 +213,7 @@ export function TravellersPicker({
               min={0}
               max={maxTotal - value.adults}
               onChange={(children) => update({ children })}
-              incrementDisabledReason={`Up to ${maxTotal} seats per booking`}
+              incrementDisabledReason={`Maximum ${maxTotal} ${capacityNoun} per booking`}
             />
           </TravellerRow>
           {hideInfants ? null : (
@@ -217,11 +224,16 @@ export function TravellersPicker({
                 min={0}
                 max={value.adults}
                 onChange={(infants) => update({ infants })}
-                incrementDisabledReason="Each infant needs an adult"
+                incrementDisabledReason="One infant per adult. Add another adult for more."
               />
             </TravellerRow>
           )}
         </div>
+        {!hideInfants && value.infants > 0 && value.infants >= value.adults ? (
+          <p className="text-xs leading-5 text-muted-foreground">
+            One infant per adult. Add another adult for more infants.
+          </p>
+        ) : null}
 
         {limitNote ? (
           <p className="flex items-start gap-1.5 text-xs leading-5 text-muted-foreground">

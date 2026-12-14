@@ -7,8 +7,9 @@ import {
   type FieldErrors,
   type UseFormRegister,
 } from 'react-hook-form';
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { Plus as PlusIcon, Trash2 as TrashIcon } from 'lucide-react';
 import { formatMoney } from '@/lib/format/money';
+import { PLATFORM_CURRENCY } from '@/features/hotels/hotel-format';
 import { DatePicker } from '@/components/pickers/date-picker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -119,7 +120,7 @@ export function PassengerFields({
       <div className="flex flex-col gap-3 border-t border-border pt-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-xs font-semibold text-foreground">Extra baggage</span>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {freeBags} free checked bag{freeBags === 1 ? '' : 's'} · {bagPriceLabel} · max{' '}
             {maxBagKg} kg each
           </span>
@@ -141,7 +142,7 @@ export function PassengerFields({
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <Label
                   htmlFor={`passenger-${index}-bag-${bagIndex}`}
-                  className="text-[11px] text-muted-foreground"
+                  className="text-xs text-muted-foreground"
                 >
                   Bag {bagIndex + 1} weight (kg)
                 </Label>
@@ -211,16 +212,16 @@ function describeExtraBagPrices(prices: readonly number[]): string {
   const unique = Array.from(new Set(prices));
   if (unique.length <= 1) {
     const suffix = prices.length > 1 ? ' per segment' : '';
-    return `${formatMoney(unique[0] ?? 0, 'USD')} per extra bag${suffix}`;
+    return `${formatMoney(unique[0] ?? 0, PLATFORM_CURRENCY)} per extra bag${suffix}`;
   }
   if (prices.length === 2) {
-    return `${formatMoney(prices[0] ?? 0, 'USD')} outbound · ${formatMoney(
+    return `${formatMoney(prices[0] ?? 0, PLATFORM_CURRENCY)} outbound · ${formatMoney(
       prices[1] ?? 0,
-      'USD',
+      PLATFORM_CURRENCY,
     )} return per extra bag`;
   }
-  return `${formatMoney(Math.min(...unique), 'USD')}–${formatMoney(
+  return `${formatMoney(Math.min(...unique), PLATFORM_CURRENCY)} to ${formatMoney(
     Math.max(...unique),
-    'USD',
+    PLATFORM_CURRENCY,
   )} per extra bag per segment`;
 }

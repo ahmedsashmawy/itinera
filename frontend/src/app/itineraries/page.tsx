@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { PathIcon, PlusIcon, WarningIcon } from '@phosphor-icons/react/dist/ssr';
+import { Route as PathIcon, Plus as PlusIcon, TriangleAlert as WarningIcon } from 'lucide-react';
 import { serverApiFetch } from '@/lib/api/server';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/empty-state';
+import { StaggerItem, StaggerList } from '@/components/shared/motion-primitives';
 import { ItineraryCard } from '@/features/itineraries/components/itinerary-card';
 import { ItineraryPagination } from '@/features/itineraries/components/itinerary-pagination';
 import { loadCountries, requireItineraryUser } from '@/features/itineraries/server-data';
@@ -38,7 +39,7 @@ export default async function ItinerariesPage({
 
   if (!list.ok || !list.data) {
     return (
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
         <h1 className="font-display text-3xl font-semibold text-foreground">My itineraries</h1>
         <Alert variant="destructive">
           <WarningIcon aria-hidden="true" />
@@ -57,13 +58,13 @@ export default async function ItinerariesPage({
   const { data, meta } = list.data;
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="font-display text-3xl font-semibold text-foreground">My itineraries</h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
             Day-by-day plans with live FX budgets, photos and confirmed bookings. Public plans can
-            be cloned by other travellers.
+            be cloned by other travelers.
           </p>
         </div>
         <Button asChild>
@@ -95,13 +96,13 @@ export default async function ItinerariesPage({
         </div>
       ) : (
         <>
-          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <StaggerList className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {data.map((itinerary) => (
-              <li key={itinerary._id} className="min-w-0">
+              <StaggerItem key={itinerary._id} className="min-w-0">
                 <ItineraryCard itinerary={itinerary} countries={countries} />
-              </li>
+              </StaggerItem>
             ))}
-          </ul>
+          </StaggerList>
           <ItineraryPagination meta={meta} basePath="/itineraries" />
         </>
       )}

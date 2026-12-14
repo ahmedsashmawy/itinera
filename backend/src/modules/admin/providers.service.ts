@@ -154,16 +154,6 @@ export class ProvidersService {
     };
   }
 
-  /** Release every open hold on the provider. Returns the expired booking ids and count. */
-  async releasePendingHolds(
-    providerType: ProviderType,
-    providerId: Types.ObjectId,
-    session: ClientSession,
-  ): Promise<number> {
-    const ids = await this.releasePendingHoldIds(providerType, providerId, session);
-    return ids.length;
-  }
-
   async releasePendingHoldIds(
     providerType: ProviderType,
     providerId: Types.ObjectId,

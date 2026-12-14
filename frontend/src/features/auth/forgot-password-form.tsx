@@ -85,9 +85,10 @@ export function ForgotPasswordForm() {
               <Label htmlFor="fp-email">Email</Label>
               <Input
                 id="fp-email"
+                className="min-h-11"
                 type="email"
                 autoComplete="email"
-                placeholder="nour@example.com"
+                placeholder="you@example.com"
                 aria-invalid={Boolean(form.formState.errors.email)}
                 aria-describedby={form.formState.errors.email ? 'fp-email-error' : undefined}
                 {...form.register('email')}
@@ -98,14 +99,14 @@ export function ForgotPasswordForm() {
                 </p>
               )}
             </div>
-            <Button type="submit" disabled={form.formState.isSubmitting} className="w-full">
+            <Button type="submit" disabled={form.formState.isSubmitting} className="min-h-11 w-full">
               {form.formState.isSubmitting ? 'Sending link…' : 'Send reset link'}
             </Button>
           </form>
         )}
       </CardContent>
       <CardFooter className="justify-center text-xs text-muted-foreground">
-        <Link href="/login" className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline">
+        <Link href="/login" className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline-offset-4 hover:underline">
           Back to sign in
         </Link>
       </CardFooter>

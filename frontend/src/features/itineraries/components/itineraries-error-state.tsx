@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { ArrowClockwiseIcon, WarningIcon } from '@phosphor-icons/react';
+import { RotateCw as ArrowClockwiseIcon, TriangleAlert as WarningIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 /** GEN-16: route-level recovery state shared by the three owner routes. */

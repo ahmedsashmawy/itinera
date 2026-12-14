@@ -18,6 +18,7 @@ import {
 } from '../database/schemas/reference.schemas';
 import { User, UserDocument } from '../database/schemas/user.schema';
 import { seedHotelBookingsDemo } from '../hotel-bookings/seed/hotel-bookings.seed';
+import { seedFlagshipItinerary } from '../itineraries/seed/itineraries.seed';
 import { pickHotelTimeZone } from '../modules/hotels/hotel-time-zone';
 
 const DATA_DIR = resolve(process.cwd(), 'seed', 'data');
@@ -64,10 +65,37 @@ const DEMO_HOTEL_ROOMS = [
 ] as const;
 const DEMO_HOTEL_MODERATOR_EMAIL = 'hotel.moderator@travel.local';
 
-/** Departure day offsets kept short so a seed run always yields upcoming flights. */
-const DEMO_FLIGHTS = [
-  { flightNumber: 'MS801', daysAhead: 2 },
-  { flightNumber: 'MS802', daysAhead: 3 },
+/**
+ * F37: one demo service per Direct Route Board corridor, so every board link
+ * lands on a real scheduled flight. The +14 day rows match the date the home
+ * quick search and the route board default to. `arrivalDayOffset` keeps long
+ * haul (LHR -> HND) arrival after departure.
+ */
+const DEMO_CORRIDORS = [
+  {
+    from: 'CAI',
+    to: 'JFK',
+    flights: [
+      { flightNumber: 'MS801', daysAhead: 2, arrivalDayOffset: 0 },
+      { flightNumber: 'MS802', daysAhead: 3, arrivalDayOffset: 0 },
+      { flightNumber: 'MS811', daysAhead: 14, arrivalDayOffset: 0 },
+    ],
+  },
+  {
+    from: 'CAI',
+    to: 'LHR',
+    flights: [{ flightNumber: 'MS812', daysAhead: 14, arrivalDayOffset: 0 }],
+  },
+  {
+    from: 'LHR',
+    to: 'HND',
+    flights: [{ flightNumber: 'MS813', daysAhead: 14, arrivalDayOffset: 1 }],
+  },
+  {
+    from: 'CDG',
+    to: 'DXB',
+    flights: [{ flightNumber: 'MS814', daysAhead: 14, arrivalDayOffset: 0 }],
+  },
 ] as const;
 
 /**
@@ -121,14 +149,15 @@ export class SeedService {
     await this.seedHotelCatalog();
     // P6's demo bookings sit on the hotel and rooms seeded just above (HTL-20, HTL-23, HTL-24).
     await seedHotelBookingsDemo(this.connection);
+    // F38: the flagship public plan links one of those Confirmed bookings (ITN-27).
+    await seedFlagshipItinerary(this.connection, platformCurrency);
   }
 
   /**
-   * P3's demo inventory so P4 search and hold tests have a real route. Both
-   * flights share CAI -> JFK and its cabins, and their counters start at
-   * capacity; a test that needs a full cabin fills it through a hold, which
-   * keeps `available + held <= capacity` true instead of seeding a fake
-   * counter.
+   * P3's demo inventory, extended (F37) to every corridor on the home route
+   * board. Cabin counters start at capacity; a test that needs a full cabin
+   * fills it through a hold, which keeps `available + held <= capacity` true
+   * instead of seeding a fake counter.
    *
    * Idempotent: the airline is keyed by code, each flight by airline and
    * number. A second run inserts nothing.
@@ -146,60 +175,69 @@ export class SeedService {
     ).exec();
     if (!airline) return;
 
-    const [cairo, newYork] = await Promise.all([
-      this.airports.findById('CAI').lean().exec(),
-      this.airports.findById('JFK').lean().exec(),
-    ]);
-    if (!cairo || !newYork) {
-      this.logger.warn('Seed airports CAI/JFK are missing; skipped the demo flights.');
+    const codes = [...new Set(DEMO_CORRIDORS.flatMap((corridor) => [corridor.from, corridor.to]))];
+    const rows = await this.airports.find({ _id: { $in: codes } }).lean().exec();
+    const byCode = new Map(rows.map((row) => [row._id, row]));
+    const missing = codes.filter((code) => !byCode.has(code));
+    if (missing.length > 0) {
+      this.logger.warn(`Seed airports ${missing.join('/')} are missing; skipped the demo flights.`);
       return;
     }
 
     let inserted = 0;
-    for (const { flightNumber, daysAhead } of DEMO_FLIGHTS) {
-      if (await this.flights.exists({ airlineId: airline._id, flightNumber })) continue;
+    let total = 0;
+    for (const corridor of DEMO_CORRIDORS) {
+      const origin = byCode.get(corridor.from)!;
+      const destination = byCode.get(corridor.to)!;
+      for (const { flightNumber, daysAhead, arrivalDayOffset } of corridor.flights) {
+        total += 1;
+        if (await this.flights.exists({ airlineId: airline._id, flightNumber })) continue;
 
-      const departureDate = new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10);
-      // Zones come from the seeded airport rows, never from a hard-coded offset.
-      const departureUtc = this.timezone.fromLocalDateTime(`${departureDate}T10:00`, cairo.timeZone);
-      const arrivalUtc = this.timezone.fromLocalDateTime(`${departureDate}T14:00`, newYork.timeZone);
+        const departureDate = new Date(Date.now() + daysAhead * 86_400_000).toISOString().slice(0, 10);
+        const arrivalDate = new Date(
+          Date.now() + (daysAhead + arrivalDayOffset) * 86_400_000,
+        ).toISOString().slice(0, 10);
+        // Zones come from the seeded airport rows, never from a hard-coded offset.
+        const departureUtc = this.timezone.fromLocalDateTime(`${departureDate}T10:00`, origin.timeZone);
+        const arrivalUtc = this.timezone.fromLocalDateTime(`${arrivalDate}T14:00`, destination.timeZone);
 
-      await this.flights.create({
-        airlineId: airline._id,
-        flightNumber,
-        departureAirportId: cairo._id,
-        arrivalAirportId: newYork._id,
-        departureUtc,
-        departureLocalDate: departureDate,
-        arrivalUtc,
-        durationMin: Math.round((arrivalUtc.getTime() - departureUtc.getTime()) / 60_000),
-        status: 'scheduled',
-        cabins: [
-          {
-            cabinClass: 'economy',
-            capacity: 180,
-            available: 180,
-            held: 0,
-            priceMinor: 450_000,
-            freeBags: 1,
-            maxBagKg: 23,
-          },
-          {
-            cabinClass: 'business',
-            capacity: 20,
-            available: 20,
-            held: 0,
-            priceMinor: 900_000,
-            freeBags: 2,
-            maxBagKg: 32,
-          },
-        ],
-      });
-      inserted += 1;
+        await this.flights.create({
+          airlineId: airline._id,
+          flightNumber,
+          departureAirportId: origin._id,
+          arrivalAirportId: destination._id,
+          departureUtc,
+          departureLocalDate: departureDate,
+          arrivalUtc,
+          durationMin: Math.round((arrivalUtc.getTime() - departureUtc.getTime()) / 60_000),
+          status: 'scheduled',
+          cabins: [
+            {
+              cabinClass: 'economy',
+              capacity: 180,
+              available: 180,
+              held: 0,
+              priceMinor: 450_000,
+              freeBags: 1,
+              maxBagKg: 23,
+            },
+            {
+              cabinClass: 'business',
+              capacity: 20,
+              available: 20,
+              held: 0,
+              priceMinor: 900_000,
+              freeBags: 2,
+              maxBagKg: 32,
+            },
+          ],
+        });
+        inserted += 1;
+      }
     }
 
     this.logger.log(
-      `Flights: ${DEMO_FLIGHTS.length} demo rows (${inserted} inserted, ${DEMO_FLIGHTS.length - inserted} already present).`,
+      `Flights: ${total} demo rows (${inserted} inserted, ${total - inserted} already present).`,
     );
   }
 
@@ -375,14 +413,16 @@ function toAirport(row: Record<string, string>): Airport {
   return {
     _id: row.iata_code,
     name: row.name,
-    cityId: row.city_id,
+    // Airports.csv uses "Luxor" while Cities.csv uses "luxor"; the reference
+    // keys are case-folded so LXR links cleanly to its city record.
+    cityId: row.city_id.toLowerCase(),
     countryCode: row.country_code,
     timeZone: row.time_zone,
   };
 }
 
 function toAttraction(row: Record<string, string>): Attraction {
-  return { _id: row.attraction_id, name: row.name, cityId: row.city_id };
+  return { _id: row.attraction_id, name: row.name, cityId: row.city_id.toLowerCase() };
 }
 
 /**

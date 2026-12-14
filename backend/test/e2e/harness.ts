@@ -76,6 +76,9 @@ async function startDatabase(): Promise<MongoMemoryReplSet | undefined> {
   }
 
   const server = await MongoMemoryReplSet.create({
+    // The library defaults each instance's launchTimeout to 10s, which flakes
+    // when mongod starts cold on a busy machine (users.e2e-spec.ts hit this).
+    instanceOpts: [{ launchTimeout: 60_000 }],
     replSet: { count: 1, storageEngine: 'wiredTiger' },
   });
   process.env.MONGODB_URI = server.getUri();

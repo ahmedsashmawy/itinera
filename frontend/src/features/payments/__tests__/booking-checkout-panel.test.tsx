@@ -223,9 +223,51 @@ it("closes checkout when an accepted hold has expired", async () => {
   expect(
     screen.queryByRole("button", { name: "Continue to card payment" }),
   ).toBeNull();
-  expect(screen.getByRole("link", { name: "Search flights" })).toHaveAttribute(
-    "href",
-    "/flights",
-  );
+  expect(
+    screen.getByRole("link", { name: "Search this route again" }),
+  ).toHaveAttribute("href", "/flights");
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it.each(["confirmed", "completed"] as const)(
+  "shows a paid confirmation with a booking link for a %s booking",
+  (status) => {
+    vi.stubGlobal("fetch", vi.fn());
+    show(policies(true), { ...booking(), status });
+    expect(
+      screen.getByText("This booking is already paid and confirmed."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View booking" })).toHaveAttribute(
+      "href",
+      "/bookings/flights/my-flight",
+    );
+    expect(
+      screen.queryByText("This booking does not require a payment."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Continue to card payment" }),
+    ).toBeNull();
+  },
+);
+
+it("keeps the no-payment wording only for truly non-payable bookings", () => {
+  vi.stubGlobal("fetch", vi.fn());
+  show(policies(true), { ...booking(), status: "no_payment_required" });
+  expect(
+    screen.getByText("This booking does not require a payment."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("This booking is already paid and confirmed."),
+  ).not.toBeInTheDocument();
+});
+
+it("explains that a cancelled booking has no payment due", () => {
+  vi.stubGlobal("fetch", vi.fn());
+  show(policies(true), { ...booking(), status: "cancelled" });
+  expect(
+    screen.getByText("This booking was cancelled. No payment is due."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("This booking does not require a payment."),
+  ).not.toBeInTheDocument();
 });

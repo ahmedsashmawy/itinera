@@ -2,7 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BedIcon, BuildingsIcon, CalendarDotsIcon, ReceiptIcon } from '@phosphor-icons/react';
+import {
+  Bed as BedIcon,
+  Building2 as BuildingsIcon,
+  CalendarDays as CalendarDotsIcon,
+  ReceiptText as ReceiptIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const LINKS = [
@@ -46,7 +51,7 @@ export function HotelModeratorSubnav() {
                     : 'border-border bg-card text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
                 )}
               >
-                <Icon aria-hidden="true" weight={active ? 'fill' : 'regular'} className="size-4 shrink-0" />
+                <Icon aria-hidden="true" fill={active ? "currentColor" : "none"} className="size-4 shrink-0" />
                 {label}
               </Link>
             </li>

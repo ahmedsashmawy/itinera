@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { serverApiFetch } from '@/lib/api/server';
 import { requireAdmin } from '@/features/admin/server-auth';
@@ -6,6 +7,8 @@ import { ProvidersTable } from '@/features/admin/providers-table';
 import type { PagedRows, ProviderListItem } from '@/features/admin/types';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = { title: 'Admin · Providers' };
 
 export default async function AdminProvidersPage({
   searchParams,

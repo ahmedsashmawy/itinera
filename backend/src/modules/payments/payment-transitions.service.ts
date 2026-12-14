@@ -119,6 +119,7 @@ export class PaymentTransitionsService {
             { type: payment.bookingType, id: String(payment.bookingId) },
             'confirmed',
             session,
+            payment.currency,
           );
           outcome = moved === 'applied' ? 'applied' : 'moved';
         } else if (status === 'succeeded' && payment.purpose === 'fare_difference') {
@@ -171,7 +172,12 @@ export class PaymentTransitionsService {
     return outcome === 'moved' ? 'moved' : 'applied';
   }
 
-  async transition(ref: BookingRef, to: BookingStatus, session: ClientSession): Promise<TransitionOutcome> {
+  async transition(
+    ref: BookingRef,
+    to: BookingStatus,
+    session: ClientSession,
+    currency?: string,
+  ): Promise<TransitionOutcome> {
     const result = await this.bookings.transition(ref.type, ref.id, to, session);
     if (!result.applied) return 'moved';
 
@@ -186,6 +192,7 @@ export class PaymentTransitionsService {
             bookingType: ref.type,
             bookingId: ref.id,
             status: 'confirmed',
+            ...(currency ? { currency } : {}),
           },
           { session },
         );

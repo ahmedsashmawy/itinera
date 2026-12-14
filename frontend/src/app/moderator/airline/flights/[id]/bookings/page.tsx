@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -81,7 +81,7 @@ export default async function FlightBookingsPage({
 
       {failed || !flight || !bookings ? (
         <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
+          <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>
             {denied ? 'This flight belongs to another airline' : 'The manifest could not be loaded'}
           </AlertTitle>

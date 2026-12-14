@@ -8,13 +8,10 @@ const backendOrigin = (process.env.BACKEND_INTERNAL_URL || 'http://localhost:300
 
 const nextConfig: NextConfig = {
   experimental: {
-    optimizePackageImports: ['@phosphor-icons/react'],
+    optimizePackageImports: ['lucide-react'],
   },
   turbopack: {
     root: fileURLToPath(new URL('.', import.meta.url)),
-  },
-  images: {
-    unoptimized: true,
   },
   async rewrites() {
     return [

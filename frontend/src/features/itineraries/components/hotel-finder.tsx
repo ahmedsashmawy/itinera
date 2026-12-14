@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { BedIcon, MapPinIcon } from '@phosphor-icons/react';
+import { Bed as BedIcon, MapPin as MapPinIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { EmptyState } from '@/components/shared/empty-state';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { getItineraryHotels } from '../api';
 import type { CityGroup, ItineraryHotelsView } from '../types';
 
@@ -117,10 +117,24 @@ export function HotelFinder({
             onChange={(next) => setRooms(String(next))}
           />
         </div>
-        <div className="flex items-end">
-          <Button type="button" size="sm" onClick={search} disabled={loading || groups.length === 0}>
-            {loading ? 'Searching…' : 'Find hotels'}
-          </Button>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-end">
+            <Button
+              type="button"
+              size="sm"
+              onClick={search}
+              disabled={loading || groups.length === 0}
+              aria-describedby={groups.length === 0 ? 'hotels-need-day' : undefined}
+              title={groups.length === 0 ? 'Add a day with a city first' : undefined}
+            >
+              {loading ? 'Searching…' : 'Find hotels'}
+            </Button>
+          </div>
+          {groups.length === 0 && (
+            <p id="hotels-need-day" className="text-xs text-muted-foreground">
+              Add a day with a city before searching for hotels.
+            </p>
+          )}
         </div>
       </div>
 
@@ -149,7 +163,7 @@ export function HotelFinder({
               <div className="flex items-center gap-2">
                 <Badge variant="secondary">{hotel.freeRoomCount} free</Badge>
                 <span className="font-mono text-sm tabular-nums text-foreground">
-                  {formatMoney(hotel.priceMinor, 'USD')}
+                  {formatMoney(hotel.priceMinor, PLATFORM_CURRENCY)}
                 </span>
                 <Button asChild variant="outline" size="sm">
                   <Link

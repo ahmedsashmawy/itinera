@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  BuildingsIcon,
-  FlagIcon,
-  HouseIcon,
-  ListIcon,
-  TicketIcon,
-  UserPlusIcon,
-  UsersIcon,
-} from '@phosphor-icons/react';
+  Building2 as BuildingsIcon,
+  Flag as FlagIcon,
+  House as HouseIcon,
+  List as ListIcon,
+  Ticket as TicketIcon,
+  UserPlus as UserPlusIcon,
+  Users as UsersIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const ADMIN_LINKS = [
@@ -47,7 +47,7 @@ export function AdminSubnav() {
                     : 'border-border bg-card text-muted-foreground hover:bg-surface-subtle hover:text-foreground',
                 )}
               >
-                <Icon aria-hidden="true" weight={active ? 'fill' : 'regular'} className="size-4 shrink-0" />
+                <Icon aria-hidden="true" fill={active ? "currentColor" : "none"} className="size-4 shrink-0" />
                 {label}
               </Link>
             </li>

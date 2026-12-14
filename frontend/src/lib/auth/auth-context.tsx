@@ -35,13 +35,18 @@ const PUBLIC_GUEST_PATHS = new Set([
 
 export function AuthProvider({
   children,
-  initialUser = null,
+  initialUser,
 }: {
   children: ReactNode;
+  /**
+   * Optional pre-resolved session (e.g. from a server shell or a test). When it
+   * is omitted the provider resolves `/api/auth/me` on mount; `isLoading` stays
+   * true until that finishes so consumers never paint a guest-only flash.
+   */
   initialUser?: UserProfile | null;
 }) {
-  const [user, setUser] = useState<UserProfile | null>(initialUser);
-  const [isLoading, setIsLoading] = useState<boolean>(initialUser === null);
+  const [user, setUser] = useState<UserProfile | null>(initialUser ?? null);
+  const [isLoading, setIsLoading] = useState<boolean>(initialUser === undefined);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -59,6 +64,9 @@ export function AuthProvider({
   }, []);
 
   useEffect(() => {
+    // ISR: the root layout no longer reads cookies, so the session is resolved
+    // here on mount. A supplied `initialUser` (server shell/test) skips the call.
+    if (initialUser !== undefined) return;
     let active = true;
     apiFetch<UserProfile>('/api/auth/me')
       .then((profile) => {
@@ -73,7 +81,7 @@ export function AuthProvider({
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialUser]);
 
   // ACC-07a: Enforce temporary-password gate before accessing any app route.
   useEffect(() => {

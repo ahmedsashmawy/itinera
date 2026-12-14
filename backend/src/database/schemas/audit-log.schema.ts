@@ -18,7 +18,7 @@ export type AuditMetadata = Record<string, string | number | boolean | null>;
 
 /**
  * audit_logs - docs/design/data-model.md section 27 and docs/design/modules.md 8.
- * Append-only. The six actions are fixed; metadata never carries a secret.
+ * Append-only. The nine actions are fixed; metadata never carries a secret.
  */
 @Schema({ collection: 'audit_logs' })
 export class AuditLog {

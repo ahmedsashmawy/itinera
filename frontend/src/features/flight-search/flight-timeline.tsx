@@ -1,6 +1,6 @@
 'use client';
 
-import { AirplaneTiltIcon } from '@phosphor-icons/react';
+import { Plane as AirplaneTiltIcon } from 'lucide-react';
 import { formatInTimeZone, formatDuration } from '@/lib/format/dates';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -28,10 +28,9 @@ export interface FlightTimelineProps {
  * raw UTC instant, and each clock carries its zone abbreviation. The `+1d`
  * marker compares the two local calendar dates.
  *
- * TODO(P3): #265 publishes `FlightTimelineMeta` (and `AirportCombobox`) from
- * the P3 flight-detail lane. Once it is on `develop`, this local timeline is a
- * stub to delete and `FlightOptionCard` / `FlightReviewCard` / `BookingSummary`
- * should render P3's widget directly.
+ * Not a stub for `FlightTimelineMeta`: this timeline also renders the airline,
+ * flight number, airport names and a day-offset marker, which that shared
+ * widget does not model.
  */
 export function FlightTimeline({
   departureUtc,
@@ -68,7 +67,7 @@ export function FlightTimeline({
             <span className="font-mono text-xl font-semibold leading-none tabular-nums text-foreground sm:text-2xl">
               {formatInTimeZone(departureUtc, departureTimeZone, 'time')}
             </span>
-            <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               {formatInTimeZone(departureUtc, departureTimeZone, 'shortTimeZone')}
             </span>
           </span>
@@ -78,7 +77,7 @@ export function FlightTimeline({
           {departureName && (
             <span className="truncate text-xs text-muted-foreground">{departureName}</span>
           )}
-          <span className="truncate text-[11px] text-muted-foreground">
+          <span className="truncate text-xs text-muted-foreground">
             {formatCalendarDate(departureDate)}
           </span>
         </div>
@@ -89,10 +88,10 @@ export function FlightTimeline({
           </span>
           <span className="flex w-full min-w-16 items-center gap-1" aria-hidden="true">
             <span className="h-px flex-1 bg-border" />
-            <AirplaneTiltIcon weight="duotone" className="size-4 shrink-0 text-primary" />
+            <AirplaneTiltIcon className="size-4 shrink-0 text-primary" />
             <span className="h-px flex-1 bg-border" />
           </span>
-          <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+          <span className="text-xs font-medium text-muted-foreground">
             Nonstop
           </span>
         </div>
@@ -102,11 +101,11 @@ export function FlightTimeline({
             <span className="font-mono text-xl font-semibold leading-none tabular-nums text-foreground sm:text-2xl">
               {formatInTimeZone(arrivalUtc, arrivalTimeZone, 'time')}
             </span>
-            <span className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               {formatInTimeZone(arrivalUtc, arrivalTimeZone, 'shortTimeZone')}
             </span>
             {dayOffset > 0 && (
-              <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
+              <Badge variant="outline" className="font-mono text-xs tabular-nums">
                 +{dayOffset}d
               </Badge>
             )}
@@ -117,7 +116,7 @@ export function FlightTimeline({
           {arrivalName && (
             <span className="truncate text-xs text-muted-foreground">{arrivalName}</span>
           )}
-          <span className="truncate text-[11px] text-muted-foreground">
+          <span className="truncate text-xs text-muted-foreground">
             {formatCalendarDate(arrivalDate)}
           </span>
         </div>

@@ -5,7 +5,13 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { CalendarPlusIcon, PencilSimpleIcon, ProhibitIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import {
+  CalendarPlus as CalendarPlusIcon,
+  Pencil as PencilSimpleIcon,
+  Ban as ProhibitIcon,
+  Trash2 as TrashIcon,
+  CircleAlert as WarningCircleIcon,
+} from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';

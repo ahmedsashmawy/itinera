@@ -2,13 +2,13 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { XCircleIcon } from '@phosphor-icons/react';
+import { CircleX as XCircleIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { useAuth } from '@/lib/auth/auth-context';
 import { refundStatusLabel } from './booking-format';
 import type { RefundCalculation } from './my-bookings-types';
@@ -92,7 +92,7 @@ export function CancelBookingDialog({
       setCancelled(result);
       toast.success(
         result.refundMinor > 0
-          ? `Booking cancelled. ${formatMoney(result.refundMinor, 'USD')} refund is ${refundStatusLabel(result.refundStatus).toLowerCase()}.`
+          ? `Booking cancelled. ${formatMoney(result.refundMinor, PLATFORM_CURRENCY)} refund is ${refundStatusLabel(result.refundStatus).toLowerCase()}.`
           : 'Booking cancelled. No refund was due under this fare tier.',
       );
       router.refresh();
@@ -133,7 +133,7 @@ export function CancelBookingDialog({
           className="max-w-sm rounded-md border border-status-confirmed-border bg-status-confirmed-bg p-2.5 text-xs leading-relaxed text-status-confirmed"
         >
           {cancelled.refundMinor > 0
-            ? `${formatMoney(cancelled.refundMinor, 'USD')} refund — ${refundStatusLabel(cancelled.refundStatus)}.`
+            ? `${formatMoney(cancelled.refundMinor, PLATFORM_CURRENCY)} refund, ${refundStatusLabel(cancelled.refundStatus)}.`
             : 'Cancelled with no refund under the fare tier.'}
         </p>
       )}
@@ -162,15 +162,15 @@ export function CancelBookingDialog({
                 </dd>
                 <dt className="text-muted-foreground">Refund</dt>
                 <dd className="text-right font-mono font-semibold tabular-nums text-status-confirmed">
-                  {formatMoney(preview.refundMinor, 'USD')}
+                  {formatMoney(preview.refundMinor, PLATFORM_CURRENCY)}
                 </dd>
                 <dt className="text-muted-foreground">Cancellation fee</dt>
                 <dd className="text-right font-mono tabular-nums text-foreground">
-                  {formatMoney(preview.feeMinor, 'USD')}
+                  {formatMoney(preview.feeMinor, PLATFORM_CURRENCY)}
                 </dd>
                 <dt className="text-muted-foreground">Total paid</dt>
                 <dd className="text-right font-mono tabular-nums text-foreground">
-                  {formatMoney(preview.totalMinor ?? totalMinor, 'USD')}
+                  {formatMoney(preview.totalMinor ?? totalMinor, PLATFORM_CURRENCY)}
                 </dd>
               </dl>
               <p className="text-xs text-muted-foreground">

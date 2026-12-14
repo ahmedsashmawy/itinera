@@ -9,7 +9,7 @@ import {
   type Country,
 } from 'react-phone-number-input';
 import PhoneInput from 'react-phone-number-input/input';
-import { CaretDownIcon, CheckIcon, PhoneIcon } from '@phosphor-icons/react';
+import { ChevronDown as CaretDownIcon, Check as CheckIcon, Phone as PhoneIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CountryFlag } from './country-flag';
 import { PickerSurface } from './picker-surface';
@@ -137,7 +137,7 @@ export function PhoneField({
               type="button"
               disabled={disabled}
               aria-label={`Country: ${countryName}`}
-              className="flex h-full shrink-0 items-center gap-1.5 bg-transparent pl-3 pr-2 text-base outline-none transition-colors duration-150 hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed"
+              className="flex h-full shrink-0 items-center gap-1.5 rounded-l-lg bg-transparent pl-3 pr-2 text-base outline-none transition-colors duration-150 hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed"
             >
               <CountryFlag code={country} />
               <span className="font-medium tabular-nums text-muted-foreground">{callingCode}</span>
@@ -166,7 +166,7 @@ export function PhoneField({
                 {isChosen ? (
                   <CheckIcon
                     aria-hidden="true"
-                    weight="bold"
+
                     className="size-4 shrink-0 text-primary"
                   />
                 ) : null}

@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { CheckIcon } from '@phosphor-icons/react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
+import { Check as CheckIcon } from 'lucide-react';
 import { CopyIcon } from '@/components/icons/copy-icon';
 import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { toast } from 'sonner';
@@ -77,7 +77,7 @@ export function CopyButton({
     >
       <span className="relative inline-flex items-center justify-center">
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
+          <m.span
             key={copied ? 'copied' : 'copy'}
             initial={
               shouldReduceMotion
@@ -99,23 +99,21 @@ export function CopyButton({
           >
             {copied ? (
               <>
-                <CheckIcon aria-hidden="true" weight="bold" className="size-4 text-status-confirmed" />
+                <CheckIcon aria-hidden="true" className="size-4 text-status-confirmed" />
                 <span>{copiedLabel}</span>
               </>
             ) : (
               <>
                 <CopyIcon
                   ref={copyRef}
-                  trigger="manual"
                   size={16}
-                  strokeWidth={1.65}
                   aria-hidden="true"
                   className="size-4"
                 />
                 <span>{label}</span>
               </>
             )}
-          </motion.span>
+          </m.span>
         </AnimatePresence>
       </span>
     </Button>

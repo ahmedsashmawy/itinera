@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -72,6 +72,9 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
     }
   };
 
+  const tokenValue = useWatch({ control: form.control, name: 'token' });
+  const tokenMissing = !initialToken && !tokenValue?.trim();
+
   const summaryErrors: FormErrorSummaryItem[] = [];
   if (!initialToken && form.formState.errors.token) {
     summaryErrors.push({ fieldId: 'rp-token', label: 'Reset token' });
@@ -122,6 +125,7 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
               <Label htmlFor="rp-token">Reset token</Label>
               <Input
                 id="rp-token"
+                className="min-h-11"
                 aria-invalid={Boolean(form.formState.errors.token)}
                 aria-describedby={form.formState.errors.token ? 'rp-token-error' : undefined}
                 {...form.register('token')}
@@ -138,6 +142,7 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
             <Label htmlFor="rp-new">New password</Label>
             <PasswordInput
               id="rp-new"
+              className="min-h-11"
               autoComplete="new-password"
               aria-invalid={Boolean(form.formState.errors.newPassword)}
               aria-describedby={
@@ -159,6 +164,7 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
             <Label htmlFor="rp-confirm">Confirm new password</Label>
             <PasswordInput
               id="rp-confirm"
+              className="min-h-11"
               autoComplete="new-password"
               aria-invalid={Boolean(form.formState.errors.confirmPassword)}
               aria-describedby={form.formState.errors.confirmPassword ? 'rp-confirm-error' : undefined}
@@ -171,13 +177,23 @@ export function ResetPasswordForm({ initialToken }: { initialToken?: string }) {
             )}
           </div>
 
-          <Button type="submit" disabled={form.formState.isSubmitting} className="w-full">
+          <Button
+            type="submit"
+            disabled={form.formState.isSubmitting || tokenMissing}
+            aria-describedby={tokenMissing ? 'rp-submit-hint' : undefined}
+            className="min-h-11 w-full"
+          >
             {form.formState.isSubmitting ? 'Saving…' : 'Update password'}
           </Button>
+          {tokenMissing ? (
+            <p id="rp-submit-hint" className="text-xs text-muted-foreground">
+              Enter your single-use reset token to continue.
+            </p>
+          ) : null}
         </CardContent>
       </form>
       <CardFooter className="justify-center text-xs text-muted-foreground">
-        <Link href="/login" className="inline-flex min-h-6 items-center font-semibold text-primary underline-offset-4 hover:underline">
+        <Link href="/login" className="inline-flex min-h-11 min-w-11 items-center font-semibold text-primary underline-offset-4 hover:underline">
           Back to sign in
         </Link>
       </CardFooter>

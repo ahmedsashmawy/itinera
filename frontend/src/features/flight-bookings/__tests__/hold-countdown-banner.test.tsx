@@ -75,4 +75,37 @@ describe('HoldCountdownBanner (FLT-22)', () => {
     expect(screen.queryByTestId('countdown')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Search again' })).toHaveAttribute('href', '/flights');
   });
+
+  it('announces only milestones, never each ticking second', () => {
+    const { container } = render(
+      <HoldCountdownBanner
+        holdExpiresAt="2026-12-08T10:05:00.000Z"
+        totalMinor={12_300}
+        recoveryHref="/flights"
+      />,
+    );
+
+    // The ticking container is no longer a live region.
+    expect(container.querySelector('section')).not.toHaveAttribute('aria-live');
+    const live = screen.getByRole('status');
+    expect(live).toHaveClass('sr-only');
+    expect(live).toHaveAttribute('aria-live', 'polite');
+    expect(live).toHaveTextContent('5 minutes remaining');
+
+    act(() => {
+      vi.advanceTimersByTime(3_000);
+    });
+    expect(screen.getByTestId('countdown')).toHaveTextContent('297');
+    expect(live).toHaveTextContent('5 minutes remaining');
+
+    act(() => {
+      vi.advanceTimersByTime(238_000);
+    });
+    expect(live).toHaveTextContent('Less than one minute remaining');
+
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(live).toHaveTextContent('Hold expired');
+  });
 });

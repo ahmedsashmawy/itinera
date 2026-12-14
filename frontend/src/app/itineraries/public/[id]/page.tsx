@@ -2,12 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
-  CalendarDotsIcon,
-  CaretLeftIcon,
-  GlobeHemisphereWestIcon,
-  MapPinIcon,
-  UserCircleIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  CalendarDays as CalendarDotsIcon,
+  ChevronLeft as CaretLeftIcon,
+  Globe as GlobeHemisphereWestIcon,
+  MapPin as MapPinIcon,
+  CircleUserRound as UserCircleIcon,
+} from 'lucide-react';
 import { publicIsrFetch } from '@/lib/api/server';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -59,7 +59,7 @@ export async function generateMetadata({
 
   return {
     title: itinerary.title,
-    description: `${itinerary.author?.name ?? 'A traveller'} shared a ${itinerary.days.length}-day itinerary. Explore the route and clone it into your own plans.`,
+    description: `${itinerary.author?.name ?? 'A traveler'} shared a ${itinerary.days.length}-day itinerary. Explore the route and clone it into your own plans.`,
   };
 }
 
@@ -82,7 +82,7 @@ export default async function PublicItineraryPage({
   const cityCount = new Set(itinerary.days.map((day) => day.cityId)).size;
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
         <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
           <Link href="/itineraries/explore">
@@ -99,7 +99,7 @@ export default async function PublicItineraryPage({
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
                 <UserCircleIcon className="size-3.5" aria-hidden="true" />
-                {itinerary.author?.name ?? 'Traveller'}
+                {itinerary.author?.name ?? 'Traveler'}
               </span>
               <span className="flex items-center gap-1">
                 <CalendarDotsIcon className="size-3.5" aria-hidden="true" />

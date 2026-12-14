@@ -56,6 +56,7 @@ GET,/api/notifications,GEN-01,GEN-01,P2,Cross-cutting,added-mandatory
 PATCH,/api/notifications/:id/read,GEN-01,GEN-01,P2,Cross-cutting,added-mandatory
 PATCH,/api/notifications/read-all,GEN-01,GEN-01,P2,Cross-cutting,added-mandatory
 GET,/api/reference/cities,GEN-12,GEN-12,P1,Cross-cutting,added-mandatory
+GET,/api/reference/config,GEN-12,GEN-12,P1,Cross-cutting,added-mandatory
 GET,/api/reference/countries,GEN-12,GEN-12,P1,Cross-cutting,added-mandatory
 GET,/api/reference/currencies,GEN-12,GEN-12,P1,Cross-cutting,added-mandatory
 GET,/api/health,GEN-12,GEN-12,P1,Cross-cutting,added-operational
@@ -88,6 +89,7 @@ GET,/api/flights/search,"FLT-11, FLT-12, FLT-15",FLT-11,P4,Flights,section8-mand
 GET,/api/hotel-bookings,HTL-20,HTL-20,P6,Hotels,section8-mandatory
 POST,/api/hotel-bookings,"HTL-16, HTL-18",HTL-16,P6,Hotels,section8-mandatory
 GET,/api/hotel-bookings/:id,HTL-20,HTL-20,P6,Hotels,section8-mandatory
+GET,/api/hotel-bookings/:id/review,"HTL-23, HTL-24",HTL-23,P6,Hotels,section8-mandatory
 POST,/api/hotel-bookings/:id/cancel,HTL-21,HTL-21,P6,Hotels,section8-mandatory
 POST,/api/hotel-bookings/:id/review,HTL-23,HTL-23,P6,Hotels,section8-mandatory
 POST,/api/hotels,HTL-01,HTL-01,P5,Hotels,section8-mandatory

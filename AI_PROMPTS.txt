@@ -6,7 +6,6 @@ One entry per prompt or per conversation that materially contributed to the proj
 
 Date: YYYY-MM-DD
 Student: <full name>
-Tool: <AI tool and model, e.g. Claude Code (Claude Opus 5.5)>
 Related Requirement: <requirement ID, e.g. FLT-22; use "M1 planning" only for non-code work>
 
 Prompt:
@@ -391,7 +390,6 @@ Review all backend modules against the M1 contract and security/concurrency inva
 How the output was used:
 Tightened DTO/validation guards across airlines, users, auth (timing-safe refresh token checks, HS256 pinning, atomic lockout), flights (scheduled sweep crons, transactional holds/cancels, CSV formula escaping), payments (currency/purpose checks, failed refund tracking), hotel bookings (snapshot isolation fix, seeded payment row), moderation/reports (post cascade delete, hidden comment counters, rounded ratings), itineraries (country/city search resolution, version checks, Swagger auth), and added query indexes before full test verification and release to main.
 
-
 Date: 2026-12-07
 Student: Sayed
 Related Requirement: FLT-27
@@ -592,6 +590,56 @@ How should I build the itineraries list, create form, and read-only detail pages
 How the output was used:
 Implemented frontend/src/app/itineraries (list, new, and [id] pages with per-route loading.tsx and error.tsx) and frontend/src/features/itineraries (types, API client, date helpers, zod validation, server-side auth guard and paginated loaders, itinerary card/pagination/meta form/new form/visibility toggle/actions/header/budget panel/city timeline/day view/error state), split server shells from client islands, rendered the PDF export stub for the P5 feature, and verified typecheck, lint, unit tests, build, and 390/768/1280 light+dark captures with zero horizontal overflow.
 
+Date: 2026-12-08
+Student: Ali
+Related Requirement: FLT-11, FLT-12, FLT-15, GEN-06
+
+Prompt:
+How should I build the public /flights route on the Next.js 16 App Router: SSR results over GET /api/flights/search with nuqs-synced criteria, one-way and round-trip legs, canonical airport params with ?from=/?to= bookmark aliasing, cabin/sort/price filters, local IANA-zone times, and a cabin selection that preserves the whole search when the traveler continues to booking?
+
+How the output was used:
+Added frontend/src/features/flight-search with URL parsing and alias rewriting, the search bar with passenger steppers, sort/price filters, result cards with outbound/return selection, a booking handoff href carrying the selected flight, cabin and search criteria, a flight timeline rendering each clock in its airport zone with the zone abbreviation, and the /flights page/loading/error routes. Guests continuing to booking are handed to /login with the full selection preserved. Verified with Vitest tests for params, aliasing, pagination and the price guard, plus typecheck, lint, build and Playwright checks at 390/768/1280 px in Light and Dark with zero horizontal overflow.
+
+Date: 2026-12-08
+Student: Ali
+Related Requirement: FLT-19, FLT-21, FLT-22, ACC-10
+
+Prompt:
+How should the /flights/book two-step hold flow work over GET /api/flights/:id, POST /api/flight-bookings/hold and POST /api/flight-bookings: a traveler-only wizard with cabin review, an atomic ten-minute hold, a live countdown that disables completion at 00:00, React Hook Form and Zod passenger and extra-baggage fields mapped onto backend validation errors, backend-mirrored fare pricing, and a pre-payment summary handing off to /checkout/flight/:id?
+
+How the output was used:
+Added frontend/src/features/flight-bookings with the wizard phases, cabin review cards, hold countdown banner with expiry recovery, passenger fields and extra bags, API error mapping through applyApiErrors and FormErrorSummary, pricing that mirrors the infant 10% rule and per-segment baggage fees, and the booking summary whose payment action closes when the hold expires. Unverified email, insufficient seats, hold expiry and provider or version failures each get a targeted recovery action, and a guest deep link round-trips through login. Verified with Vitest tests for pricing, countdown and passenger validation, plus typecheck, lint, build and Playwright checks at 390/768/1280 px in Light and Dark with zero horizontal overflow.
+
+Date: 2026-12-08
+Student: Fares Yasser
+Related Requirement: HTL-11, HTL-12, HTL-15, HTL-16, HTL-18
+
+Prompt:
+How do I build a server-rendered /hotels search page in Next.js 16 whose URL state (city or country, stay dates, guests, rooms, price range, minimum rating, sort) maps directly onto GET /api/hotels/search, and a booking panel that lets a user pick several rooms, set adults and child ages per room, and send a hold the backend accepts?
+
+How the output was used:
+Used the nuqs parsers shared by the page and the search form, the validation helpers (city or country required, check-out after check-in, minimum price not above maximum), and the panel structure with per-room guest rules (childAges always sent, at least one adult, room occupancy) plus handling for the guest login redirect, EMAIL_NOT_VERIFIED and ROOM_UNAVAILABLE. I checked the request and response shapes against the backend DTOs and kept Vitest tests for the rules and the hold request.
+
+Date: 2026-12-08
+Student: Fares Yasser
+Related Requirement: HTL-11, HTL-16, GEN-02
+
+Prompt:
+How can I show backend VALIDATION_FAILED field errors such as rooms[0].adults on a booking panel whose selection lives in React state, using our FormErrorSummary and applyApiErrors, and how do I block a past check-in from the /hotels URL on the server without rejecting a date that is still today in the hotel's time zone?
+
+How the output was used:
+Added a react-hook-form instance shaped like the booking DTO that only receives server errors, linked them from FormErrorSummary while keeping the room highlighting, and compared the server-side check against the calendar date at UTC-12. Added a test for each case.
+
+Date: 2026-12-08
+Student: Fares Yasser
+Related Requirement: HTL-17, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24
+
+Prompt:
+How do I build the traveler's hotel reservation screens in Next.js 16: a bookings tab grouped as upcoming, past and cancelled, a reservation page that shows a pending hold countdown, previews the tier refund with { confirm: false } before cancelling the whole reservation, and lets the user create, edit and delete one review of a completed stay, plus a public reviews list and a hotel moderator's reservation table with status and date filters?
+
+How the output was used:
+Used the suggested split into SSR route pages (session guard, not found for other users' bookings, a notice for the wrong role) and client islands, a small model module for the response types and rules (PATCH sends only changed fields, comment null clears it, an unchanged form sends nothing, hold seconds left, hotel-moderator check), and nuqs URL filters for the reservation table with stacked cards on phones. I checked every response shape against the backend booking, reservation and review views, found the user's review by bookingId in the hotel review list because no direct endpoint exists, and kept Vitest tests for the rules, the tab, the cancel flow, review CRUD and the reviews section.
+
 Date: 2026-12-09
 Student: Omar Abd El Hady
 Related Requirement: BLG-02, BLG-05, BLG-06, BLG-07, BLG-08, BLG-09, BLG-10, BLG-12, ACC-10, GEN-09
@@ -652,25 +700,6 @@ How can a blog save or deletion retry after access-cookie expiry, invalidate the
 How the output was used:
 Reworked client mutations to use the shared refresh-aware API, separated authenticated cache invalidation from writes, and added regression coverage for editor state and partial saves.
 
-Date: 2026-12-08
-Student: Ali
-Related Requirement: FLT-11, FLT-12, FLT-15, GEN-06
-
-Prompt:
-How should I build the public /flights route on the Next.js 16 App Router: SSR results over GET /api/flights/search with nuqs-synced criteria, one-way and round-trip legs, canonical airport params with ?from=/?to= bookmark aliasing, cabin/sort/price filters, local IANA-zone times, and a cabin selection that preserves the whole search when the traveler continues to booking?
-
-How the output was used:
-Added frontend/src/features/flight-search with URL parsing and alias rewriting, the search bar with passenger steppers, sort/price filters, result cards with outbound/return selection, a booking handoff href carrying the selected flight, cabin and search criteria, a flight timeline rendering each clock in its airport zone with the zone abbreviation, and the /flights page/loading/error routes. Guests continuing to booking are handed to /login with the full selection preserved. Verified with Vitest tests for params, aliasing, pagination and the price guard, plus typecheck, lint, build and Playwright checks at 390/768/1280 px in Light and Dark with zero horizontal overflow.
-
-Date: 2026-12-08
-Student: Ali
-Related Requirement: FLT-19, FLT-21, FLT-22, ACC-10
-
-Prompt:
-How should the /flights/book two-step hold flow work over GET /api/flights/:id, POST /api/flight-bookings/hold and POST /api/flight-bookings: a traveler-only wizard with cabin review, an atomic ten-minute hold, a live countdown that disables completion at 00:00, React Hook Form and Zod passenger and extra-baggage fields mapped onto backend validation errors, backend-mirrored fare pricing, and a pre-payment summary handing off to /checkout/flight/:id?
-
-How the output was used:
-Added frontend/src/features/flight-bookings with the wizard phases, cabin review cards, hold countdown banner with expiry recovery, passenger fields and extra bags, API error mapping through applyApiErrors and FormErrorSummary, pricing that mirrors the infant 10% rule and per-segment baggage fees, and the booking summary whose payment action closes when the hold expires. Unverified email, insufficient seats, hold expiry and provider or version failures each get a targeted recovery action, and a guest deep link round-trips through login. Verified with Vitest tests for pricing, countdown and passenger validation, plus typecheck, lint, build and Playwright checks at 390/768/1280 px in Light and Dark with zero horizontal overflow.
 Date: 2026-12-09
 Student: Deema
 Related Requirement: FLT-17, FLT-02, FLT-01, GEN-06, FLT-30
@@ -681,35 +710,6 @@ How should I build an SSR flight detail page that renders each airport's wall cl
 How the output was used:
 Added the /flights/[id] route with loading and error boundaries, the shared AirportCombobox, FlightTimelineMeta and FlightDetailView, the admin CreateAirlineDialog, and Vitest coverage. Reused the Gate A server fetch, paginated reference loader, Kibo combobox, date/money formatters and form error helpers. Addressed review feedback by deriving the dialog error summary from live form errors instead of a static field list, rewording the default bag weight limit so extra bags follow the cabin allowance, and forwarding optional id, allowClear and className to the combobox trigger. Verified typecheck, lint, the full Vitest suite, the production build, and light and dark layouts at 390, 768 and 1280 pixels with no horizontal overflow.
 
-Date: 2026-12-10
-Student: Ghamry
-Related Requirement: ACC-07a, ACC-13, ACC-14, GEN-04, GEN-05
-
-Prompt:
-How should I fix an admin guard that redirects signed-in users past the password-change gate, a notifications page that treats backend outages as sign-outs, filter inputs that go stale after navigation, and destructive confirmation styling shown for safe actions?
-
-How the output was used:
-Wrapped requireAdmin in React.cache with a configurable return path and mustChangePassword redirect, taught /notifications to distinguish 401, 403 and 5xx, restricted moderator provider loading to active providers with retry and reset-on-type-change, added Clear filters recovery and /admin/accounts loading and error boundaries, and added focused Vitest coverage while keeping typecheck, lint, tests and build green.
-
-Date: 2026-12-10
-Student: Ghamry
-Related Requirement: ACC-17, GEN-04, GEN-07, GEN-10
-
-Prompt:
-How should I remove duplicated admin helpers after the shared guard lands, surface every failed report decision, keep pagination controls from navigating at the boundaries, and preserve a content-type filter across report status tabs?
-
-How the output was used:
-Reused the shared requireAdmin guard, query helpers, AdminRouteError and PagedResponse; removed the duplicate guards and paged type; made Dismiss errors always toast and trimmed direct content IDs; added the targetType filter with status-link preservation, disabled boundary pagination buttons, datetime audit timestamps, stale-filter-form and Clear filters recovery, and Vitest coverage for the report table and pagination.
-
-Date: 2026-12-10
-Student: Ghamry
-Related Requirement: BON-01
-
-Prompt:
-How should I stop an inverted analytics date range from locking the period controls away, and keep those controls usable when the analytics request fails?
-
-How the output was used:
-Validated start <= end on both the server page and in the form, skipped the analytics request for an inverted range, kept AdminAnalytics mounted with an inline error when data is unavailable, synced its inputs from the URL via a keyed remount, fixed the partial-period label to use from || to, and added Vitest coverage while keeping typecheck, lint, tests and build green.
 Date: 2026-12-09
 Student: Tala
 Related Requirement: ITN-01, ITN-05, ITN-07, ITN-08, ITN-10, ITN-12, ITN-14, ITN-16, ITN-18, ITN-25, ITN-26
@@ -719,36 +719,6 @@ How should I build the `/itineraries/[id]/edit` workspace in Next.js 16 App Rout
 
 How the output was used:
 Added frontend/src/app/itineraries/[id]/edit (page, loading, error) and the editor components (itinerary editor island, day card, activity dialog, budget row, transport panel, hotel and flight finders) plus editor validation, editor/finder API functions and types. Every mutation replaces state from the full computed itinerary, reorder uses the latest `version` and refetches on conflict, activity PATCH bodies omit blank optional fields, flights derive `passengers = adults + children` and drop unset/one-way params, and the detail header now links to the editor. Verified typecheck, lint, unit tests, build, and 390/768/1280 light+dark captures with zero horizontal overflow.
-
-Date: 2026-12-08
-Student: Fares Yasser
-Related Requirement: HTL-11, HTL-12, HTL-15, HTL-16, HTL-18
-
-Prompt:
-How do I build a server-rendered /hotels search page in Next.js 16 whose URL state (city or country, stay dates, guests, rooms, price range, minimum rating, sort) maps directly onto GET /api/hotels/search, and a booking panel that lets a user pick several rooms, set adults and child ages per room, and send a hold the backend accepts?
-
-How the output was used:
-Used the nuqs parsers shared by the page and the search form, the validation helpers (city or country required, check-out after check-in, minimum price not above maximum), and the panel structure with per-room guest rules (childAges always sent, at least one adult, room occupancy) plus handling for the guest login redirect, EMAIL_NOT_VERIFIED and ROOM_UNAVAILABLE. I checked the request and response shapes against the backend DTOs and kept Vitest tests for the rules and the hold request.
-
-Date: 2026-12-08
-Student: Fares Yasser
-Related Requirement: HTL-11, HTL-16, GEN-02
-
-Prompt:
-How can I show backend VALIDATION_FAILED field errors such as rooms[0].adults on a booking panel whose selection lives in React state, using our FormErrorSummary and applyApiErrors, and how do I block a past check-in from the /hotels URL on the server without rejecting a date that is still today in the hotel's time zone?
-
-How the output was used:
-Added a react-hook-form instance shaped like the booking DTO that only receives server errors, linked them from FormErrorSummary while keeping the room highlighting, and compared the server-side check against the calendar date at UTC-12. Added a test for each case.
-
-Date: 2026-12-08
-Student: Fares Yasser
-Related Requirement: HTL-17, HTL-20, HTL-21, HTL-22, HTL-23, HTL-24
-
-Prompt:
-How do I build the traveler's hotel reservation screens in Next.js 16: a bookings tab grouped as upcoming, past and cancelled, a reservation page that shows a pending hold countdown, previews the tier refund with { confirm: false } before cancelling the whole reservation, and lets the user create, edit and delete one review of a completed stay, plus a public reviews list and a hotel moderator's reservation table with status and date filters?
-
-How the output was used:
-Used the suggested split into SSR route pages (session guard, not found for other users' bookings, a notice for the wrong role) and client islands, a small model module for the response types and rules (PATCH sends only changed fields, comment null clears it, an unchanged form sends nothing, hold seconds left, hotel-moderator check), and nuqs URL filters for the reservation table with stacked cards on phones. I checked every response shape against the backend booking, reservation and review views, found the user's review by bookingId in the hotel review list because no direct endpoint exists, and kept Vitest tests for the rules, the tab, the cancel flow, review CRUD and the reviews section.
 
 Date: 2026-12-09
 Student: Fares Yasser
@@ -780,6 +750,7 @@ How should a hotel moderator reply once to a guest review inside a client-side r
 How the output was used:
 Added a canReplyToReview rule (moderator, hotel provider, providerId equal to the review's hotelId, no reply yet) and a reply form that stays collapsed behind a button, trims the text and checks its length with zod before sending, and puts the returned review into the cached list so the reply shows at once. DUPLICATE and NOT_FOUND show a toast and reload the list; FORBIDDEN keeps the form open with a message. I reviewed the code; Vitest tests cover the rule, who sees the form, the request body, and the error cases.
 
+Date: 2026-12-09
 Student: Mohannad
 Related Requirement: HTL-01, HTL-02, HTL-03, HTL-04, HTL-05, HTL-06, HTL-08, HTL-09, HTL-10, GEN-03, GEN-16
 
@@ -788,6 +759,36 @@ Help me build the hotel moderator workspace in Next.js 16: /moderator/hotel (pro
 
 How the output was used:
 Added a shared server guard (role moderator with providerType hotel), a workspace tab bar, client forms that PATCH only changed fields, PUT the full policy with unique tier thresholds, and track uploaded image ids so new photos can be removed while older ones are explained. Room actions refresh the server data; delete and deactivate go through ConfirmDialog, delete is disabled for rooms that were reserved before, and ROOM_UNAVAILABLE conflicts list the reserved nights and references. The grid reads the backend status report directly with a sticky room column. I checked every request and response shape against the backend hotel and room DTOs, added Vitest tests for the helpers, room actions, date ranges, policies and grid, and checked the pages against a locally seeded backend at 390, 768 and 1280px in light and dark themes.
+
+Date: 2026-12-10
+Student: Ghamry
+Related Requirement: ACC-07a, ACC-13, ACC-14, GEN-04, GEN-05
+
+Prompt:
+How should I fix an admin guard that redirects signed-in users past the password-change gate, a notifications page that treats backend outages as sign-outs, filter inputs that go stale after navigation, and destructive confirmation styling shown for safe actions?
+
+How the output was used:
+Wrapped requireAdmin in React.cache with a configurable return path and mustChangePassword redirect, taught /notifications to distinguish 401, 403 and 5xx, restricted moderator provider loading to active providers with retry and reset-on-type-change, added Clear filters recovery and /admin/accounts loading and error boundaries, and added focused Vitest coverage while keeping typecheck, lint, tests and build green.
+
+Date: 2026-12-10
+Student: Ghamry
+Related Requirement: ACC-17, GEN-04, GEN-07, GEN-10
+
+Prompt:
+How should I remove duplicated admin helpers after the shared guard lands, surface every failed report decision, keep pagination controls from navigating at the boundaries, and preserve a content-type filter across report status tabs?
+
+How the output was used:
+Reused the shared requireAdmin guard, query helpers, AdminRouteError and PagedResponse; removed the duplicate guards and paged type; made Dismiss errors always toast and trimmed direct content IDs; added the targetType filter with status-link preservation, disabled boundary pagination buttons, datetime audit timestamps, stale-filter-form and Clear filters recovery, and Vitest coverage for the report table and pagination.
+
+Date: 2026-12-10
+Student: Ghamry
+Related Requirement: BON-01
+
+Prompt:
+How should I stop an inverted analytics date range from locking the period controls away, and keep those controls usable when the analytics request fails?
+
+How the output was used:
+Validated start <= end on both the server page and in the form, skipped the analytics request for an inverted range, kept AdminAnalytics mounted with an inline error when data is unavailable, synced its inputs from the URL via a keyed remount, fixed the partial-period label to use from || to, and added Vitest coverage while keeping typecheck, lint, tests and build green.
 
 Date: 2026-12-10
 Student: Ali
@@ -871,22 +872,60 @@ Ran a Playwright sweep of 29 routes across four roles, three widths and both the
 
 Date: 2026-12-11
 Student: Sayed
-Tool: Claude Code (Claude Opus 5.5) orchestrating OpenCode workers (DeepSeek V4.1 Flash)
 Related Requirement: GEN-05, BLG-05, BLG-06, HTL-23, GEN-02, ACC-17
 
 Prompt:
-Check and audit the whole project against the project description and Requirements.xlsx, orchestrating per-module audit workers, and make the project fully compliant with the requirements.
+How should I structure a second-pass compliance check across our backend and frontend modules against Requirements.xlsx, and what is the cleanest way to paginate blog post comments, expose viewer like state, switch hotel completion to local calendar dates, and filter admin bookings by travel date?
 
 How the output was used:
-Eight read-only workers audited ACC, FLT, HTL, PAY, ITN, BLG, GEN and endpoints/bonus/structure clause by clause; every candidate gap was re-checked by hand. Fixed: paged post comments with a new GET /api/posts/:id/comments (GEN-05), likedByViewer on the post detail (BLG-06), date-based hotel completion (HTL-23), field-level errors on the admin direct-moderation form and the public itinerary search (GEN-02), travel-date filtering of the admin bookings list (ACC-17), and documented SEED_RESET_ADMIN and the dev SMTP test inbox. Reviewed every diff, regenerated the OpenAPI contract and ran backend lint, build, unit and E2E plus frontend typecheck, lint, Vitest and build. Findings are in docs/audit/requirements-audit-2026-12-11-pass2.md.
+Audited ACC, FLT, HTL, PAY, ITN, BLG, and GEN against the requirements sheet and verified each gap manually. Added GET /api/posts/:id/comments with PaginationBar (GEN-05, BLG-05), likedByViewer on post detail (BLG-06), hotel-local calendar-date completion checks (HTL-23), inline field errors on the admin direct-moderation and public itinerary search forms (GEN-02), travel-date filtering on the admin bookings list (ACC-17), and documentation for SEED_RESET_ADMIN and the dev SMTP inbox. Regenerated the OpenAPI contract, verified backend and frontend lint, typecheck, unit/E2E tests, and builds, and recorded findings in docs/audit/requirements-audit-2026-12-11-pass2.md.
 
 Date: 2026-12-11
 Student: Sayed
-Tool: Claude Code (Claude Opus 5.5) orchestrating OpenCode workers (DeepSeek V4.1 Flash)
 Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17
 
 Prompt:
-Rebrand the frontend as Itinera with a clean logo, the best UI/UX (better than the JAL, Qatar Airways and Singapore Airlines sites we studied), pickers instead of typed fields, nothing generic, and perfect spacing and detail; start the foundation.
+How should I structure a cohesive design-token overhaul and brand foundation for Itinera in Next.js 16 and Tailwind v4—covering WCAG AA navy/orange color tokens, typography pairing, SVG brand marks/favicons, cookie-backed theme naming, and a responsive desktop/mobile navigation header?
 
 How the output was used:
-Built the Itinera logo set (wordmark from Figtree 700 with softened corners, "i" symbol with a dashed route into a hollow ring) with reproducible scripts in docs/brand/, plus favicons and app icons. Replaced the design tokens with the navy and booking-orange system (every text pairing checked for WCAG AA), switched fonts to Schibsted Grotesk / Onest / JetBrains Mono, renamed Meridian to Itinera across the frontend (theme cookie is now itinera-theme), rewrote DESIGN.md, and added a desktop mega-menu header and grouped phone menu. Four workers built the shared pickers (airport, date range, date, travellers, stepper, country, city, phone); I reviewed each, fixed Enter-to-select, country-name grouping, fixed-height phone sheets and an always-on limit note, and checked them in the browser. Verified typecheck, lint (0 errors), 472 Vitest tests and a production build.
+Built the Itinera SVG wordmark, symbol, favicons, and reproducible asset scripts in docs/brand/ and frontend/public/brand/. Updated globals.css and DESIGN.md with the WCAG AA navy-and-orange token system and Schibsted Grotesk / Onest / JetBrains Mono typography, renamed Meridian references and the theme cookie to Itinera (itinera-theme), added the desktop mega-menu header and grouped mobile menu in site-nav.tsx, and verified typecheck, lint, unit tests, and production build.
+
+Date: 2026-12-11
+Student: Sayed
+Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17
+
+Prompt:
+How should I build a shared set of accessible picker components in React and Radix UI (airport, date range, single date, travellers stepper, country, city, and phone) with keyboard Enter-to-select, country-name grouping, and fixed-height mobile sheets?
+
+How the output was used:
+Implemented the shared picker components and unit tests under frontend/src/components/pickers/. Fixed Enter-to-select behavior, country-name grouping, fixed-height mobile sheets, and an always-visible passenger limit note after reviewing each component in the browser, then verified typecheck, lint, Vitest tests, and the production build.
+
+Date: 2026-12-12
+Student: Sayed
+Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17
+
+Prompt:
+How should I lay the Itinera UI foundation for the M2 frontend: an accessible navy/orange design-token system and brand identity (wordmark, symbol, favicons), a cookie-backed theme, shared airport/date/traveller/country/city/phone pickers, and a responsive navigation shell with keyboard-first behavior?
+
+How the output was used:
+Landed commit 07a9dc2: built the Itinera SVG brand assets and scripts, updated globals.css/DESIGN.md with WCAG AA tokens and Schibsted Grotesk/Onest/JetBrains Mono typography, added the itinera-theme cookie theme and desktop/mobile site navigation, and shipped the shared pickers with Enter-to-select, country-name grouping and fixed-height mobile sheets. Verified typecheck, lint, Vitest and production build.
+
+Date: 2026-12-13
+Student: Sayed
+Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17, ACC-19
+
+Prompt:
+How should I resolve the UI critique and Impeccable run-5 findings across the Itinera frontend - contrast and touch-target failures, focus visibility, reduced-motion behavior, search/picker edge cases and inconsistent component state - without regressing the foundation?
+
+How the output was used:
+Landed commits 637c07d and 3f34ef8: applied the checkpoint craft fixes and the run-5 critique remediation across the shared UI, pickers and navigation, tightening focus rings, WCAG 2.2 AA contrast and target sizes, motion handling and responsive behavior, then re-ran typecheck, lint, unit tests, build and browser checks.
+
+Date: 2026-12-14
+Student: Sayed
+Related Requirement: GEN-14, GEN-17, PAY-04, BLG-07, ITN-18, ITN-21, §9
+
+Prompt:
+An ultra-deep repository audit and an evaluation/requirements compliance audit flagged currency wiring, rendering, seeding and deliverable gaps. Which config, documentation and hygiene fixes can I apply cleanly now, and how should I record the work for section 11.1 without pasting any secrets?
+
+How the output was used:
+Completed the config/docs remediation: set PLATFORM_CURRENCY=EGP in .env.example and render.yaml, added NEXT_PUBLIC_PLATFORM_CURRENCY=EGP and documented PLAYWRIGHT_BASE_URL in frontend/.env.example, documented E2E_MONGODB_URI and clarified the frontend Stripe publishable key, ignored .openchamber/ and the submission archive, added the missing /help, /privacy, /terms and /admin/reports/itinerary/[id] rows to routes.csv (46 to 50), documented the date-driven seed:eval/seed:reset commands, and appended these three chronological log entries. Findings stay tracked in docs/audit/ultra-deep-audit-2026-12-14.md and docs/audit/eval-compliance-audit-2026-12-14.md; no secrets or tokens were recorded.

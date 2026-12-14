@@ -5,12 +5,13 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { PlusIcon, StarIcon } from '@phosphor-icons/react';
+import { Plus as PlusIcon, Star as StarIcon } from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { CitySelect, CountrySelect } from '@/components/shared/reference-selects';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
+import { KiboTagsInput } from '@/components/kibo/tags';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -313,9 +314,9 @@ export function CreateHotelDialog({ onCreated }: CreateHotelDialogProps) {
                         key={star}
                         value={star}
                         aria-label={`${star} ${star === '1' ? 'star' : 'stars'}`}
-                        className="min-w-11 flex-1 sm:flex-none"
+                        className="min-h-11 min-w-11 flex-1 sm:flex-none"
                       >
-                        <StarIcon aria-hidden="true" weight={field.value === star ? 'fill' : 'regular'} />
+                        <StarIcon aria-hidden="true" fill={field.value === star ? "currentColor" : "none"} />
                         {star}
                       </ToggleGroupItem>
                     ))}
@@ -344,15 +345,29 @@ export function CreateHotelDialog({ onCreated }: CreateHotelDialogProps) {
               <Label htmlFor={fieldId('amenities')}>
                 Amenities <span className="font-normal text-muted-foreground">(optional)</span>
               </Label>
-              <Input
-                id={fieldId('amenities')}
-                placeholder="Wi-Fi, Pool, Breakfast"
-                aria-invalid={Boolean(errors.amenities)}
-                aria-describedby={describedBy('amenities', `${fieldId('amenities')}-hint`)}
-                {...form.register('amenities')}
+              <Controller
+                control={form.control}
+                name="amenities"
+                render={({ field }) => (
+                  <KiboTagsInput
+                    id={fieldId('amenities')}
+                    prefix=""
+                    preserveCase
+                    value={parseAmenities(field.value)}
+                    onChange={(tags) => {
+                      field.onChange(tags.join(', '));
+                      field.onBlur();
+                    }}
+                    maxTags={MAX_AMENITIES}
+                    maxTagLength={MAX_AMENITY_LENGTH}
+                    placeholder="Wi-Fi, Pool, Breakfast"
+                    ariaLabel="Amenities"
+                    ariaDescribedBy={describedBy('amenities', `${fieldId('amenities')}-hint`)}
+                  />
+                )}
               />
               <p id={`${fieldId('amenities')}-hint`} className="text-xs text-muted-foreground">
-                Separate with commas. Up to {MAX_AMENITIES}, each at most {MAX_AMENITY_LENGTH} characters.
+                Press Enter or comma to add each amenity. Up to {MAX_AMENITIES}, each at most {MAX_AMENITY_LENGTH} characters.
               </p>
               {fieldError('amenities')}
             </div>

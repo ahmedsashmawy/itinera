@@ -3,27 +3,25 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { format, startOfToday } from 'date-fns';
-import type { DateRange } from 'react-day-picker';
+import { startOfToday } from 'date-fns';
 import { useForm } from 'react-hook-form';
 import {
-  ArrowClockwiseIcon,
-  ArrowRightIcon,
-  BedIcon,
-  CalendarBlankIcon,
-  ClockCountdownIcon,
-  LockKeyIcon,
-  UsersIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react';
+  RotateCw as ArrowClockwiseIcon,
+  ArrowRight as ArrowRightIcon,
+  Bed as BedIcon,
+  Calendar as CalendarBlankIcon,
+  Timer as ClockCountdownIcon,
+  LockKeyhole as LockKeyIcon,
+  Users as UsersIcon,
+  CircleAlert as WarningCircleIcon,
+} from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { KiboCalendar } from '@/components/kibo/calendar';
+import { DateRangePicker, type DateRangeValue } from '@/components/pickers/date-range-picker';
 import { EmptyState } from '@/components/shared/empty-state';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { AnimatedMoney } from '@/components/shared/motion-primitives';
@@ -37,7 +35,6 @@ import {
   PLATFORM_CURRENCY,
   isIsoDate,
   nightsBetween,
-  parseIsoDate,
   toIsoDate,
 } from '@/features/hotel-search/hotel-search-query';
 import { apiFetch } from '@/lib/api/client';
@@ -188,16 +185,16 @@ export function AvailableRoomsBookingPanel({
     if (hasServerErrors) holdForm.clearErrors();
   };
 
-  const changeDates = (range: DateRange | undefined) => {
+  const changeDates = (range: DateRangeValue) => {
     clearServerErrors();
-    setCheckIn(range?.from ? toIsoDate(range.from) : '');
-    setCheckOut(range?.to ? toIsoDate(range.to) : '');
+    setCheckIn(range.from ?? '');
+    setCheckOut(range.to ?? '');
     // Prices and free rooms depend on the dates, so a new stay starts a new selection.
     setSelections([]);
     setPage(1);
     setNotice(null);
     setShowProblems(false);
-    if (range?.from && range.to && range.to > range.from) setDatesOpen(false);
+    if (range.from && range.to && range.to > range.from) setDatesOpen(false);
   };
 
   const toggleRoom = (room: AvailableRoom, checked: boolean) => {
@@ -323,7 +320,6 @@ export function AvailableRoomsBookingPanel({
   };
 
   const headingId = `${panelId}-heading`;
-  const selectedRange: DateRange = { from: parseIsoDate(checkIn), to: parseIsoDate(checkOut) };
 
   if (!isActive) {
     return (
@@ -370,44 +366,21 @@ export function AvailableRoomsBookingPanel({
           </p>
         </div>
         <div className="flex min-w-0 flex-col gap-1.5 @2xl:w-80">
-          <Label htmlFor={`${panelId}-dates`}>Stay dates</Label>
-          <Popover open={datesOpen} onOpenChange={setDatesOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                id={`${panelId}-dates`}
-                type="button"
-                variant="outline"
-                aria-invalid={Boolean(dateProblem) || undefined}
-                aria-describedby={dateProblem ? `${panelId}-dates-error` : undefined}
-                className={cn(
-                  'w-full justify-start gap-2 border-input font-mono text-xs font-normal tabular-nums',
-                  !selectedRange.from && 'text-muted-foreground',
-                  dateProblem && 'border-status-danger',
-                )}
-              >
-                <CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-4 shrink-0 text-primary" />
-                <span className="truncate">
-                  {selectedRange.from && selectedRange.to
-                    ? `${format(selectedRange.from, 'MMM d')} – ${format(selectedRange.to, 'MMM d, yyyy')} · ${plural(nights, 'night', 'nights')}`
-                    : selectedRange.from
-                      ? `${format(selectedRange.from, 'MMM d, yyyy')} – check-out?`
-                      : 'Select stay dates'}
-                </span>
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="end" aria-label="Choose check-in and check-out dates">
-              <KiboCalendar
-                mode="range"
-                resetOnSelect
-                min={1}
-                selected={selectedRange}
-                defaultMonth={selectedRange.from}
-                disabled={{ before: startOfToday() }}
-                className="border-0 bg-transparent"
-                onSelect={changeDates}
-              />
-            </PopoverContent>
-          </Popover>
+          <div id={`${panelId}-dates`} tabIndex={-1} className="rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-ring">
+            <DateRangePicker
+              label="Stay dates"
+              startLabel="Check-in"
+              endLabel="Check-out"
+              nightsLabel="nights"
+              minDate={today}
+              invalid={Boolean(dateProblem)}
+              describedBy={dateProblem ? `${panelId}-dates-error` : undefined}
+              value={{ from: checkIn || undefined, to: checkOut || undefined }}
+              onChange={changeDates}
+              open={datesOpen}
+              onOpenChange={setDatesOpen}
+            />
+          </div>
           {dateProblem && (
             <p id={`${panelId}-dates-error`} className="text-xs leading-snug text-status-danger">
               {dateProblem}
@@ -427,7 +400,7 @@ export function AvailableRoomsBookingPanel({
       {!staySelected ? (
         <EmptyState
           headingAs="h3"
-          icon={<CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          icon={<CalendarBlankIcon aria-hidden="true" className="size-5" />}
           title="Pick your stay dates"
           description="Choose check-in and check-out to see which rooms are free for every night."
           actionLabel="Choose dates"
@@ -436,7 +409,7 @@ export function AvailableRoomsBookingPanel({
       ) : stayTooLong ? (
         <EmptyState
           headingAs="h3"
-          icon={<CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          icon={<CalendarBlankIcon aria-hidden="true" className="size-5" />}
           title={`Stays are limited to ${MAX_STAY_NIGHTS} nights`}
           description={`You picked ${nights} nights. Choose an earlier check-out to see free rooms.`}
           actionLabel="Change dates"
@@ -465,7 +438,7 @@ export function AvailableRoomsBookingPanel({
             ) : rooms.length === 0 ? (
               <EmptyState
                 headingAs="h3"
-                icon={<BedIcon aria-hidden="true" weight="duotone" className="size-5" />}
+                icon={<BedIcon aria-hidden="true" className="size-5" />}
                 title="No rooms free for these dates"
                 description="Every room is booked, held or closed on at least one night. Try other dates."
                 actionLabel="Change dates"
@@ -575,7 +548,7 @@ export function AvailableRoomsBookingPanel({
                 )}
                 {offPageProblems.length > 0 && (
                   <>
-                    <p>{offPageProblems.length === 1 ? 'A selected room' : 'Selected rooms'} on another page of the list also need a fix:</p>
+                    <p>{offPageProblems.length === 1 ? 'A selected room' : 'Selected rooms'} on another page of the list also {offPageProblems.length === 1 ? 'needs' : 'need'} a fix:</p>
                     <ul className="list-disc pl-4 text-xs">
                       {offPageProblems.map((problem) => (
                         <li key={problem}>{problem}</li>

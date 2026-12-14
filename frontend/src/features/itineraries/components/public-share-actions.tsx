@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { CopyButton } from '@/components/shared/copy-button';
+import { PrintButton } from '@/components/shared/print-button';
 import { FavouriteToggle } from '@/features/favourites/favourite-toggle';
 import { ReportContentButton } from '@/features/reports/report-content-button';
 
@@ -17,6 +18,13 @@ export function PublicShareActions({ itineraryId }: { itineraryId: string }) {
     () => window.location.href,
     () => '',
   );
+  // The public itinerary page is an ISR server component that owns the
+  // printable markup. Target its shared `main` landmark so this island can
+  // print the whole plan without threading a ref through the page.
+  const printContentRef = React.useRef<HTMLElement | null>(null);
+  React.useEffect(() => {
+    printContentRef.current = document.getElementById('main-content') ?? document.body;
+  }, []);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -27,6 +35,12 @@ export function PublicShareActions({ itineraryId }: { itineraryId: string }) {
         successMessage="Itinerary link copied."
         size="sm"
         ariaLabel="Copy link to this public itinerary"
+      />
+      <PrintButton
+        contentRef={printContentRef}
+        documentTitle={`Itinera itinerary ${itineraryId}`}
+        label="Print itinerary"
+        size="sm"
       />
       <FavouriteToggle targetType="itinerary" targetId={itineraryId} />
       <ReportContentButton targetType="itinerary" targetId={itineraryId} size="sm" />

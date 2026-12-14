@@ -208,10 +208,6 @@ export class AuthService {
     }
   }
 
-  async logout(sessionId: string): Promise<void> {
-    await this.sessionService.revoke(sessionId);
-  }
-
   /** ACC-08: verify the current password, enforce the rule, revoke other sessions. */
   async changePassword(
     userId: string,

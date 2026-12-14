@@ -1,118 +1,142 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
-import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { cn } from "@/lib/utils";
+import type { Variants } from "motion/react";
+import {
+ LazyMotion,
+ domMin,
+ m,
+ useAnimation,
+ useReducedMotion,
+} from "motion/react";
+import {
+ forwardRef,
+ useCallback,
+ useImperativeHandle,
+ useRef,
+ type HTMLAttributes,
+} from "react";
+export interface MenuIconHandle {
+ startAnimation: () => void;
+ stopAnimation: () => void;
+}
 
-export type MenuIconProps = AnimatedIconProps;
+interface MenuIconProps extends Omit<
+ HTMLAttributes<HTMLDivElement>,
+ | "color"
+ | "onDrag"
+ | "onDragStart"
+ | "onDragEnd"
+ | "onAnimationStart"
+ | "onAnimationEnd"
+ | "onAnimationIteration"
+> {
+ size?: number;
+ duration?: number;
+ isAnimated?: boolean;
+ color?: string;
+}
 
-export const MenuIcon = forwardRef<AnimatedIconHandle, MenuIconProps>(
-  (
-    {
-      size = 24,
-      color = "currentColor",
-      strokeWidth = 1.25,
-      className = "",
-      trigger = "hover",
-      filled: filledProp = false,
-      originalColor = false,
-      onClick,
-      cutoutColor: _cutoutColor,
-      ...props
-    },
-    ref,
-  ) => {
-    // Light is the solid artwork in one soft tone, with no outline.
-    const isLightTone = filledProp === "light";
-    const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
-    const [scope, animate] = useAnimate();
-
-    const start = useCallback(async () => {
-      if (!scope.current) return;
-      // Top line moves down & rotates 45deg
-      animate(".menu-line-top", { y: 6, rotate: 45 }, { duration: 0.3, ease: "easeInOut" });
-      // Middle line fades out
-      animate(".menu-line-mid", { opacity: 0, x: -6 }, { duration: 0.2, ease: "easeOut" });
-      // Bottom line moves up & rotates -45deg
-      animate(".menu-line-bot", { y: -6, rotate: -45 }, { duration: 0.3, ease: "easeInOut" });
-    }, [animate]);
-
-    const stop = useCallback(async () => {
-      if (!scope.current) return;
-      try {
-       animate(".menu-line-top", { y: 0, rotate: 0 }, { duration: 0.25, ease: "easeInOut" });
-      animate(".menu-line-mid", { opacity: 1, x: 0 }, { duration: 0.25, ease: "easeIn" });
-      animate(".menu-line-bot", { y: 0, rotate: 0 }, { duration: 0.25, ease: "easeInOut" });
-      } catch {}
-    }, [animate]);
-
-    useImperativeHandle(ref, () => ({
-      startAnimation: start,
-      stopAnimation: stop,
-    }));
-
-    // trigger="loop": replay continuously until unmounted or trigger changes
-    useEffect(() => {
-      if (trigger !== "loop") return;
-      start();
-      const id = setInterval(() => start(), 1800);
-      return () => {
-        clearInterval(id);
-        stop();
-      };
-    }, [trigger, start, stop]);
-
-    return (
-      <motion.svg
-        ref={scope}
-        xmlns="http://www.w3.org/2000/svg"
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`inline-block select-none ${className}`}
-        onHoverStart={trigger === "hover" ? start : undefined}
-        onHoverEnd={trigger === "hover" ? stop : undefined}
-        onClick={(e: React.MouseEvent<SVGSVGElement>) => {
-          if (trigger === "click") start();
-          onClick?.(e);
-        }}
-        style={{ overflow: "visible" }}
-        {...props}
-      >
-        <g opacity={isLightTone ? 0.28 : undefined}>
-        <motion.line
-          className="menu-line-top"
-          x1="4"
-          x2="20"
-          y1="6"
-          y2="6"
-          style={{ transformBox: "view-box", originX: "12px", originY: "6px" }}
-        />
-        <motion.line
-          className="menu-line-mid"
-          x1="4"
-          x2="20"
-          y1="12"
-          y2="12"
-        />
-        <motion.line
-          className="menu-line-bot"
-          x1="4"
-          x2="20"
-          y1="18"
-          y2="18"
-          style={{ transformBox: "view-box", originX: "12px", originY: "18px" }}
-        />
-        </g>
-      </motion.svg>
-    );
+const MenuIcon = forwardRef<MenuIconHandle, MenuIconProps>(
+ (
+  {
+   onMouseEnter,
+   onMouseLeave,
+   className,
+   size = 24,
+   duration = 1,
+   isAnimated = true,
+   color,
+   ...props
   },
+  ref,
+ ) => {
+  const controls = useAnimation();
+  const reduced = useReducedMotion();
+  const isControlled = useRef(false);
+
+  useImperativeHandle(ref, () => {
+   isControlled.current = true;
+   return {
+    startAnimation: () =>
+     reduced ? controls.start("normal") : controls.start("animate"),
+    stopAnimation: () => controls.start("normal"),
+   };
+  });
+
+  const handleEnter = useCallback(
+   (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isAnimated || reduced) return;
+    if (!isControlled.current) controls.start("animate");
+    else if (e) onMouseEnter?.(e);
+   },
+   [controls, reduced, isAnimated, onMouseEnter],
+  );
+
+  const handleLeave = useCallback(
+   (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isControlled.current) controls.start("normal");
+    else onMouseLeave?.(e);
+   },
+   [controls, onMouseLeave],
+  );
+
+  const barVariants = (scale: number, delay: number): Variants => ({
+   normal: { scaleX: 1 },
+   animate: {
+    scaleX: [1, scale, 1],
+    transition: {
+     duration: 0.6 * duration,
+     ease: "easeInOut",
+     delay: delay * duration,
+    },
+   },
+  });
+
+  return (
+   <LazyMotion features={domMin} strict>
+    <m.div
+     className={cn("inline-flex items-center justify-center", className)}
+     onMouseEnter={handleEnter}
+     onMouseLeave={handleLeave}
+     {...props}
+     style={{ color, ...props.style }}
+    >
+     <m.svg
+      aria-hidden={props["aria-hidden"]}
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      animate={controls}
+      initial="normal"
+     >
+      <m.path
+       d="M4 6h16"
+       variants={barVariants(0.8, 0)}
+       style={{ transformBox: "view-box", originX: "20px", originY: "6px" }}
+      />
+      <m.path
+       d="M4 12h16"
+       variants={barVariants(0.6, 0.1)}
+       style={{ transformBox: "view-box", originX: "20px", originY: "12px" }}
+      />
+      <m.path
+       d="M4 18h16"
+       variants={barVariants(0.4, 0.2)}
+       style={{ transformBox: "view-box", originX: "20px", originY: "18px" }}
+      />
+     </m.svg>
+    </m.div>
+   </LazyMotion>
+  );
+ },
 );
 
 MenuIcon.displayName = "MenuIcon";
-export default MenuIcon;
+export { MenuIcon };

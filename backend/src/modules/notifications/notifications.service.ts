@@ -3,11 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
 
 import { AppError } from '../../common/errors/app-error';
-import {
-  PAGE_SIZE,
-  buildPage,
-  pageQuery,
-} from '../../common/pagination/pagination';
+import { buildPage, pageQuery } from '../../common/pagination/pagination';
 import { Notification, NotificationDocument } from '../../database/schemas/notification.schema';
 import { MarkAllReadResponse, NotificationQueryDto } from './dto/notifications.dto';
 import { NotificationPage, NotificationView, toNotificationView } from './notification.view';
@@ -57,6 +53,4 @@ export class NotificationsService {
   unreadCount(userId: Types.ObjectId): Promise<number> {
     return this.notifications.countDocuments({ userId, readAt: { $exists: false } }).exec();
   }
-
-  static readonly pageSize = PAGE_SIZE;
 }

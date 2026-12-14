@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { LockIcon } from '@phosphor-icons/react/dist/ssr';
+import { Lock as LockIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { serverApiFetch } from '@/lib/api/server';
@@ -67,10 +67,10 @@ export default async function FavouritesPage({
         <PageHeader />
         <Alert>
           <LockIcon aria-hidden="true" />
-          <AlertTitle>Favourites are for traveller accounts</AlertTitle>
+          <AlertTitle>Favourites are for traveler accounts</AlertTitle>
           <AlertDescription>
             Your account is signed in as {user.role === 'admin' ? 'an admin' : 'a moderator'}.
-            Saving hotels and itineraries is available to traveller accounts only.
+            Saving hotels and itineraries is available to traveler accounts only.
           </AlertDescription>
         </Alert>
         <Button asChild variant="outline" size="sm" className="self-start">
@@ -100,7 +100,7 @@ export default async function FavouritesPage({
   }
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
       <PageHeader />
       <FavouritesList initialData={result.data} type={query.type} />
     </div>

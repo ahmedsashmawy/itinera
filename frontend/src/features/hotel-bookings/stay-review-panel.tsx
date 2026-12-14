@@ -6,7 +6,13 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { ChatCircleTextIcon, PencilSimpleIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import {
+  MessageCircleText as ChatCircleTextIcon,
+  Pencil as PencilSimpleIcon,
+  CircleAlert as WarningCircleIcon,
+} from 'lucide-react';
+import { TrashIcon } from '@/components/icons/trash-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -15,7 +21,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { KiboRating } from '@/components/kibo/rating';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
-import { fetchAllPages } from '@/components/shared/reference-selects';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
@@ -44,12 +49,22 @@ export function myReviewQueryKey(bookingId: string) {
 }
 
 /**
- * The backend has no "review of this booking" endpoint, so the author's review
- * is found in the hotel's list (which includes the author's own hidden reviews).
+ * Resolve the author's review of this stay directly. A 404 (or a null body)
+ * simply means "not reviewed yet"; capped hotel-list pagination must not hide a
+ * review that lives beyond the first 500 entries.
  */
-async function findMyReview(hotelId: string, bookingId: string): Promise<HotelReview | null> {
-  const reviews = await fetchAllPages<HotelReview>(`/api/hotels/${encodeURIComponent(hotelId)}/reviews`);
-  return reviews.find((review) => review.bookingId === bookingId) ?? null;
+async function findMyReview(bookingId: string): Promise<HotelReview | null> {
+  try {
+    const review = await apiFetch<HotelReview | null>(
+      `/api/hotel-bookings/${encodeURIComponent(bookingId)}/review`,
+    );
+    return review ?? null;
+  } catch (error) {
+    if (error instanceof ApiRequestError && (error.status === 404 || error.code === 'NOT_FOUND')) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export interface StayReviewPanelProps {
@@ -67,10 +82,11 @@ export function StayReviewPanel({ bookingId, hotelId, hotelName }: StayReviewPan
   const headingId = React.useId();
   const [editing, setEditing] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  const { ref, triggerProps } = useIconTrigger();
 
   const reviewQuery = useQuery({
     queryKey: myReviewQueryKey(bookingId),
-    queryFn: () => findMyReview(hotelId, bookingId),
+    queryFn: () => findMyReview(bookingId),
   });
   const review = reviewQuery.data ?? null;
 
@@ -194,7 +210,7 @@ export function StayReviewPanel({ bookingId, hotelId, hotelName }: StayReviewPan
             <p className="text-sm text-muted-foreground">No written review, just the rating.</p>
           )}
           {review.reply && (
-            <div className="rounded-lg border-l-2 border-primary bg-surface-subtle p-3 text-sm">
+            <div className="rounded-lg border border-border bg-surface-subtle p-3 text-sm">
               <p className="mb-1 inline-flex items-center gap-1.5 font-medium text-foreground">
                 <ChatCircleTextIcon aria-hidden="true" className="size-4 text-primary" />
                 Reply from {hotelName}
@@ -207,8 +223,8 @@ export function StayReviewPanel({ bookingId, hotelId, hotelName }: StayReviewPan
               <PencilSimpleIcon aria-hidden="true" data-icon="inline-start" />
               Edit review
             </Button>
-            <Button type="button" variant="ghost" size="sm" className="text-status-danger" onClick={() => setConfirmDelete(true)}>
-              <TrashIcon aria-hidden="true" data-icon="inline-start" />
+            <Button type="button" variant="ghost" size="sm" className="text-status-danger" onClick={() => setConfirmDelete(true)} {...triggerProps}>
+              <TrashIcon ref={ref} duration={0.8} size={16} aria-hidden="true" data-icon="inline-start" />
               Delete review
             </Button>
           </div>

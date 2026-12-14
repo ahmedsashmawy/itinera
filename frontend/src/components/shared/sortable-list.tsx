@@ -19,7 +19,11 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDownIcon, ArrowUpIcon, DotsSixVerticalIcon } from '@phosphor-icons/react';
+import {
+  ArrowDown as ArrowDownIcon,
+  ArrowUp as ArrowUpIcon,
+  GripVertical as DotsSixVerticalIcon,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -104,10 +108,15 @@ function SortableRow<T extends { id: string }>({
         type="button"
         variant="ghost"
         size="icon"
-        className="relative size-9 before:absolute before:-inset-1 before:content-['']"
-        disabled={disabled || index === 0}
+        className="relative size-9 aria-disabled:pointer-events-none aria-disabled:opacity-45 before:absolute before:-inset-1 before:content-['']"
+        // Keep the focused button focusable while a mutation is in flight.
+        // Toggling the native `disabled` attribute would drop focus to <body>.
+        aria-disabled={disabled || index === 0}
         aria-label={`Move ${label} up`}
-        onClick={() => onMoveStep(-1)}
+        onClick={() => {
+          if (disabled || index === 0) return;
+          onMoveStep(-1);
+        }}
       >
         <ArrowUpIcon aria-hidden="true" className="size-4" />
       </Button>
@@ -115,10 +124,13 @@ function SortableRow<T extends { id: string }>({
         type="button"
         variant="ghost"
         size="icon"
-        className="relative size-9 before:absolute before:-inset-1 before:content-['']"
-        disabled={disabled || index === total - 1}
+        className="relative size-9 aria-disabled:pointer-events-none aria-disabled:opacity-45 before:absolute before:-inset-1 before:content-['']"
+        aria-disabled={disabled || index === total - 1}
         aria-label={`Move ${label} down`}
-        onClick={() => onMoveStep(1)}
+        onClick={() => {
+          if (disabled || index === total - 1) return;
+          onMoveStep(1);
+        }}
       >
         <ArrowDownIcon aria-hidden="true" className="size-4" />
       </Button>
@@ -129,7 +141,7 @@ function SortableRow<T extends { id: string }>({
     <li
       ref={setNodeRef}
       style={style}
-      className={cn('relative list-none', isDragging && 'z-20', className)}
+      className={cn('relative list-none', isDragging && 'z-20 shadow-[var(--shadow-lift)]', className)}
     >
       {renderItem(item, { index, isDragging, controls })}
     </li>

@@ -19,6 +19,7 @@ export interface AdminBookingView {
     checkOut?: string;
   };
   totalMinor: number;
+  currency?: string;
   status: BookingStatus;
   createdAt: string;
 }

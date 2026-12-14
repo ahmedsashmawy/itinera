@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { publicIsrFetchAll, serverApiFetch } from '@/lib/api/server';
 import type { AirportRow } from '@/lib/api/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/empty-state';
-import { FlightFilters } from '@/features/flight-search/flight-filters';
+import { FlightFilters, FlightFiltersDrawer } from '@/features/flight-search/flight-filters';
 import { FlightResults } from '@/features/flight-search/flight-results';
 import { FlightSearchBar } from '@/features/flight-search/flight-search-bar';
 import {
@@ -43,19 +43,27 @@ export default async function FlightsPage({
   }
 
   const input = readSearchInput(raw);
-  const airports = await publicIsrFetchAll<AirportRow>('/api/airports');
+  const priceIssue = priceRangeIssue(input);
+  const complete = isCompleteSearch(input);
+  const searchKey = buildSearchQuery(input).toString();
+
+  // The airports lookup and the search are independent, so start both before
+  // awaiting to avoid a sequential SSR waterfall. Both helpers resolve to a
+  // clean result on failure, so Promise.all cannot reject here.
+  const airportsPromise = publicIsrFetchAll<AirportRow>('/api/airports');
+  const responsePromise =
+    complete && !priceIssue
+      ? serverApiFetch<FlightSearchResponse>(`/api/flights/search?${searchKey}`)
+      : null;
+  const [airports, response] = await Promise.all([airportsPromise, responsePromise]);
+
   const airportsById: Record<string, { name: string }> = Object.fromEntries(
     airports.map((airport) => [airport._id, { name: airport.name }]),
   );
 
-  const priceIssue = priceRangeIssue(input);
-  const complete = isCompleteSearch(input);
-
   let result: FlightSearchResponse | null = null;
   let errorMessage: string | null = null;
-  if (complete && !priceIssue) {
-    const query = buildSearchQuery(input).toString();
-    const response = await serverApiFetch<FlightSearchResponse>(`/api/flights/search?${query}`);
+  if (response) {
     if (response.ok && response.data) {
       result = response.data;
     } else {
@@ -63,10 +71,8 @@ export default async function FlightsPage({
     }
   }
 
-  const searchKey = buildSearchQuery(input).toString();
-
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">
       <header className="flex max-w-2xl flex-col gap-2">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground text-balance sm:text-4xl">
           Find your next flight
@@ -77,7 +83,7 @@ export default async function FlightsPage({
         </p>
       </header>
 
-      <FlightSearchBar key={`bar-${searchKey}`} airports={airports} initial={input} />
+      <FlightSearchBar key={`bar-${searchKey}`} initial={input} />
 
       {priceIssue && (
         <Alert variant="warning">
@@ -112,14 +118,17 @@ export default async function FlightsPage({
         </Alert>
       ) : result ? (
         <div className="grid gap-6 lg:grid-cols-12">
-          <aside className="order-2 lg:order-1 lg:col-span-3">
+          <div className="order-1 lg:hidden">
+            <FlightFiltersDrawer initial={input} />
+          </div>
+          <aside className="order-3 hidden lg:order-1 lg:col-span-3 lg:block">
             <FlightFilters
               key={`filters-${input.minPriceMinor ?? 'any'}-${input.maxPriceMinor ?? 'any'}`}
               initial={input}
               className="lg:sticky lg:top-20"
             />
           </aside>
-          <div className="order-1 min-w-0 lg:order-2 lg:col-span-9">
+          <div className="order-2 min-w-0 lg:order-2 lg:col-span-9">
             <FlightResults
               key={`results-${searchKey}`}
               input={input}

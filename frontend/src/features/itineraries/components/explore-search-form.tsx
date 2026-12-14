@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { MagnifyingGlassIcon, XIcon } from '@phosphor-icons/react';
+import { Search as MagnifyingGlassIcon, X as XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -192,7 +192,7 @@ export function ExploreSearchForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" disabled={isPending}>
+        <Button type="submit" variant="accent" disabled={isPending}>
           <MagnifyingGlassIcon data-icon="inline-start" aria-hidden="true" />
           {isPending ? 'Searching…' : 'Search itineraries'}
         </Button>

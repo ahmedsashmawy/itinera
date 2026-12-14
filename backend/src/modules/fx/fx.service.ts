@@ -27,12 +27,16 @@ export interface Conversion {
 /**
  * ITN-18's cache lives here and nowhere else (PLAN.md 2, P8 consumes it).
  *
- * One fetch per day, keyed `{date, base}` (`YYYY-MM-DD`); the read path
- * refreshes on demand under a single-flight lock + distributed lease when the
- * cache is older than 24 hours, preserves per-code cached rates when any
- * supported code is missing from the upstream response, falls back to the last
- * cached row on outage, and returns null rather than inventing a rate when no
- * cache exists.
+ * One fetch per day, keyed `{date, base}` (`YYYY-MM-DD`); the read path picks
+ * the newest snapshot regardless of the provider's base, refreshes on demand
+ * under a single-flight lock + distributed lease when the cache is older than
+ * 24 hours, preserves per-code cached rates when any supported code is missing
+ * from the upstream response, falls back to the last cached row on outage, and
+ * returns null rather than inventing a rate when no cache exists.
+ *
+ * FXRatesAPI may answer with a base other than the one requested (e.g. `USD`
+ * while `PLATFORM_CURRENCY=EGP`). Snapshots are stored under the base actually
+ * returned, with that base's own rate pinned to 1, so cross rates stay correct.
  */
 @Injectable()
 export class FxService {
@@ -72,7 +76,7 @@ export class FxService {
     }
 
     const snapshot = await this.getRates();
-    const rate = snapshot ? crossRate(snapshot.rates, from, to) : null;
+    const rate = snapshot ? crossRate(snapshot.rates, from, to, snapshot.base) : null;
     if (!snapshot || rate === null) return null;
     return { rate, date: snapshot.date };
   }
@@ -125,7 +129,10 @@ export class FxService {
 
       // Per PLAN.md section 6: any listed code missing from the upstream answer
       // keeps its last cached rate rather than disappearing from the snapshot.
-      const mergedRates = mergeRates(codes, snapshot.rates, current?.rates);
+      // A previous snapshot on a different base is not comparable and is ignored.
+      const previous = current?.base === snapshot.base ? current.rates : undefined;
+      const mergedRates = mergeRates(codes, snapshot.rates, previous);
+      mergedRates[snapshot.base] = 1;
 
       await this.rates
         .updateOne(
@@ -137,9 +144,9 @@ export class FxService {
     });
   }
 
+  /** Newest snapshot wins; the provider's base is deliberately not part of the query. */
   private async latest(): Promise<RatesSnapshot | null> {
-    const base = (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
-    const doc = await this.rates.findOne({ base }).sort({ date: -1, fetchedAt: -1 }).lean().exec();
+    const doc = await this.rates.findOne({}).sort({ date: -1, fetchedAt: -1 }).lean().exec();
     if (!doc) return null;
     return {
       date: normaliseDate(doc.date, new Date(doc.fetchedAt)),
@@ -170,6 +177,8 @@ export class FxService {
       const body = parseFxPayload(await response.json());
       if (!body) return null;
 
+      // The provider can override the requested base; store what it actually used.
+      const actualBase = (body.base ?? base).toUpperCase();
       const rates: Record<string, number> = {};
       for (const code of codes) {
         const value = body.rates[code];
@@ -182,8 +191,8 @@ export class FxService {
       const fetchedAt = new Date();
       return {
         date: normaliseDate(body.date, fetchedAt),
-        base: (body.base ?? base).toUpperCase(),
-        rates,
+        base: actualBase,
+        rates: { ...rates, [actualBase]: 1 },
         fetchedAt,
       };
     } finally {
@@ -192,10 +201,16 @@ export class FxService {
   }
 }
 
-export function crossRate(rates: Record<string, number>, from: string, to: string): number | null {
+/** `base` is optional for callers that already carry a rate-1 base in `rates`. */
+export function crossRate(
+  rates: Record<string, number>,
+  from: string,
+  to: string,
+  base?: string,
+): number | null {
   if (from === to) return 1;
-  const fromRate = rates[from];
-  const toRate = rates[to];
+  const fromRate = from === base ? 1 : rates[from];
+  const toRate = to === base ? 1 : rates[to];
   if (!fromRate || !toRate) return null;
   const rate = toRate / fromRate;
   return Number.isFinite(rate) && rate > 0 ? rate : null;

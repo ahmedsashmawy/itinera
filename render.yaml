@@ -13,7 +13,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: PLATFORM_CURRENCY
-        value: USD
+        value: EGP
       - key: FX_API_BASE
         value: https://api.fxratesapi.com
       - key: EMAIL_VERIFICATION_REQUIRED

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api/client';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import type { CancelFlightPreview, CancelFlightResult, OperatorFlight } from './types';
 
@@ -99,8 +99,8 @@ export function CancelFlightDialog({
     return (
       <div className="flex flex-col gap-3">
         <p>
-          {flight?.flightNumber} will become Cancelled and disappear from search. Every confirmed
-          booking is cancelled with a 100% refund, and pending seat holds are released.
+          {flight?.flightNumber} becomes Cancelled and leaves search. We cancel every confirmed
+          booking with a 100% refund and release pending seat holds.
         </p>
         <dl className="grid grid-cols-2 gap-2 text-xs">
           <div className="rounded-lg border border-border bg-surface-subtle/40 px-3 py-2">
@@ -114,7 +114,7 @@ export function CancelFlightDialog({
           <div className="col-span-2 rounded-lg border border-status-pending-border bg-status-pending-bg px-3 py-2 text-status-pending">
             <dt className="font-medium">Total refund</dt>
             <dd className="font-mono text-sm font-semibold tabular-nums">
-              {formatMoney(preview.totalRefundMinor, 'USD')}
+              {formatMoney(preview.totalRefundMinor, PLATFORM_CURRENCY)}
             </dd>
           </div>
         </dl>
@@ -128,7 +128,7 @@ export function CancelFlightDialog({
                 <span className="font-mono font-medium text-foreground">{item.reference}</span>
                 <span className="text-muted-foreground">
                   {item.action === 'cancel_and_refund'
-                    ? `Refund ${formatMoney(item.refundMinor, 'USD')}`
+                    ? `Refund ${formatMoney(item.refundMinor, PLATFORM_CURRENCY)}`
                     : 'Release hold'}
                 </span>
               </li>
@@ -151,6 +151,7 @@ export function CancelFlightDialog({
       description={description}
       confirmLabel="Cancel flight & refund"
       cancelLabel="Keep flight"
+      requireHold
       isPending={confirming || loading || Boolean(error) || !preview}
       onConfirm={handleConfirm}
     />

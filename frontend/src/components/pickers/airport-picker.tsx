@@ -3,13 +3,13 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AirplaneLandingIcon,
-  AirplaneTakeoffIcon,
-  CheckIcon,
-  ClockCounterClockwiseIcon,
-  MagnifyingGlassIcon,
-  XIcon,
-} from '@phosphor-icons/react';
+  PlaneLanding as AirplaneLandingIcon,
+  PlaneTakeoff as AirplaneTakeoffIcon,
+  Check as CheckIcon,
+  History as ClockCounterClockwiseIcon,
+  Search as MagnifyingGlassIcon,
+  X as XIcon,
+} from 'lucide-react';
 import { fetchAllPages } from '@/components/shared/reference-selects';
 import { PickerField } from '@/components/pickers/picker-field';
 import { PickerSurface } from '@/components/pickers/picker-surface';
@@ -159,6 +159,7 @@ export interface AirportPickerProps {
   /** IATA code to hide (e.g. the other end of the route). */
   exclude?: string;
   invalid?: boolean;
+  describedBy?: string;
   disabled?: boolean;
   id?: string;
   className?: string;
@@ -181,6 +182,7 @@ export function AirportPicker({
   onOpenChange,
   exclude,
   invalid,
+  describedBy,
   disabled,
   id,
   className,
@@ -427,6 +429,7 @@ export function AirportPicker({
           placeholder={placeholder}
           appearance={appearance}
           invalid={invalid}
+          describedBy={describedBy}
           disabled={disabled}
           className={className}
           icon={direction === 'to' ? <AirplaneLandingIcon /> : <AirplaneTakeoffIcon />}
@@ -520,7 +523,7 @@ export function AirportPicker({
               {flat.length === 0 ? (
                 <div className="flex flex-col gap-1 px-1 py-6 text-center">
                   <p className="text-sm font-medium text-foreground">
-                    No airports match &ldquo;{query}&rdquo;
+                    No airports match &quot;{query}&quot;
                   </p>
                   <p className="text-sm text-muted-foreground">Try a city name or a 3-letter code</p>
                 </div>
@@ -560,7 +563,7 @@ export function AirportPicker({
                         {selected ? (
                           <CheckIcon
                             aria-hidden="true"
-                            weight="bold"
+
                             className="size-4 shrink-0 text-primary"
                           />
                         ) : null}

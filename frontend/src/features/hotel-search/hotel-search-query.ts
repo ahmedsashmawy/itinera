@@ -1,7 +1,11 @@
+import { normalizeMediaUrl } from '@/lib/format/media';
 import type { HotelSort, SortOrder } from './search-params';
 
-/** Single platform currency for every hotel price, payment and refund (PRODUCT.md, PAY-04). */
-export const PLATFORM_CURRENCY = 'USD';
+/** Re-exported from the canonical money helper so hotel code has one source of truth. */
+export { PLATFORM_CURRENCY } from '@/lib/format/money';
+
+/** Alias kept for existing hotel-search callers; the logic lives in `@/lib/format/media`. */
+export const normalizeUploadUrl = normalizeMediaUrl;
 
 export const DEFAULT_GUESTS = 2;
 export const DEFAULT_ROOMS = 1;
@@ -205,24 +209,6 @@ export function hotelDetailHref(
   params.set('guests', String(stay.guests));
   params.set('rooms', String(stay.rooms));
   return `/hotels/${encodeURIComponent(hotelId)}?${params.toString()}`;
-}
-
-/**
- * Stored media URLs may carry the backend origin (`http://localhost:3000/uploads/...`
- * or a Render host). Reduce them to the same-origin `/uploads/...` rewrite.
- */
-export function normalizeUploadUrl(url: string | null | undefined): string | null {
-  const trimmed = url?.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed, 'https://itinera.local');
-    const uploadsAt = parsed.pathname.indexOf('/uploads/');
-    if (uploadsAt >= 0) return parsed.pathname.slice(uploadsAt);
-    if (parsed.origin === 'https://itinera.local') return parsed.pathname;
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.href : null;
-  } catch {
-    return null;
-  }
 }
 
 /** `YYYY-MM-DD` for a local calendar date. */

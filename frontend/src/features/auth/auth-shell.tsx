@@ -1,9 +1,5 @@
 import type { ReactNode } from 'react';
-import {
-  AirplaneTiltIcon,
-  BookOpenIcon,
-  MapTrifoldIcon,
-} from '@phosphor-icons/react/dist/ssr';
+import { Plane as AirplaneTiltIcon, BookOpen as BookOpenIcon, Map as MapTrifoldIcon } from 'lucide-react';
 import { ItineraLogo } from '@/components/shared/itinera-logo';
 
 const UNLOCKS = [
@@ -20,7 +16,7 @@ const UNLOCKS = [
   {
     icon: BookOpenIcon,
     title: 'Traveler stories',
-    body: 'Publish the stories behind your routes, and read the ones that inspire the next.',
+    body: "Publish the stories behind your routes, and read other travelers' stories for ideas.",
   },
 ] as const;
 
@@ -45,11 +41,11 @@ export function AuthShell({ children }: { children: ReactNode }) {
             </div>
             <ul className="flex flex-col gap-5">
               {UNLOCKS.map(({ icon: Icon, title, body }) => (
-                <li key={title} className="flex gap-3.5">
+                <li key={title} className="flex gap-4">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-hero-deep text-route-on-hero">
-                    <Icon aria-hidden="true" weight="duotone" className="size-5" />
+                    <Icon aria-hidden="true" className="size-5" />
                   </span>
-                  <div className="flex flex-col gap-0.5">
+                  <div className="flex flex-col gap-1">
                     <span className="text-sm font-semibold">{title}</span>
                     <span className="text-sm leading-relaxed text-hero-muted">{body}</span>
                   </div>

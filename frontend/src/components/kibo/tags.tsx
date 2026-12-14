@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { XIcon } from '@phosphor-icons/react';
+import { X as XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -12,6 +12,10 @@ export interface KiboTagsInputProps {
   onChange: (tags: string[]) => void;
   maxTags?: number;
   maxTagLength?: number;
+  /** Prepended to every chip and stripped from typed input. Empty for bare tags. */
+  prefix?: string;
+  /** Keep the reader's casing (amenities); false lowercases everything (blog tags). */
+  preserveCase?: boolean;
   placeholder?: string;
   disabled?: boolean;
   className?: string;
@@ -28,6 +32,8 @@ export function KiboTagsInput({
   onChange,
   maxTags = 5,
   maxTagLength = 30,
+  prefix = '#',
+  preserveCase = false,
   placeholder = 'Add tag and press Enter...',
   disabled = false,
   className,
@@ -36,8 +42,15 @@ export function KiboTagsInput({
 }: KiboTagsInputProps) {
   const [draft, setDraft] = React.useState('');
 
+  const normalizeTag = (raw: string) => {
+    let text = raw.trim();
+    if (!preserveCase) text = text.toLowerCase();
+    if (prefix && text.startsWith(prefix)) text = text.slice(prefix.length);
+    return text.slice(0, maxTagLength);
+  };
+
   const addTag = (raw: string) => {
-    const cleaned = raw.trim().toLowerCase().replace(/^#/, '').slice(0, maxTagLength);
+    const cleaned = normalizeTag(raw);
     if (!cleaned) return;
     if (value.includes(cleaned)) {
       setDraft('');
@@ -57,7 +70,7 @@ export function KiboTagsInput({
       <div className="flex flex-wrap items-center gap-1.5">
         {value.map((tag) => (
           <Badge key={tag} variant="secondary" className="gap-1 py-0.5 pl-2.5 pr-0.5">
-            <span>#{tag}</span>
+            <span>{prefix}{tag}</span>
             {!disabled && (
               <button
                 type="button"

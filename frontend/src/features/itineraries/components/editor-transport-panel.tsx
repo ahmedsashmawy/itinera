@@ -1,7 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { ArrowsLeftRightIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import {
+  ArrowLeftRight as ArrowsLeftRightIcon,
+  Pencil as PencilSimpleIcon,
+  Plus as PlusIcon,
+  Trash2 as TrashIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +22,7 @@ import { CitySelect, CurrencySelect } from '@/components/shared/reference-select
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FieldError } from '@/components/shared/field-error';
 import type { CityRow, CurrencyRow } from '@/lib/api/types';
-import { currencyExponent, formatMoney, toMinorUnits } from '@/lib/format/money';
+import { currencyExponent, formatMoney, PLATFORM_CURRENCY, toMinorUnits } from '@/lib/format/money';
 import type { ItineraryDay, TransportCost, TransportCostInput } from '../types';
 import {
   TRANSPORT_MODES,
@@ -57,7 +62,7 @@ export function EditorTransportPanel({
   const [fromCityId, setFromCityId] = React.useState('');
   const [toCityId, setToCityId] = React.useState('');
   const [amount, setAmount] = React.useState('');
-  const [currency, setCurrency] = React.useState('USD');
+  const [currency, setCurrency] = React.useState(PLATFORM_CURRENCY);
   const [dayId, setDayId] = React.useState(days[0]?._id ?? '');
   const [saving, setSaving] = React.useState(false);
   const [errors, setErrors] = React.useState<FieldMessages<TransportField>>({});
@@ -296,12 +301,23 @@ export function EditorTransportPanel({
         </div>
 
         <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">
-          <Button type="submit" size="sm" disabled={busy || saving || days.length === 0}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy || saving || days.length === 0}
+            aria-describedby={days.length === 0 ? 'transport-needs-day' : undefined}
+            title={days.length === 0 ? 'Add a day to this itinerary first' : undefined}
+          >
             {editingId ? null : <PlusIcon data-icon="inline-start" aria-hidden="true" />}
             {editingId
               ? saving ? 'Saving…' : 'Save transport cost'
               : saving ? 'Adding…' : 'Add transport cost'}
           </Button>
+          {days.length === 0 && (
+            <p id="transport-needs-day" className="text-xs text-muted-foreground">
+              Add a day to this itinerary before recording a transport cost.
+            </p>
+          )}
           {editingId ? (
             <Button type="button" size="sm" variant="ghost" onClick={resetForm} disabled={saving}>
               Cancel edit

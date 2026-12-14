@@ -12,7 +12,7 @@ import {
   DrawerTrigger,
 } from '@/components/ui/drawer';
 import { cn } from '@/lib/utils';
-import { SHEET_QUERY, useMediaQuery } from './use-media-query';
+import { SHEET_QUERY, SHORT_VIEWPORT_QUERY, useMediaQuery } from './use-media-query';
 
 export interface PickerSurfaceProps {
   open: boolean;
@@ -30,6 +30,8 @@ export interface PickerSurfaceProps {
   align?: 'start' | 'center' | 'end';
   /** Element to focus when the surface opens (search input, first day, …). */
   initialFocusRef?: React.RefObject<HTMLElement | null>;
+  /** Fallback focus target inside the surface, queried when no ref is available. */
+  initialFocusSelector?: string;
   /** Searchable lists: keep the phone sheet at a fixed tall height so it does not jump while filtering. */
   tall?: boolean;
 }
@@ -50,20 +52,33 @@ export function PickerSurface({
   className,
   align = 'start',
   initialFocusRef,
+  initialFocusSelector,
   tall = false,
 }: PickerSurfaceProps) {
-  const sheet = useMediaQuery(SHEET_QUERY);
+  const phone = useMediaQuery(SHEET_QUERY);
+  const shortViewport = useMediaQuery(SHORT_VIEWPORT_QUERY);
+  const sheet = phone || shortViewport;
+  const contentRef = React.useRef<HTMLDivElement>(null);
   const focusInitial = (event: Event) => {
-    if (!initialFocusRef?.current) return;
+    const target =
+      initialFocusRef?.current ??
+      (initialFocusSelector
+        ? contentRef.current?.querySelector<HTMLElement>(initialFocusSelector)
+        : null);
+    if (!target) return;
     event.preventDefault();
-    initialFocusRef.current.focus();
+    target.focus();
   };
 
   if (sheet) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false} repositionInputs={false}>
         <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-        <DrawerContent onOpenAutoFocus={focusInitial} className={cn('max-h-[92dvh]', tall && 'h-[85dvh]')}>
+        <DrawerContent
+          ref={contentRef}
+          onOpenAutoFocus={focusInitial}
+          className={cn('mx-auto max-h-[92dvh] sm:max-w-xl', tall && 'h-[85dvh]')}
+        >
           <DrawerHeader className="text-left">
             <DrawerTitle>{title}</DrawerTitle>
             {description ? <DrawerDescription>{description}</DrawerDescription> : null}
@@ -83,6 +98,7 @@ export function PickerSurface({
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
+        ref={contentRef}
         align={align}
         sideOffset={8}
         collisionPadding={16}

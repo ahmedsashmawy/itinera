@@ -4,16 +4,17 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  AirplaneTiltIcon,
-  BookOpenIcon,
-  BriefcaseIcon,
-  MonitorIcon,
-  MoonIcon,
-  ShieldIcon,
-  SignOutIcon,
-  SunIcon,
-  UserIcon,
-} from '@phosphor-icons/react';
+  Plane as AirplaneTiltIcon,
+  BookOpen as BookOpenIcon,
+  Briefcase as BriefcaseIcon,
+  Monitor as MonitorIcon,
+  Moon as MoonIcon,
+  CircleHelp as QuestionIcon,
+  Shield as ShieldIcon,
+  LogOut as SignOutIcon,
+  Sun as SunIcon,
+  User as UserIcon,
+} from 'lucide-react';
 import { CompassIcon } from '@/components/icons/compass-icon';
 import { HeartIcon } from '@/components/icons/heart-icon';
 import { MenuIcon } from '@/components/icons/menu-icon';
@@ -54,7 +55,7 @@ const MOBILE_ACCOUNT_NAV = [
   { href: '/blog/mine', label: 'My Stories' },
   { href: '/favourites', label: 'Favourites' },
   { href: '/notifications', label: 'Notifications' },
-  { href: '/profile', label: 'Profile & Currency' },
+  { href: '/profile', label: 'Profile and currency' },
 ];
 
 function initialsOf(name: string): string {
@@ -98,23 +99,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
       <header className="sticky top-0 z-40 border-b border-border bg-card/96 pt-[env(safe-area-inset-top,0px)] md:bg-card/92 md:backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-2 px-2.5 sm:gap-4 sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-1.5 md:gap-6">
-            <div className="flex items-center md:hidden">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-2.5 sm:gap-4 sm:px-6 lg:px-8">
+          <div className="flex min-w-0 items-center gap-1.5 lg:gap-6">
+            <div className="flex items-center lg:hidden">
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger asChild>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="relative size-9 min-[375px]:size-10 before:absolute before:-inset-1 before:content-['']"
+                    className="relative size-11 before:absolute before:-inset-1 before:content-['']"
                     aria-label="Open menu"
                     {...menuTriggerProps}
                   >
                     <MenuIcon
                       ref={menuRef}
-                      trigger="manual"
                       size={20}
-                      strokeWidth={1.65}
                       aria-hidden="true"
                       className="size-4.5 sm:size-5"
                     />
@@ -122,6 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </SheetTrigger>
                 <SheetContent
                   side="left"
+                  aria-modal="true"
                   onOpenAutoFocus={(event) => {
                     event.preventDefault();
                     firstMobileLinkRef.current?.focus();
@@ -154,7 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             >
                               <link.icon
                                 aria-hidden="true"
-                                weight={current || isSectionActive(section, pathname) ? 'fill' : 'regular'}
+                                fill={current || isSectionActive(section, pathname) ? "currentColor" : "none"}
                                 className="size-5 text-primary"
                               />
                               {link.title}
@@ -191,7 +191,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               'rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
                               isActive(roleWorkspace.href)
                                 ? 'bg-primary text-primary-foreground'
-                                : 'text-accent hover:bg-surface-subtle',
+                                : 'text-accent-strong hover:bg-surface-subtle',
                             )}
                           >
                             {roleWorkspace.label}
@@ -201,12 +201,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     )}
                     {!user && !isLoading && (
                       <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
-                        <Button asChild variant="outline" size="sm">
+                        <Button asChild variant="outline" size="sm" className="min-h-11">
                           <Link href="/login" onClick={() => setMobileOpen(false)}>
                             Sign in
                           </Link>
                         </Button>
-                        <Button asChild variant="accent" size="sm">
+                        <Button asChild variant="accent" size="sm" className="min-h-11">
                           <Link href="/register" onClick={() => setMobileOpen(false)}>
                             Create account
                           </Link>
@@ -214,6 +214,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </div>
                     )}
                     <div className="mt-auto border-t border-border pt-4">
+                      <Link
+                        href="/help"
+                        onClick={() => setMobileOpen(false)}
+                        className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-foreground hover:text-primary"
+                      >
+                        <QuestionIcon aria-hidden="true" className="size-4" />
+                        Help
+                      </Link>
                       <p className="mb-2 text-xs font-medium text-muted-foreground">Appearance</p>
                       <div className="grid grid-cols-3 gap-1.5">
                         {(
@@ -232,9 +240,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               size="sm"
                               aria-pressed={active}
                               onClick={() => setMode(id)}
-                              className="h-10 gap-1.5 px-2 text-xs"
+                              className="min-h-11 gap-1.5 px-2 text-xs"
                             >
-                              <Icon aria-hidden="true" weight={active ? 'fill' : 'regular'} className="size-3.5" />
+                              <Icon aria-hidden="true" fill={active ? "currentColor" : "none"} className="size-3.5" />
                               {label}
                             </Button>
                           );
@@ -251,7 +259,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-label="Itinera home"
               className="flex shrink-0 items-center rounded-md py-2 focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <ItineraLogo title={null} animated className="h-8" />
+              {/* Keep the wordmark clear of the icon cluster at 320px. */}
+              <ItineraLogo title={null} animated className="h-6 w-auto max-w-[4rem] sm:h-8 sm:max-w-none" />
             </Link>
 
             <SiteNav pathname={pathname} />
@@ -260,20 +269,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={roleWorkspace.href}
                 aria-current={isActive(roleWorkspace.href) ? 'page' : undefined}
                 className={cn(
-                  'relative hidden h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors md:inline-flex',
+                  'relative hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-sm font-medium transition-colors xl:inline-flex',
                   isActive(roleWorkspace.href)
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-primary hover:bg-surface-subtle',
                 )}
               >
-                <ShieldIcon aria-hidden="true" weight={isActive(roleWorkspace.href) ? 'fill' : 'duotone'} className="size-3.5" />
+                <ShieldIcon aria-hidden="true" fill={isActive(roleWorkspace.href) ? "currentColor" : "none"} className="size-3.5" />
                 {roleWorkspace.label}
                 <RoutePendingIndicator className="pointer-events-none absolute inset-x-2.5 bottom-0.5 h-0.5 w-auto rounded-full bg-accent" />
               </Link>
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
             <CommandPalette />
             <ThemeToggle />
             {user ? (
@@ -282,12 +291,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <NotificationBell />
                 </div>
 
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     {/* Named by its content (WCAG 2.5.3): the visible name, then a
                         screen-reader suffix. Below `sm` only the avatar shows, so the
                         name stays in the accessible tree as sr-only text. */}
-                    <Button variant="ghost" className="flex h-10 items-center gap-2 rounded-full pl-1.5 pr-3">
+                    <Button variant="ghost" className="flex min-h-11 items-center gap-2 rounded-full pl-1.5 pr-3">
                       <Avatar aria-hidden="true" className="size-7">
                         <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
                       </Avatar>
@@ -315,9 +324,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Link href="/itineraries" {...itinerariesTriggerProps}>
                           <CompassIcon
                             ref={itinerariesRef}
-                            trigger="manual"
                             size={16}
-                            strokeWidth={1.65}
                             aria-hidden="true"
                             className="size-4"
                           />
@@ -334,9 +341,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Link href="/favourites" {...favouritesTriggerProps}>
                           <HeartIcon
                             ref={favouritesRef}
-                            trigger="manual"
                             size={16}
-                            strokeWidth={1.65}
                             aria-hidden="true"
                             className="size-4"
                           />
@@ -362,7 +367,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <DropdownMenuItem asChild>
                         <Link href="/profile">
                           <UserIcon aria-hidden="true" className="size-4" />
-                          <span>Profile & Currency</span>
+                          <span>Profile and currency</span>
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem
@@ -384,20 +389,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Skeleton className="h-8 w-[108px] rounded-md sm:w-[196px]" aria-hidden="true" />
                 ) : (
                   <>
-                    <Button asChild variant="ghost" size="sm" className="hidden px-2.5 sm:inline-flex sm:px-3">
+                    <Button asChild variant="ghost" size="sm" className="hidden min-h-11 px-2.5 sm:inline-flex sm:px-3">
                       <Link href="/login">Sign in</Link>
                     </Button>
                     <Button
                       asChild
                       variant={isActive('/register') ? 'secondary' : 'outline'}
                       size="sm"
-                      className="px-2.5 sm:px-3"
+                      className="min-h-11 px-2 text-xs sm:px-3 sm:text-sm"
                     >
                       <Link
                         href="/register"
                         aria-current={isActive('/register') ? 'page' : undefined}
                       >
-                        Create account
+                        <span className="hidden min-[375px]:inline">Create account</span>
+                        <span className="min-[375px]:hidden">Join</span>
                       </Link>
                     </Button>
                   </>
@@ -414,30 +420,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <footer className="border-t border-border bg-surface-subtle/70 py-10 text-sm text-muted-foreground">
         <div className="mx-auto flex max-w-[1200px] flex-col justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <ItineraLogo className="h-7" />
+          <div className="flex items-center gap-3">
+            {/* The wordmark's painted letters sit 17.6% below its SVG box centre,
+                so lift it to share the text baseline of the tagline and links. */}
+            <ItineraLogo title={null} className="h-7 -translate-y-[17.6%]" />
             <span className="text-xs font-medium tracking-wide text-muted-foreground">
               Local airport schedules · Transparent fares &amp; policies
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
-            <Link href="/flights" className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8">
+            <Link href="/flights" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Search Flights
             </Link>
-            <Link href="/hotels" className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8">
+            <Link href="/hotels" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Find Hotels
             </Link>
             <Link
               href="/itineraries/explore"
-              className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8"
+              className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground"
             >
               Explore Itineraries
             </Link>
-            <Link href="/blog" className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8">
+            <Link href="/blog" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Stories
             </Link>
-            <Link href="/profile" className="inline-flex min-h-9 items-center py-1 hover:text-foreground sm:min-h-8">
+            <Link href="/profile" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Profile
+            </Link>
+            <Link href="/help" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
+              Help
             </Link>
           </div>
         </div>

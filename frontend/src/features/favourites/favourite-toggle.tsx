@@ -1,11 +1,13 @@
 'use client';
 
 import * as React from 'react';
-import { HeartIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
+import { HeartIcon } from '@/components/icons/heart-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Button } from '@/components/ui/button';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
+import { cn } from '@/lib/utils';
 import { createFavourite, deleteFavourite, findFavouriteId } from './api';
 import type { FavouriteTargetType } from './types';
 
@@ -70,6 +72,15 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
   const lookupNeeded = canSave && favouriteId === undefined;
   // Only a traveller session can have a saved state; guests and staff always see "Save".
   const isSaved = canSave && saved;
+
+  const { ref, start, triggerProps } = useIconTrigger();
+  const wasSaved = React.useRef(isSaved);
+  React.useEffect(() => {
+    if (!wasSaved.current && isSaved) {
+      start();
+    }
+    wasSaved.current = isSaved;
+  }, [isSaved, start]);
 
   React.useEffect(() => {
     if (!lookupNeeded) return;
@@ -187,18 +198,21 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
         aria-describedby={roleBlocked ? descriptionId : undefined}
         disabled={isLoading || busy || roleBlocked}
         onClick={onClick}
+        {...triggerProps}
       >
         <HeartIcon
-          data-icon="inline-start"
+          ref={ref}
+          duration={0.75}
+          size={16}
           aria-hidden="true"
-          weight={isSaved ? 'fill' : 'regular'}
-          className={isSaved ? 'text-accent' : undefined}
+          data-icon="inline-start"
+          className={cn(isSaved && 'text-accent [&_svg]:fill-current')}
         />
         Save
       </Button>
       {roleBlocked ? (
         <p id={descriptionId} className="text-xs text-muted-foreground">
-          Favourites are for traveller accounts.
+          Favourites are for traveler accounts.
         </p>
       ) : null}
     </div>

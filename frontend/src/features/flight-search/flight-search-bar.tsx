@@ -8,8 +8,7 @@ import {
   parseAsStringLiteral,
   useQueryStates,
 } from 'nuqs';
-import { ArrowsLeftRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
-import type { AirportRow } from '@/lib/api/types';
+import { ArrowLeftRight as ArrowsLeftRightIcon, Search as MagnifyingGlassIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -52,12 +51,6 @@ function formatIsoDate(date: Date): string {
 }
 
 export interface FlightSearchBarProps {
-  /**
-   * Reference airports. The shared pickers hydrate/fetch the `['reference',
-   * 'airports']` cache themselves, so this is kept only for API compatibility
-   * with the flights page that still passes it.
-   */
-  airports: AirportRow[];
   initial: FlightSearchInput;
   className?: string;
 }
@@ -213,7 +206,11 @@ export function FlightSearchBar({ initial, className }: FlightSearchBarProps) {
     });
   };
 
-  const errorEntries = Object.entries(errors);
+  const fromErrorId = `${idPrefix}-from-error`;
+  const toErrorId = `${idPrefix}-to-error`;
+  const datesErrorId = `${idPrefix}-dates-error`;
+  const travellersErrorId = `${idPrefix}-travellers-error`;
+  const dateErrors = [errors.departureDate, errors.returnDate].filter(Boolean).join(' ');
 
   return (
     <form
@@ -241,22 +238,30 @@ export function FlightSearchBar({ initial, className }: FlightSearchBarProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] md:items-center">
-        <AirportPicker
-          id={`${idPrefix}-from`}
-          label="From"
-          direction="from"
-          appearance="bar"
-          value={draft.departureAirportId}
-          onChange={handleDepartureChange}
-          open={departureOpen}
-          onOpenChange={setDepartureOpen}
-          exclude={draft.arrivalAirportId}
-          invalid={Boolean(errors.departureAirportId)}
-        />
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-start">
+        <div className="min-w-0 lg:min-w-[9rem]">
+          <AirportPicker
+            id={`${idPrefix}-from`}
+            label="From"
+            direction="from"
+            appearance="bar"
+            value={draft.departureAirportId}
+            onChange={handleDepartureChange}
+            open={departureOpen}
+            onOpenChange={setDepartureOpen}
+            exclude={draft.arrivalAirportId}
+            invalid={Boolean(errors.departureAirportId)}
+            describedBy={errors.departureAirportId ? fromErrorId : undefined}
+          />
+          {errors.departureAirportId ? (
+            <p id={fromErrorId} className="px-4 pb-1 text-xs text-status-danger">
+              {errors.departureAirportId}
+            </p>
+          ) : null}
+        </div>
 
         {/* Phones: the swap button straddles the From/To seam on the right. */}
-        <div className="relative z-10 -my-7 flex items-center justify-end pr-3 md:my-0 md:justify-center md:pr-0">
+        <div className="relative z-10 -my-7 flex items-center justify-end pr-3 lg:mb-0 lg:mt-3 lg:justify-center lg:pr-0">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -265,7 +270,7 @@ export function FlightSearchBar({ initial, className }: FlightSearchBarProps) {
                 size="icon"
                 onClick={handleSwap}
                 aria-label="Swap departure and arrival airports"
-                className="size-10 shrink-0 rounded-full bg-card"
+                className="size-11 shrink-0 rounded-full bg-card"
               >
                 <span
                   style={{ transform: `rotate(${swapTurns * 180}deg)` }}
@@ -279,50 +284,75 @@ export function FlightSearchBar({ initial, className }: FlightSearchBarProps) {
           </Tooltip>
         </div>
 
-        <AirportPicker
-          id={`${idPrefix}-to`}
-          label="To"
-          direction="to"
-          appearance="bar"
-          value={draft.arrivalAirportId}
-          onChange={handleArrivalChange}
-          open={arrivalOpen}
-          onOpenChange={setArrivalOpen}
-          exclude={draft.departureAirportId}
-          invalid={Boolean(errors.arrivalAirportId)}
-        />
+        <div className="min-w-0 lg:min-w-[9rem]">
+          <AirportPicker
+            id={`${idPrefix}-to`}
+            label="To"
+            direction="to"
+            appearance="bar"
+            value={draft.arrivalAirportId}
+            onChange={handleArrivalChange}
+            open={arrivalOpen}
+            onOpenChange={setArrivalOpen}
+            exclude={draft.departureAirportId}
+            invalid={Boolean(errors.arrivalAirportId)}
+            describedBy={errors.arrivalAirportId ? toErrorId : undefined}
+          />
+          {errors.arrivalAirportId ? (
+            <p id={toErrorId} className="px-4 pb-1 text-xs text-status-danger">
+              {errors.arrivalAirportId}
+            </p>
+          ) : null}
+        </div>
 
-        <DateRangePicker
-          label="Dates"
-          startLabel="Depart"
-          endLabel="Return"
-          mode={draft.roundTrip ? 'range' : 'single'}
-          value={{
-            from: draft.departureDate || undefined,
-            to: draft.returnDate || undefined,
-          }}
-          onChange={handleDatesChange}
-          minDate={minDate}
-          appearance="bar"
-          open={datesOpen}
-          onOpenChange={setDatesOpen}
-          invalid={Boolean(errors.departureDate || errors.returnDate)}
-          nightsLabel="days"
-        />
+        <div className="min-w-0 lg:min-w-[9rem]">
+          <DateRangePicker
+            label="Dates"
+            startLabel="Depart"
+            endLabel="Return"
+            mode={draft.roundTrip ? 'range' : 'single'}
+            value={{
+              from: draft.departureDate || undefined,
+              to: draft.returnDate || undefined,
+            }}
+            onChange={handleDatesChange}
+            minDate={minDate}
+            appearance="bar"
+            open={datesOpen}
+            onOpenChange={setDatesOpen}
+            invalid={Boolean(errors.departureDate || errors.returnDate)}
+            describedBy={errors.departureDate || errors.returnDate ? datesErrorId : undefined}
+            nightsLabel="days"
+          />
+          {dateErrors ? (
+            <p id={datesErrorId} className="px-4 pb-1 text-xs text-status-danger">
+              {dateErrors}
+            </p>
+          ) : null}
+        </div>
 
-        <TravellersPicker
-          value={{
-            adults: draft.adults,
-            children: draft.children,
-            infants: draft.infants,
-            cabin: draft.cabinClass || 'economy',
-          }}
-          onChange={handleTravellersChange}
-          appearance="bar"
-          showCabin
-        />
+        <div className="min-w-0 lg:min-w-[9rem] lg:pt-[2px]">
+          <TravellersPicker
+            value={{
+              adults: draft.adults,
+              children: draft.children,
+              infants: draft.infants,
+              cabin: draft.cabinClass || 'economy',
+            }}
+            onChange={handleTravellersChange}
+            appearance="bar"
+            showCabin
+            invalid={Boolean(errors.infants)}
+            describedBy={errors.infants ? travellersErrorId : undefined}
+          />
+          {errors.infants ? (
+            <p id={travellersErrorId} className="px-1 pt-1 text-xs text-status-danger">
+              {errors.infants}
+            </p>
+          ) : null}
+        </div>
 
-        <div className="flex items-center">
+        <div className="flex items-center lg:self-center">
           <Button
             type="submit"
             variant="accent"
@@ -336,20 +366,10 @@ export function FlightSearchBar({ initial, className }: FlightSearchBarProps) {
         </div>
       </div>
 
-      {errorEntries.length > 0 ? (
-        <ul className="flex flex-col gap-1 px-2 pt-2">
-          {errorEntries.map(([key, message]) => (
-            <li key={key} className="text-xs text-status-danger">
-              {message}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
       <div className="sr-only" aria-live="polite">
-        {errors.arrivalAirportId ||
-          errors.departureDate ||
-          errors.returnDate ||
+        {errors.departureAirportId ||
+          errors.arrivalAirportId ||
+          dateErrors ||
           errors.infants ||
           ''}
       </div>

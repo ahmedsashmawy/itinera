@@ -1,32 +1,17 @@
 import type { KiboGalleryImage } from '@/components/kibo/image-zoom';
+import { normalizeMediaUrl } from '@/lib/format/media';
 import type { CancellationTier, HotelView } from './hotel-types';
 
-/** Hotel prices, payments and refunds are all in the single platform currency (PRODUCT.md). */
-export const PLATFORM_CURRENCY = 'USD';
+/** Re-exported from the canonical money helper so hotel code has one source of truth. */
+export { PLATFORM_CURRENCY } from '@/lib/format/money';
+/** Re-exported from the shared media helper so hotel code has one source of truth. */
+export { normalizeMediaUrl } from '@/lib/format/media';
 
 /** HTL-02 / HTL-08: the backend rejects stays and status windows longer than this. */
 export const MAX_STAY_NIGHTS = 92;
 
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * GEN-08: uploads come back as `http://localhost:3000/uploads/...` or a Render origin.
- * Rewrite them to the same-origin `/uploads/...` path served by the Next.js rewrite.
- * Other absolute URLs (seed imagery on a CDN) are kept as they are.
- */
-export function normalizeMediaUrl(raw: string | null | undefined): string | null {
-  const value = raw?.trim();
-  if (!value) return null;
-  try {
-    const parsed = new URL(value, 'https://x.local');
-    if (parsed.pathname.startsWith('/uploads/')) return parsed.pathname;
-    if (parsed.origin === 'https://x.local') return `${parsed.pathname}${parsed.search}`;
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
-  } catch {
-    return null;
-  }
-}
 
 /** Builds the `<KiboImageZoom images={...} />` gallery from the hotel's photo list. */
 export function toGalleryImages(hotel: Pick<HotelView, 'name' | 'photos'>): KiboGalleryImage[] {

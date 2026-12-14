@@ -3,12 +3,13 @@
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { UserPlusIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { UserPlus as UserPlusIcon, CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { CopyButton } from '@/components/shared/copy-button';
 import { FormErrorSummary } from '@/components/shared/form-error-summary';
+import { KiboCombobox, type ComboboxOption } from '@/components/kibo/combobox';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -94,6 +95,15 @@ export function ModeratorCreateForm() {
     () => providers.filter((provider) => provider.type === providerType),
     [providers, providerType],
   );
+  const providerOptions = React.useMemo<ComboboxOption[]>(
+    () =>
+      matchingProviders.map((provider) => ({
+        value: provider.id,
+        label: `${provider.name}${provider.code ? ` · ${provider.code}` : ''}`,
+        keywords: [provider.name, provider.id, provider.code ?? '', provider.type],
+      })),
+    [matchingProviders],
+  );
 
   const createModerator = useMutation({
     mutationFn: (values: ModeratorFormValues) =>
@@ -145,7 +155,6 @@ export function ModeratorCreateForm() {
         noValidate
       >
         <div className="flex flex-col gap-1.5">
-          <h2 className="font-display text-xl font-semibold text-foreground">New moderator</h2>
           <p className="text-sm text-muted-foreground">
             Bind one person to one existing airline or hotel. They must change the temporary
             password on first sign-in.
@@ -240,44 +249,29 @@ export function ModeratorCreateForm() {
             control={form.control}
             name="providerId"
             render={({ field }) => (
-              <Select
+              <KiboCombobox
+                id="moderator-providerId"
+                options={providerOptions}
                 value={field.value}
-                onValueChange={field.onChange}
+                onChange={field.onChange}
                 disabled={providersLoading || providersError}
-              >
-                <SelectTrigger
-                  id="moderator-providerId"
-                  aria-invalid={Boolean(form.formState.errors.providerId)}
-                >
-                  <SelectValue
-                    placeholder={
-                      providersLoading
-                        ? 'Loading providers…'
-                        : providersError
-                          ? 'Providers unavailable'
-                          : `Select a ${providerType}…`
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {matchingProviders.length > 0 ? (
-                    matchingProviders.map((provider) => (
-                      <SelectItem key={provider.id} value={provider.id}>
-                        {provider.name}
-                        {provider.code ? ` · ${provider.code}` : ''}
-                      </SelectItem>
-                    ))
-                  ) : (
-                    <SelectItem value="__none__" disabled>
-                      {providersLoading
-                        ? 'Loading providers…'
-                        : providersError
-                          ? 'Providers unavailable'
-                          : `No ${providerType} providers`}
-                    </SelectItem>
-                  )}
-                </SelectContent>
-              </Select>
+                placeholder={
+                  providersLoading
+                    ? 'Loading providers…'
+                    : providersError
+                      ? 'Providers unavailable'
+                      : `Select a ${providerType}…`
+                }
+                searchPlaceholder={`Search ${providerType}s…`}
+                emptyLabel={
+                  providersLoading
+                    ? 'Loading providers…'
+                    : providersError
+                      ? 'Providers unavailable'
+                      : `No ${providerType} providers`
+                }
+                ariaLabel="Assigned provider"
+              />
             )}
           />
           {form.formState.errors.providerId ? (
@@ -289,7 +283,7 @@ export function ModeratorCreateForm() {
 
         {providersError ? (
           <Alert variant="destructive">
-            <WarningCircleIcon aria-hidden="true" weight="duotone" />
+            <WarningCircleIcon aria-hidden="true" />
             <AlertTitle>Providers unavailable</AlertTitle>
             <AlertDescription>
               We could not load the active providers. Retry before creating a moderator.
@@ -309,7 +303,7 @@ export function ModeratorCreateForm() {
 
         {formError ? (
           <Alert variant="destructive">
-            <WarningCircleIcon aria-hidden="true" weight="duotone" />
+            <WarningCircleIcon aria-hidden="true" />
             <AlertTitle>Could not create moderator</AlertTitle>
             <AlertDescription>{formError}</AlertDescription>
           </Alert>

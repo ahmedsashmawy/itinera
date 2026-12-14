@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -57,7 +57,7 @@ export default async function AirlineProfilePage() {
 
       {!result.ok || !result.data ? (
         <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
+          <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>Your airline profile could not be loaded</AlertTitle>
           <AlertDescription>
             {result.error?.message ??

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { DayPicker, type DayPickerProps } from 'react-day-picker';
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { ChevronLeft as CaretLeftIcon, ChevronRight as CaretRightIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 
@@ -52,7 +52,7 @@ export function KiboCalendar({
           'rounded-r-md bg-primary text-primary-foreground [&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:hover:bg-primary [&>button]:hover:text-primary-foreground',
         range_middle:
           'bg-surface-subtle text-foreground [&>button]:hover:bg-surface-subtle [&>button]:hover:text-foreground',
-        today: 'rounded-md border border-accent text-accent font-semibold',
+        today: 'rounded-md border border-accent text-accent-strong font-semibold',
         outside: 'text-muted-foreground',
         disabled: 'text-muted-foreground opacity-45 line-through',
         hidden: 'invisible',

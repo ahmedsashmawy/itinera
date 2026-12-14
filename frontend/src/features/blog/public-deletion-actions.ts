@@ -1,7 +1,6 @@
 'use client';
 
 import type { ApiErrorEnvelope } from '@/lib/api/types';
-import type { PostDetail } from './detail-types';
 import { blogRequest, deletePost } from './post-actions';
 import { revalidateBlogPost } from './post-revalidation';
 
@@ -23,14 +22,9 @@ export async function deletePublishedComment(
 ): Promise<ApiErrorEnvelope | null> {
   if (!objectId.test(postId) || !objectId.test(commentId)) return notFound('Comment not found.');
 
-  // Nest enforces ownership. Its DELETE response omits the parent ID, so check membership first.
-  const post = await blogRequest<Pick<PostDetail, 'comments'>>(`/api/posts/${postId}`, {
-    cache: 'no-store',
-  });
-  if (!post.ok) return post.error;
-  if (!post.data.comments.some((item) => item.id === commentId.toLowerCase()))
-    return notFound('Comment not found.');
-
+  // The backend enforces ownership on DELETE itself. Going straight to
+  // DELETE /api/comments/:id also works on page 2+, where the post's first
+  // page of comments does not contain the target.
   const deletion = await blogRequest(`/api/comments/${commentId}`, { method: 'DELETE' });
   if (!deletion.ok) return deletion.error;
   await revalidateBlogPost(postId, { kind: 'comment-deleted', commentId }).catch(() => false);

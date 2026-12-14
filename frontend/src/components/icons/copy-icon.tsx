@@ -1,154 +1,147 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
-import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { motion, useAnimate } from "motion/react";
+import { cn } from "@/lib/utils";
+import type { Variants } from "motion/react";
+import {
+ LazyMotion,
+ domMin,
+ m,
+ useAnimation,
+ useReducedMotion,
+} from "motion/react";
+import {
+ forwardRef,
+ useCallback,
+ useImperativeHandle,
+ useRef,
+ type HTMLAttributes,
+} from "react";
+export interface CopyIconHandle {
+ startAnimation: () => void;
+ stopAnimation: () => void;
+}
 
-export type CopyIconProps = AnimatedIconProps;
+interface CopyIconProps extends Omit<
+ HTMLAttributes<HTMLDivElement>,
+ | "color"
+ | "onDrag"
+ | "onDragStart"
+ | "onDragEnd"
+ | "onAnimationStart"
+ | "onAnimationEnd"
+ | "onAnimationIteration"
+> {
+ size?: number;
+ duration?: number;
+ isAnimated?: boolean;
+ color?: string;
+}
 
-export const CopyIcon = forwardRef<AnimatedIconHandle, CopyIconProps>(
-  (
-    {
-      size = 24,
-      color = "currentColor",
-      strokeWidth = 1.25,
-      className = "",
-      trigger = "hover",
-      filled: filledProp = false,
-      originalColor = false,
-      onClick,
-      cutoutColor: _cutoutColor,
-      ...props
-    },
-    ref,
-  ) => {
-    // Light is the solid artwork in one soft tone, with no outline.
-    const isLightTone = filledProp === "light";
-    const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
-    // Solid and Light fill fully; Colour keeps the artwork's own tones.
-    const isFullFill = (filled === "dark" || filled === true) && !originalColor;
-    const [scope, animate] = useAnimate();
-    const isSolidDark = (filled === "dark" || filled === true) && !originalColor;
-    const isSolid = isSolidDark || Boolean(originalColor);
-    const isLight = filled === "light";
-
-    const start = useCallback(async () => {
-      if (!scope.current) return;
-      // Front sheet slides down and right, back sheet scales
-      animate(
-        ".copy-front",
-        {
-          x: [0, 2, 0],
-          y: [0, -2, 0],
-        },
-        {
-          duration: 0.45,
-          ease: "easeInOut",
-        },
-      );
-
-      animate(
-        ".copy-back",
-        {
-          x: [0, -1.5, 0],
-          y: [0, 1.5, 0],
-        },
-        {
-          duration: 0.45,
-          ease: "easeInOut",
-        },
-      );
-    }, [animate]);
-
-    const stop = useCallback(() => {
-      if (!scope.current) return;
-      try {
-       animate(
-        ".copy-front, .copy-back",
-        { x: 0, y: 0 },
-        { type: "spring", stiffness: 380, damping: 24, mass: 0.5 },
-      );
-      } catch {}
-    }, [animate]);
-
-    useImperativeHandle(ref, () => ({
-      startAnimation: start,
-      stopAnimation: stop,
-    }));
-
-    // trigger="loop": replay continuously until unmounted or trigger changes
-    useEffect(() => {
-      if (trigger !== "loop") return;
-      start();
-      const id = setInterval(() => start(), 1800);
-      return () => {
-        clearInterval(id);
-        stop();
-      };
-    }, [trigger, start, stop]);
-
-    return (
-      <motion.svg
-        ref={scope}
-        xmlns="http://www.w3.org/2000/svg"
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`inline-block select-none ${className}`}
-        onHoverStart={trigger === "hover" ? start : undefined}
-        onHoverEnd={trigger === "hover" ? stop : undefined}
-        onClick={(e: React.MouseEvent<SVGSVGElement>) => {
-          if (trigger === "click") start();
-          onClick?.(e);
-        }}
-        style={{ overflow: "visible" }}
-        {...props}
-      >
-        <g opacity={isLightTone ? 0.28 : undefined}>
-        {/* Back Sheet */}
-        <motion.rect
-          className="copy-back"
-          width="14"
-          height="14"
-          x="8"
-          y="8"
-          rx="2"
-          ry="2"
-          fill={isSolid ? color : "none"} fillOpacity={isFullFill ? 1 : isLight ? 0.22 : 1}
-          stroke={color}
-          strokeWidth={strokeWidth}
-        />
-
-        {/* Front Sheet */}
-        {isSolid ? (
-          <motion.rect
-            className="copy-front"
-            width="13"
-            height="13"
-            x="3"
-            y="3"
-            rx="2"
-            ry="2"
-            fill={color}
-            stroke="var(--snapicon-cutout, var(--color-card, #FFFFFF))"
-            strokeWidth={2}
-          />
-        ) : (
-          <motion.path
-            className="copy-front"
-            d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
-          />
-        )}
-        </g>
-      </motion.svg>
-    );
+const CopyIcon = forwardRef<CopyIconHandle, CopyIconProps>(
+ (
+  {
+   onMouseEnter,
+   onMouseLeave,
+   className,
+   size = 24,
+   duration = 1,
+   isAnimated = true,
+   color,
+   ...props
   },
+  ref,
+ ) => {
+  const controls = useAnimation();
+  const reduced = useReducedMotion();
+  const isControlled = useRef(false);
+
+  useImperativeHandle(ref, () => {
+   isControlled.current = true;
+   return {
+    startAnimation: () =>
+     reduced ? controls.start("normal") : controls.start("animate"),
+    stopAnimation: () => controls.start("normal"),
+   };
+  });
+
+  const handleEnter = useCallback(
+   (e?: React.MouseEvent<HTMLDivElement>) => {
+    if (!isAnimated || reduced) return;
+    if (!isControlled.current) controls.start("animate");
+    else if (e) onMouseEnter?.(e);
+   },
+   [controls, reduced, isAnimated, onMouseEnter],
+  );
+
+  const handleLeave = useCallback(
+   (e?: React.MouseEvent<HTMLDivElement>) => {
+    if (!isControlled.current) controls.start("normal");
+    else if (e) onMouseLeave?.(e);
+   },
+   [controls, onMouseLeave],
+  );
+
+  const frontVariants: Variants = {
+   normal: { x: 0, y: 0, rotate: 0, transition: { duration: 0 } },
+   animate: {
+    x: [0, -3, 0],
+    y: [0, -3, 0],
+    rotate: [0, 360],
+    transition: { duration: 0.9 * duration, ease: "easeInOut" },
+   },
+  };
+
+  const backVariants: Variants = {
+   normal: { x: 0, y: 0 },
+   animate: {
+    x: [0, 3, 0],
+    y: [0, 3, 0],
+    transition: { duration: 0.9 * duration, ease: "easeInOut" },
+   },
+  };
+
+  return (
+   <LazyMotion features={domMin} strict>
+    <m.div
+     className={cn("inline-flex items-center justify-center", className)}
+     onMouseEnter={handleEnter}
+     onMouseLeave={handleLeave}
+     {...props}
+     style={{ color, ...props.style }}
+    >
+     <m.svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      animate={controls}
+      initial="normal"
+     >
+      <m.rect
+       width="14"
+       height="14"
+       x="8"
+       y="8"
+       rx="2"
+       ry="2"
+       variants={frontVariants}
+       style={{ transformBox: "view-box", originX: "15px", originY: "15px" }}
+      />
+      <m.path
+       d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+       variants={backVariants}
+      />
+     </m.svg>
+    </m.div>
+   </LazyMotion>
+  );
+ },
 );
 
 CopyIcon.displayName = "CopyIcon";
-export default CopyIcon;
+export { CopyIcon };

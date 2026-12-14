@@ -6,12 +6,14 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ArrowClockwiseIcon, BedIcon, CalendarBlankIcon } from '@phosphor-icons/react';
+import { RotateCw as ArrowClockwiseIcon, Bed as BedIcon, Calendar as CalendarBlankIcon } from 'lucide-react';
 import { EmptyState } from '@/components/shared/empty-state';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import { DatePicker } from '@/components/pickers/date-picker';
 import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { MAX_STAY_NIGHTS, isCalendarDate, nightsBetween } from '@/features/hotels/hotel-format';
 import {
@@ -204,7 +206,7 @@ export function OccupancyGrid({ page, from, to, today }: OccupancyGridProps) {
             className={cn('inline-flex items-center gap-1.5 rounded-md border px-2 py-1', TONE_CLASSES[item.tone])}
           >
             <span className="font-semibold">{item.label}</span>
-            <span>— {item.hint}</span>
+            <span>: {item.hint}</span>
           </li>
         ))}
       </ul>
@@ -215,110 +217,125 @@ export function OccupancyGrid({ page, from, to, today }: OccupancyGridProps) {
           description="Add rooms and their availability windows first; the grid then shows each night's status."
           actionLabel="Manage rooms"
           actionHref="/moderator/hotel/rooms"
-          icon={<BedIcon aria-hidden="true" weight="duotone" className="size-6" />}
+          icon={<BedIcon aria-hidden="true" className="size-6" />}
         />
       ) : (
-        <div
-          className={cn(
-            'relative overflow-x-auto rounded-xl border border-border bg-card transition-opacity',
-            isNavigating && 'opacity-60',
-          )}
-          role="region"
-          aria-label={`Room status from ${from} until ${to}`}
-          tabIndex={0}
-        >
-          <table className="w-max min-w-full border-separate border-spacing-0 text-xs">
-            <caption className="sr-only">
-              Each room&apos;s status per night from {from} until {to} (end date not included).
-            </caption>
-            <thead>
-              <tr>
-                <th
-                  scope="col"
-                  className="sticky left-0 z-20 border-b border-r border-border bg-surface-subtle px-3 py-2 text-left font-medium text-muted-foreground"
-                >
-                  Room
-                </th>
-                {dates.map((date) => (
-                  <th
-                    key={date}
+        <TooltipProvider>
+          <div
+            role="region"
+            aria-label={`Room status from ${from} until ${to}`}
+            className={cn('transition-opacity', isNavigating && 'opacity-60')}
+          >
+            <Table className="w-max min-w-full border-separate border-spacing-0 text-xs">
+              <caption className="sr-only">
+                Each room&apos;s status per night from {from} until {to} (end date not included).
+              </caption>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead
                     scope="col"
-                    className={cn(
-                      'border-b border-border bg-surface-subtle px-1.5 py-2 text-center font-medium text-muted-foreground',
-                      date === today && 'text-foreground',
-                    )}
+                    className="sticky left-0 z-20 h-auto border-b border-r border-border bg-surface-subtle px-3 py-2 text-left font-medium text-muted-foreground"
                   >
-                    <span className="block font-mono tabular-nums">{shortDateLabel(date)}</span>
-                    <span className="block text-[0.6875rem] font-normal">
-                      {weekdayLabel(date)}
-                      {date === today ? ' · today' : ''}
-                    </span>
-                    <span className="sr-only">{date}</span>
-                  </th>
+                    Room
+                  </TableHead>
+                  {dates.map((date) => (
+                    <TableHead
+                      key={date}
+                      scope="col"
+                      className={cn(
+                        'h-auto border-b border-border bg-surface-subtle px-1.5 py-2 text-center font-medium text-muted-foreground',
+                        date === today && 'text-foreground',
+                      )}
+                    >
+                      <span className="block font-mono tabular-nums">{shortDateLabel(date)}</span>
+                      <span className="block text-xs font-normal">
+                        {weekdayLabel(date)}
+                        {date === today ? ' · today' : ''}
+                      </span>
+                      <span className="sr-only">{date}</span>
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {page.data.map((room) => (
+                  <TableRow key={room.roomId} className="hover:bg-transparent">
+                    <TableHead
+                      scope="row"
+                      className="sticky left-0 z-10 h-auto min-w-[8rem] max-w-[11rem] border-b border-r border-border bg-card px-3 py-2 text-left align-top font-normal"
+                    >
+                      <span className="block font-semibold text-foreground">Room {room.roomNumber}</span>
+                      <span className="block truncate text-muted-foreground" title={room.type}>
+                        {room.type}
+                      </span>
+                      {!room.isActive && <span className="block text-status-pending">Deactivated</span>}
+                    </TableHead>
+                    {room.nights.map((night) => {
+                      const cell = describeNight(night);
+                      const content = (
+                        <>
+                          <span className="block font-semibold leading-tight">
+                            {cell.tone === 'booked' ? 'Booked' : cell.label}
+                          </span>
+                          {cell.tone === 'booked' && night.reference && (
+                            <span className="block font-mono leading-tight">· {night.reference}</span>
+                          )}
+                          {cell.tone === 'blocked' && night.reason && night.reason !== 'blocked' && (
+                            <span className="block leading-tight">{describeBlockReason(night.reason)}</span>
+                          )}
+                          <span className="sr-only">{cell.description}</span>
+                        </>
+                      );
+                      return (
+                        <TableCell key={night.date} className="border-b border-border p-1 align-top">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              {cell.tone === 'booked' ? (
+                                <Link
+                                  href={`/moderator/hotel/reservations?from=${night.date}&to=${addDaysIso(night.date, 1)}`}
+                                  aria-label={`Room ${room.roomNumber} · ${cell.description}`}
+                                  className={cn(
+                                    'block min-h-12 min-w-[6.5rem] rounded-md border px-1.5 py-1 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring',
+                                    TONE_CLASSES[cell.tone],
+                                  )}
+                                >
+                                  {content}
+                                </Link>
+                              ) : (
+                                <div
+                                  className={cn(
+                                    'min-h-12 min-w-[6.5rem] rounded-md border px-1.5 py-1',
+                                    TONE_CLASSES[cell.tone],
+                                  )}
+                                >
+                                  {content}
+                                </div>
+                              )}
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-56 space-y-0.5 text-left">
+                              <p className="font-semibold">
+                                Room {room.roomNumber} · {shortDateLabel(night.date)} ({weekdayLabel(night.date)})
+                              </p>
+                              <p>{cell.description}</p>
+                              {cell.tone === 'booked' && night.reference && (
+                                <p className="font-mono text-[11px]">Reservation {night.reference}</p>
+                              )}
+                              {cell.tone === 'held' && <p>Awaiting payment</p>}
+                              {cell.tone === 'blocked' && night.reason && night.reason !== 'blocked' && (
+                                <p>{describeBlockReason(night.reason)}</p>
+                              )}
+                              {!room.isActive && <p>Room deactivated</p>}
+                            </TooltipContent>
+                          </Tooltip>
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
-              {page.data.map((room) => (
-                <tr key={room.roomId}>
-                  <th
-                    scope="row"
-                    className="sticky left-0 z-10 min-w-[8rem] max-w-[11rem] border-b border-r border-border bg-card px-3 py-2 text-left align-top font-normal"
-                  >
-                    <span className="block font-semibold text-foreground">Room {room.roomNumber}</span>
-                    <span className="block truncate text-muted-foreground" title={room.type}>
-                      {room.type}
-                    </span>
-                    {!room.isActive && <span className="block text-status-pending">Deactivated</span>}
-                  </th>
-                  {room.nights.map((night) => {
-                    const cell = describeNight(night);
-                    const content = (
-                      <>
-                        <span className="block font-semibold leading-tight">
-                          {cell.tone === 'booked' ? 'Booked' : cell.label}
-                        </span>
-                        {cell.tone === 'booked' && night.reference && (
-                          <span className="block font-mono leading-tight">· {night.reference}</span>
-                        )}
-                        {cell.tone === 'blocked' && night.reason && night.reason !== 'blocked' && (
-                          <span className="block leading-tight">{describeBlockReason(night.reason)}</span>
-                        )}
-                        <span className="sr-only">{cell.description}</span>
-                      </>
-                    );
-                    return (
-                      <td key={night.date} className="border-b border-border p-1 align-top">
-                        {cell.tone === 'booked' ? (
-                          <Link
-                            href={`/moderator/hotel/reservations?from=${night.date}&to=${addDaysIso(night.date, 1)}`}
-                            title={cell.description}
-                            className={cn(
-                              'block min-h-12 min-w-[6.5rem] rounded-md border px-1.5 py-1 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring',
-                              TONE_CLASSES[cell.tone],
-                            )}
-                          >
-                            {content}
-                          </Link>
-                        ) : (
-                          <div
-                            title={cell.description}
-                            className={cn(
-                              'min-h-12 min-w-[6.5rem] rounded-md border px-1.5 py-1',
-                              TONE_CLASSES[cell.tone],
-                            )}
-                          >
-                            {content}
-                          </div>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </TableBody>
+            </Table>
+          </div>
+        </TooltipProvider>
       )}
 
       {page.meta.totalPages > 1 && (

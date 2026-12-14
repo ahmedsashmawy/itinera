@@ -6,7 +6,7 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { Plus as PlusIcon, Trash2 as TrashIcon } from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -19,12 +19,12 @@ import type { AirlineProfile } from './types';
 
 const tierSchema = z.object({
   daysBefore: z
-    .number({ invalid_type_error: 'Enter the days before departure.' })
+    .number({ error: 'Enter the days before departure.' })
     .int('Use a whole number of days.')
     .min(0, 'Thresholds cannot be negative.')
     .max(365, 'Keep thresholds to 365 days or fewer.'),
   refundPercent: z
-    .number({ invalid_type_error: 'Enter a refund percentage.' })
+    .number({ error: 'Enter a refund percentage.' })
     .int('Use a whole percentage.')
     .min(0, 'Refunds cannot be negative.')
     .max(100, 'Refunds cannot exceed 100%.'),

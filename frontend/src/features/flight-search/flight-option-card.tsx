@@ -1,8 +1,8 @@
 'use client';
 
-import { CheckCircleIcon } from '@phosphor-icons/react';
+import { CircleCheck as CheckCircleIcon } from 'lucide-react';
 import Link from 'next/link';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { KiboChoicebox } from '@/components/kibo/choicebox';
@@ -42,7 +42,7 @@ export function FlightOptionCard({
     title: cabinClassLabel(cabin.cabinClass),
     subtitle: `${cabin.available} seat${cabin.available === 1 ? '' : 's'} left`,
     description: `${cabin.freeBags} free bag${cabin.freeBags === 1 ? '' : 's'} · up to ${cabin.maxBagKg} kg each`,
-    meta: formatMoney(cabin.priceMinor, 'USD'),
+    meta: formatMoney(cabin.priceMinor, PLATFORM_CURRENCY),
     disabled,
   }));
 
@@ -57,17 +57,16 @@ export function FlightOptionCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Badge variant="outline" className="uppercase tracking-wide">
+          <Badge variant="outline">
             {legLabel}
           </Badge>
           {selected && (
             <Badge className="gap-1">
-              <CheckCircleIcon aria-hidden="true" weight="fill" className="size-3" />
+              <CheckCircleIcon aria-hidden="true" fill="currentColor" className="size-3" />
               Selected
             </Badge>
           )}
         </div>
-        {/* TODO(P3): #265 owns `/flights/[id]`; the link goes live with that route. */}
         <Link
           href={`/flights/${flight.flightId}`}
           className="inline-flex min-h-11 items-center text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9"

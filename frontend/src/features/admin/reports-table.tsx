@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
-import { EyeSlashIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { EyeOff as EyeSlashIcon, Trash2 as TrashIcon, CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';
@@ -227,6 +227,7 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
           <KiboDataTable
+            sortable={false}
             columns={columns}
             data={rows}
             emptyTitle={status === 'open' ? 'No open reports' : `No ${status} reports`}

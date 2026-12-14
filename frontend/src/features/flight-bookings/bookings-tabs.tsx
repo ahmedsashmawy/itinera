@@ -2,7 +2,10 @@
 
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { useReducedMotion } from 'motion/react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SlidingPill } from '@/components/shared/motion-primitives';
+import { cn } from '@/lib/utils';
 import type { BookingTab } from './bookings-params';
 
 /**
@@ -20,6 +23,14 @@ export function BookingsTabs({
   hotels: ReactNode;
 }) {
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion();
+
+  // The static active background is only needed when the animated pill is off,
+  // otherwise both would render and the pill would slide over a snapped bg.
+  const triggerClassName = cn(
+    'relative z-0',
+    !shouldReduceMotion && 'data-[state=active]:bg-transparent data-[state=active]:shadow-none',
+  );
 
   return (
     <Tabs
@@ -29,8 +40,14 @@ export function BookingsTabs({
       }}
     >
       <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto" aria-label="Booking types">
-        <TabsTrigger value="flights">Flights</TabsTrigger>
-        <TabsTrigger value="hotels">Hotels</TabsTrigger>
+        <TabsTrigger value="flights" className={triggerClassName}>
+          {!shouldReduceMotion && tab === 'flights' && <SlidingPill layoutId="bookings-tab-pill" />}
+          Flights
+        </TabsTrigger>
+        <TabsTrigger value="hotels" className={triggerClassName}>
+          {!shouldReduceMotion && tab === 'hotels' && <SlidingPill layoutId="bookings-tab-pill" />}
+          Hotels
+        </TabsTrigger>
       </TabsList>
 
       {/* No forceMount: the inactive panel stays unmounted, so the hidden

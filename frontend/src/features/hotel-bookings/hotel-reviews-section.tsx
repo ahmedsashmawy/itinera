@@ -2,7 +2,11 @@
 
 import * as React from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ChatCircleTextIcon, StarIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import {
+  MessageCircleText as ChatCircleTextIcon,
+  Star as StarIcon,
+  CircleAlert as WarningCircleIcon,
+} from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -93,7 +97,7 @@ export function HotelReviewsSection({ hotelId, initialRatingAvg, initialRatingCo
       ) : reviews.length === 0 ? (
         <EmptyState
           headingAs="h3"
-          icon={<StarIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          icon={<StarIcon aria-hidden="true" className="size-5" />}
           title="No reviews yet"
           description="Guests can review this hotel after a completed stay."
         />
@@ -138,7 +142,7 @@ function ReviewCard({ review, canReport, canReply }: { review: HotelReview; canR
       </header>
       {review.comment && <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{review.comment}</p>}
       {review.reply && (
-        <div className="rounded-lg border-l-2 border-primary bg-surface-subtle p-3 text-sm">
+        <div className="rounded-lg border border-border bg-surface-subtle p-3 text-sm">
           <p className="mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-foreground">
             <ChatCircleTextIcon aria-hidden="true" className="size-4 text-primary" />
             Reply from the hotel

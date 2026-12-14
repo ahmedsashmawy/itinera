@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatMoney } from '@/lib/format/money';
 import { NotificationBell } from '../notification-bell';
 
 const toastMock = vi.hoisted(() => ({
@@ -96,7 +97,7 @@ describe('NotificationBell', () => {
     );
   });
 
-  it('formats payload amounts in USD regardless of the preferred currency', async () => {
+  it('formats payload amounts in the platform currency regardless of the preferred currency', async () => {
     authMock.user = { id: 'user-1', preferredCurrency: 'JPY' };
     const fetchMock = vi.fn(async () =>
       jsonResponse({
@@ -116,7 +117,9 @@ describe('NotificationBell', () => {
     renderBell();
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
 
-    expect(await screen.findByText('RF-9 · $1,234.56')).toBeInTheDocument();
+    expect(
+      await screen.findByText(`RF-9 · ${formatMoney(123456).replace(/\u00a0/g, ' ')}`),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/¥/)).not.toBeInTheDocument();
   });
 

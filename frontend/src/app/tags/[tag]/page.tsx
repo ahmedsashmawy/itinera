@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr';
+import { ArrowLeft as ArrowLeftIcon } from 'lucide-react';
 import { FeedResults, pageNumber } from '@/features/blog/feed-results';
 import type { PostSummary } from '@/features/blog/post-summary';
 import { serverApiFetch } from '@/lib/api/server';

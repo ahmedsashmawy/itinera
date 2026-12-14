@@ -35,7 +35,7 @@ export function CountryFlag({ code, className }: CountryFlagProps) {
       {Flag ? (
         // Inline style beats the parent `[&_svg]:size-*` utilities so the SVG
         // always fills the 20x14 box without being letter-boxed or cropped.
-        <Flag style={{ display: 'block', width: '100%', height: '100%' }} />
+        <Flag aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%' }} />
       ) : null}
     </span>
   );

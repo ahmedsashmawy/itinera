@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { RadioGroup as RadioGroupPrimitive } from 'radix-ui';
-import { CheckCircleIcon } from '@phosphor-icons/react';
+import { CircleCheck as CheckCircleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface ChoiceboxItem {
@@ -72,7 +72,7 @@ export function KiboChoicebox({
               )}
               <CheckCircleIcon
                 aria-hidden="true"
-                weight={selected ? 'fill' : 'regular'}
+                fill={selected ? "currentColor" : "none"}
                 className={cn(
                   'size-4.5 transition-opacity',
                   selected ? 'text-primary opacity-100' : 'text-muted-foreground/35 opacity-60',

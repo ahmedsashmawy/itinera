@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { KeyIcon, ShieldWarningIcon } from '@phosphor-icons/react';
+import { KeyRound as KeyIcon, ShieldAlert as ShieldWarningIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { CopyButton } from '@/components/shared/copy-button';
@@ -30,6 +30,8 @@ export interface ResetUserPasswordButtonProps {
   userName: string;
   onReset?: (temporaryPassword: string) => void;
   disabled?: boolean;
+  /** Why the action is unavailable, announced and shown on hover when disabled. */
+  disabledReason?: string;
   className?: string;
 }
 
@@ -43,8 +45,10 @@ export function ResetUserPasswordButton({
   userName,
   onReset,
   disabled = false,
+  disabledReason,
   className,
 }: ResetUserPasswordButtonProps) {
+  const reasonId = React.useId();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [isPending, setIsPending] = React.useState(false);
   const [temporaryPassword, setTemporaryPassword] = React.useState<string | null>(null);
@@ -85,12 +89,19 @@ export function ResetUserPasswordButton({
         variant="outline"
         size="sm"
         disabled={disabled || isPending}
+        title={disabled ? disabledReason : undefined}
+        aria-describedby={disabled && disabledReason ? reasonId : undefined}
         className={className}
         onClick={() => setConfirmOpen(true)}
       >
         <KeyIcon aria-hidden="true" data-icon="inline-start" />
         Reset password
       </Button>
+      {disabled && disabledReason ? (
+        <span id={reasonId} className="sr-only">
+          {disabledReason}
+        </span>
+      ) : null}
 
       <ConfirmDialog
         open={confirmOpen}
@@ -115,7 +126,7 @@ export function ResetUserPasswordButton({
           </DialogHeader>
 
           <Alert variant="warning">
-            <ShieldWarningIcon aria-hidden="true" weight="duotone" />
+            <ShieldWarningIcon aria-hidden="true" />
             <AlertTitle>Shown once only</AlertTitle>
             <AlertDescription>
               All active sessions were revoked and any login lockout was cleared.

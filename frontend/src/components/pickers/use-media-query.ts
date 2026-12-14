@@ -21,3 +21,6 @@ export function useMediaQuery(query: string): boolean {
 
 /** Phones get bottom sheets; everything wider gets anchored popovers. */
 export const SHEET_QUERY = '(max-width: 639.98px)';
+
+/** Short viewports cannot fit an anchored popover under the sticky header. */
+export const SHORT_VIEWPORT_QUERY = '(max-height: 760px)';

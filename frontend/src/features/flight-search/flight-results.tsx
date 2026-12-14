@@ -3,17 +3,17 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRightIcon, TicketIcon } from '@phosphor-icons/react';
-import { formatMoney } from '@/lib/format/money';
+import { ArrowRight as ArrowRightIcon, Ticket as TicketIcon } from 'lucide-react';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import { AnimatedMoney, StaggerItem, StaggerList } from '@/components/shared/motion-primitives';
-import { formatCalendarDate } from './calendar';
+import { addDaysIso, formatCalendarDate } from './calendar';
 import { FlightOptionCard } from './flight-option-card';
 import { cabinClassLabel } from './labels';
-import { buildBookHref, buildSearchQuery } from './params';
+import { buildBookHref, buildSearchQuery, resultsHref } from './params';
 import type {
   FlightSearchInput,
   FlightSearchMeta,
@@ -42,6 +42,35 @@ function estimateTotalMinor(legPrices: number[], input: FlightSearchInput): numb
     (total, price) =>
       total + seats * price + input.infants * Math.round((price * 10) / 100),
     0,
+  );
+}
+
+/** F30: when no schedule exists, offer adjacent calendar dates as real links. */
+function NearbyDates({
+  date,
+  input,
+  field,
+}: {
+  date: string;
+  input: FlightSearchInput;
+  field: 'departureDate' | 'returnDate';
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs text-muted-foreground">Nearby dates:</span>
+      {[-2, -1, 1, 2].map((offset) => {
+        const next = addDaysIso(date, offset);
+        return (
+          <Link
+            key={next}
+            href={resultsHref({ ...input, [field]: next, page: 1, returnPage: 1 })}
+            className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium text-primary hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {formatCalendarDate(next)}
+          </Link>
+        );
+      })}
+    </div>
   );
 }
 
@@ -122,13 +151,26 @@ export function FlightResults({
         </div>
 
         {outbound.length === 0 ? (
-          <EmptyState
-            title="No outbound flights found"
-            description="No scheduled flight on this date has enough seats for your party. Try another date, cabin or price range."
-            actionLabel="Edit search"
-            actionHref="/flights"
-            headingAs="h3"
-          />
+          <div className="flex flex-col gap-3">
+            <EmptyState
+              title={
+                outboundMeta.total === 0
+                  ? 'No flights on this route on this date'
+                  : 'No outbound flights with enough seats'
+              }
+              description={
+                outboundMeta.total === 0
+                  ? `There is no scheduled flight from ${input.departureAirportId} to ${input.arrivalAirportId} on ${formatCalendarDate(input.departureDate)}. Try a nearby date.`
+                  : 'Scheduled flights exist, but none has enough seats for your party. Try another date, cabin or price range.'
+              }
+              actionLabel="Edit search"
+              actionHref={resultsHref(input)}
+              headingAs="h3"
+            />
+            {outboundMeta.total === 0 && (
+              <NearbyDates date={input.departureDate} input={input} field="departureDate" />
+            )}
+          </div>
         ) : (
           <StaggerList className="flex min-w-0 flex-col gap-3">
             {outbound.map((flight) => (
@@ -176,13 +218,26 @@ export function FlightResults({
           </div>
 
           {!returnFlights || returnFlights.length === 0 ? (
-            <EmptyState
-              title="No return flights found"
-              description="No scheduled return flight on this date has enough seats. Try another return date."
-              actionLabel="Edit search"
-              actionHref="/flights"
-              headingAs="h3"
-            />
+            <div className="flex flex-col gap-3">
+              <EmptyState
+                title={
+                  returnMeta?.total === 0
+                    ? 'No return flights on this route on this date'
+                    : 'No return flights with enough seats'
+                }
+                description={
+                  returnMeta?.total === 0
+                    ? `There is no scheduled return flight on ${formatCalendarDate(input.returnDate ?? '')}. Try a nearby date.`
+                    : 'Scheduled return flights exist, but none has enough seats for your party. Try another return date.'
+                }
+                actionLabel="Edit search"
+                actionHref={resultsHref(input)}
+                headingAs="h3"
+              />
+              {returnMeta?.total === 0 && input.returnDate && (
+                <NearbyDates date={input.returnDate} input={input} field="returnDate" />
+              )}
+            </div>
           ) : (
             <StaggerList className="flex min-w-0 flex-col gap-3">
               {returnFlights.map((flight) => (
@@ -219,7 +274,7 @@ export function FlightResults({
         className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)]"
       >
         <div className="flex items-center gap-2">
-          <TicketIcon aria-hidden="true" weight="duotone" className="size-4 text-primary" />
+          <TicketIcon aria-hidden="true" className="size-4 text-primary" />
           <h2 className="font-display text-base font-semibold tracking-tight text-foreground">
             Your selection
           </h2>
@@ -240,7 +295,7 @@ export function FlightResults({
                 </span>
                 <span className="block text-xs text-muted-foreground">
                   {cabinClassLabel(outboundSelection.cabin.cabinClass)} ·{' '}
-                  {formatMoney(outboundSelection.cabin.priceMinor, 'USD')} per adult
+                  {formatMoney(outboundSelection.cabin.priceMinor, PLATFORM_CURRENCY)} per adult
                 </span>
               </dd>
             </div>
@@ -255,7 +310,7 @@ export function FlightResults({
                       </span>
                       <span className="block text-xs text-muted-foreground">
                         {cabinClassLabel(returnSelection.cabin.cabinClass)} ·{' '}
-                        {formatMoney(returnSelection.cabin.priceMinor, 'USD')} per adult
+                        {formatMoney(returnSelection.cabin.priceMinor, PLATFORM_CURRENCY)} per adult
                       </span>
                     </>
                   ) : (
@@ -274,10 +329,10 @@ export function FlightResults({
               {estimatedTotal === null ? (
                 '—'
               ) : (
-                <AnimatedMoney amountMinor={estimatedTotal} currency="USD" />
+                <AnimatedMoney amountMinor={estimatedTotal} currency={PLATFORM_CURRENCY} />
               )}
             </span>
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               Fare only · baggage added after seats are held
             </span>
           </div>

@@ -1,14 +1,14 @@
 'use client';
 
 import * as React from 'react';
-import { MotionConfig } from 'motion/react';
+import { LazyMotion, MotionConfig } from 'motion/react';
 import {
-  CheckCircleIcon,
-  InfoIcon,
-  SpinnerGapIcon,
-  WarningCircleIcon,
-  WarningIcon,
-} from '@phosphor-icons/react';
+  CircleCheck as CheckCircleIcon,
+  Info as InfoIcon,
+  LoaderCircle as SpinnerGapIcon,
+  CircleAlert as WarningCircleIcon,
+  TriangleAlert as WarningIcon,
+} from 'lucide-react';
 import { Toaster } from 'sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useTheme } from '@/lib/theme/theme-context';
@@ -18,9 +18,10 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <TooltipProvider delayDuration={300} skipDelayDuration={300}>
-        {children}
-        <Toaster
+      <LazyMotion features={() => import('./motion-features').then((mod) => mod.default)} strict>
+        <TooltipProvider delayDuration={300} skipDelayDuration={300}>
+          {children}
+          <Toaster
             position="bottom-right"
             theme={resolvedTheme}
             richColors
@@ -28,10 +29,10 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
             offset={20}
             mobileOffset={16}
             icons={{
-              success: <CheckCircleIcon aria-hidden="true" weight="fill" className="size-4 text-status-confirmed" />,
-              warning: <WarningIcon aria-hidden="true" weight="fill" className="size-4 text-status-pending" />,
-              error: <WarningCircleIcon aria-hidden="true" weight="fill" className="size-4 text-status-danger" />,
-              info: <InfoIcon aria-hidden="true" weight="duotone" className="size-4 text-primary" />,
+              success: <CheckCircleIcon aria-hidden="true" fill="currentColor" className="size-4 text-status-confirmed" />,
+              warning: <WarningIcon aria-hidden="true" fill="currentColor" className="size-4 text-status-pending" />,
+              error: <WarningCircleIcon aria-hidden="true" fill="currentColor" className="size-4 text-status-danger" />,
+              info: <InfoIcon aria-hidden="true" className="size-4 text-primary" />,
               loading: <SpinnerGapIcon aria-hidden="true" className="size-4 animate-spin text-primary" />,
             }}
             toastOptions={{
@@ -67,6 +68,7 @@ export function MotionProvider({ children }: { children: React.ReactNode }) {
             }}
           />
         </TooltipProvider>
+      </LazyMotion>
     </MotionConfig>
   );
 }

@@ -1,8 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { DownloadSimpleIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
+import { DownloadIcon } from '@/components/icons/download-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth/auth-context';
 
@@ -97,6 +98,7 @@ export function ExportItineraryPdfButton({
 }: ExportItineraryPdfButtonProps) {
   const { redirectToLogin } = useAuth();
   const [pending, setPending] = React.useState(false);
+  const { ref, triggerProps } = useIconTrigger();
 
   const exportPdf = async () => {
     if (pending) return;
@@ -142,8 +144,15 @@ export function ExportItineraryPdfButton({
       disabled={pending}
       aria-busy={pending || undefined}
       onClick={() => void exportPdf()}
+      {...triggerProps}
     >
-      <DownloadSimpleIcon data-icon="inline-start" aria-hidden="true" />
+      <DownloadIcon
+        ref={ref}
+        duration={0.8}
+        size={16}
+        aria-hidden="true"
+        data-icon="inline-start"
+      />
       {pending ? 'Preparing PDF…' : 'Export PDF'}
     </Button>
   );

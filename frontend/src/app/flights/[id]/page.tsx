@@ -4,8 +4,10 @@ import { notFound } from 'next/navigation';
 import { serverApiFetch } from '@/lib/api/server';
 import {
   FlightDetailView,
+  type FlightBookingParams,
   type FlightDetail,
 } from '@/features/flights/flight-detail';
+import type { RawSearchParams } from '@/features/flight-search/params';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,10 +33,13 @@ export async function generateMetadata({
 
 export default async function FlightDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<RawSearchParams>;
 }) {
   const { id } = await params;
+  const raw = await searchParams;
   const result = await loadFlight(id);
 
   if (result.status === 404) notFound();
@@ -42,5 +47,11 @@ export default async function FlightDetailPage({
     throw new Error(result.error?.message ?? 'Could not load this flight.');
   }
 
-  return <FlightDetailView flight={result.data} />;
+  const bookingParams: FlightBookingParams = {
+    adults: raw.adults,
+    children: raw.children,
+    infants: raw.infants,
+    returnTo: raw.returnTo,
+  };
+  return <FlightDetailView flight={result.data} bookingParams={bookingParams} />;
 }

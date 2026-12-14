@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useQueryStates } from 'nuqs';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { DateRange } from 'react-day-picker';
-import { CalendarBlankIcon, FunnelSimpleIcon, XIcon } from '@phosphor-icons/react';
+import { Calendar as CalendarBlankIcon, ListFilter as FunnelSimpleIcon, X as XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -14,6 +14,7 @@ import { KiboDataTable } from '@/components/kibo/data-table';
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import type { PagedResponse } from '@/lib/api/types';
+import { bookingStatusLabel } from '@/lib/format/labels';
 import { formatMoney } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import {
@@ -31,14 +32,6 @@ import {
 } from './hotel-booking-model';
 import { reservationParsers } from './reservation-search-params';
 
-const STATUS_LABELS: Record<HotelBookingStatus, string> = {
-  pending_payment: 'Pending payment',
-  confirmed: 'Confirmed',
-  completed: 'Completed',
-  expired: 'Expired',
-  cancelled: 'Cancelled',
-};
-
 const COLUMNS: ColumnDef<HotelReservationRow>[] = [
   {
     id: 'reference',
@@ -47,7 +40,7 @@ const COLUMNS: ColumnDef<HotelReservationRow>[] = [
       row.original.reference ? (
         <span className="font-mono text-sm font-medium text-foreground tabular-nums">{row.original.reference}</span>
       ) : (
-        <span className="text-xs text-muted-foreground">Not issued</span>
+        <span className="text-xs text-muted-foreground">—</span>
       ),
   },
   {
@@ -115,7 +108,7 @@ function ReservationCard({ row }: { row: HotelReservationRow }) {
       </header>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <dt className="text-muted-foreground">Ref</dt>
-        <dd className="font-mono tabular-nums">{row.reference ?? 'Not issued'}</dd>
+        <dd className="font-mono tabular-nums">{row.reference ?? '—'}</dd>
         <dt className="text-muted-foreground">Stay</dt>
         <dd className="font-mono tabular-nums">{formatStay(row.checkIn, row.checkOut)}</dd>
         <dt className="text-muted-foreground">Rooms</dt>
@@ -189,7 +182,7 @@ export function HotelReservationsTable({ filters, page }: HotelReservationsTable
               <SelectItem value="all">All statuses</SelectItem>
               {BOOKING_STATUSES.map((status) => (
                 <SelectItem key={status} value={status}>
-                  {STATUS_LABELS[status]}
+                  {bookingStatusLabel(status)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -209,7 +202,7 @@ export function HotelReservationsTable({ filters, page }: HotelReservationsTable
                   !filters.from && !filters.to && 'text-muted-foreground',
                 )}
               >
-                <CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-4 shrink-0 text-primary" />
+                <CalendarBlankIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
                 <span className="truncate">{rangeLabel(filters.from, filters.to)}</span>
               </Button>
             </PopoverTrigger>
@@ -258,6 +251,7 @@ export function HotelReservationsTable({ filters, page }: HotelReservationsTable
         )}
         <div className={cn(page.data.length > 0 && 'hidden md:block')}>
           <KiboDataTable
+            sortable={false}
             columns={COLUMNS}
             data={page.data}
             emptyTitle={hasFilters ? 'No reservations match' : 'No reservations yet'}

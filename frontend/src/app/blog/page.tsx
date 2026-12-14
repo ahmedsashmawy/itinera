@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/ssr';
+import { Search as MagnifyingGlassIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -46,15 +46,15 @@ export default async function BlogPage({ searchParams }: PageProps<'/blog'>) {
         <div className="min-w-0 flex-1 space-y-2 sm:flex-none">
           <Label htmlFor="story-tag">Tag</Label>
           <Input id="story-tag" name="tag" list="story-tags" defaultValue={tag} maxLength={30} placeholder="Any tag" />
-          <datalist id="story-tags">{tags.data?.data.map((item) => <option key={item.tag} value={item.tag} />)}</datalist>
         </div>
-        <Button type="submit"><MagnifyingGlassIcon aria-hidden />Search</Button>
+        <datalist id="story-tags">{tags.data?.data.map((item) => <option key={item.tag} value={item.tag} />)}</datalist>
+        <Button type="submit" variant="accent"><MagnifyingGlassIcon aria-hidden />Search</Button>
         {(q || tag) && <Button asChild variant="ghost"><Link href="/blog">Clear filters</Link></Button>}
       </form>
       {!!tags.data?.data.length && (
         <nav aria-label="Popular tags" className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <span className="text-sm font-medium">Browse tags</span>
-          {tags.data.data.map((item) => <Link key={item.tag} href={`/tags/${encodeURIComponent(item.tag)}`} className="inline-flex min-h-7 items-center gap-1 wrap-anywhere text-sm text-primary hover:underline">#{item.tag} <span className="text-xs text-muted-foreground">({item.postCount})</span></Link>)}
+          {tags.data.data.map((item) => <Link key={item.tag} href={`/tags/${encodeURIComponent(item.tag)}`} className="relative inline-flex min-h-7 items-center gap-1 wrap-anywhere text-sm text-primary before:absolute before:-inset-2.5 before:content-[''] hover:underline">#{item.tag} <span className="text-xs text-muted-foreground">({item.postCount})</span></Link>)}
         </nav>
       )}
       <FeedResults results={posts.data} filtered={Boolean(q || tag)} />

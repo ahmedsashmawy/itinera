@@ -9,7 +9,9 @@ import { apiFetch } from '@/lib/api/client';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { ApiRequestError } from '@/lib/api/types';
 import { formatMoney, toMinorUnits } from '@/lib/format/money';
+import { PLATFORM_CURRENCY } from '@/features/hotels/hotel-format';
 import { Button } from '@/components/ui/button';
+import { Stepper } from '@/components/pickers/stepper';
 import {
   Dialog,
   DialogContent,
@@ -25,21 +27,21 @@ import { CABIN_CLASSES, CABIN_LABELS, type AirlineProfile, type CabinClass, type
 
 const cabinBaseSchema = {
   capacity: z
-    .number({ invalid_type_error: 'Enter the seat count.' })
+    .number({ error: 'Enter the seat count.' })
     .int('Use a whole number of seats.')
     .min(1, 'Each cabin needs at least one seat.')
     .max(1000, 'Keep capacity to 1000 seats or fewer.'),
   priceMinor: z
-    .number({ invalid_type_error: 'Enter the price.' })
+    .number({ error: 'Enter the price.' })
     .positive('Price must be greater than 0.')
     .max(1000000, 'Keep the price realistic.'),
   freeBags: z
-    .number({ invalid_type_error: 'Enter the free bag count.' })
+    .number({ error: 'Enter the free bag count.' })
     .int('Use a whole number of bags.')
     .min(0, 'Free bags cannot be negative.')
     .max(10, 'Keep free bags to 10 or fewer.'),
   maxBagKg: z
-    .number({ invalid_type_error: 'Enter the weight limit.' })
+    .number({ error: 'Enter the weight limit.' })
     .int('Use a whole number of kilograms.')
     .min(1, 'Each bag must allow at least 1 kg.')
     .max(100, 'Keep the limit to 100 kg or fewer.'),
@@ -48,8 +50,7 @@ const cabinBaseSchema = {
 const cabinSchema = z.object(cabinBaseSchema);
 const addCabinSchema = z.object({
   cabinClass: z.enum(['economy', 'premium_economy', 'business', 'first'], {
-    required_error: 'Choose a cabin class.',
-    invalid_type_error: 'Choose a cabin class.',
+    error: 'Choose a cabin class.',
   }),
   ...cabinBaseSchema,
 });
@@ -105,7 +106,7 @@ function CabinEditor({
         method: 'PATCH',
         body: JSON.stringify({
           capacity: values.capacity,
-          priceMinor: toMinorUnits(values.priceMinor, 'USD'),
+          priceMinor: toMinorUnits(values.priceMinor, PLATFORM_CURRENCY),
           freeBags: values.freeBags,
           maxBagKg: values.maxBagKg,
         }),
@@ -133,7 +134,7 @@ function CabinEditor({
             {CABIN_LABELS[cabin.cabinClass]}
           </h4>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            {formatMoney(cabin.priceMinor, 'USD')}
+            {formatMoney(cabin.priceMinor, PLATFORM_CURRENCY)}
           </span>
         </div>
         <p className="text-xs text-muted-foreground tabular-nums">
@@ -161,7 +162,7 @@ function CabinEditor({
             ) : null}
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`cabin-price-${cabin.id}`}>Price (USD)</Label>
+            <Label htmlFor={`cabin-price-${cabin.id}`}>Price ({PLATFORM_CURRENCY})</Label>
             <Input
               id={`cabin-price-${cabin.id}`}
               type="number"
@@ -177,15 +178,20 @@ function CabinEditor({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`cabin-free-bags-${cabin.id}`}>Free bags</Label>
-            <Input
-              id={`cabin-free-bags-${cabin.id}`}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={10}
-              step={1}
-              aria-invalid={Boolean(errors.freeBags)}
-              {...form.register('freeBags', { valueAsNumber: true })}
+            <Controller
+              control={form.control}
+              name="freeBags"
+              render={({ field }) => (
+                <Stepper
+                  id={`cabin-free-bags-${cabin.id}`}
+                  label="Free bags"
+                  value={field.value}
+                  min={0}
+                  max={10}
+                  onChange={field.onChange}
+                  description={errors.freeBags?.message}
+                />
+              )}
             />
             {errors.freeBags ? (
               <p className="text-xs text-status-danger">{errors.freeBags.message}</p>
@@ -267,7 +273,7 @@ function AddCabinForm({
         body: JSON.stringify({
           cabinClass: values.cabinClass,
           capacity: values.capacity,
-          priceMinor: toMinorUnits(values.priceMinor, 'USD'),
+          priceMinor: toMinorUnits(values.priceMinor, PLATFORM_CURRENCY),
           freeBags: values.freeBags,
           maxBagKg: values.maxBagKg,
         }),
@@ -340,7 +346,7 @@ function AddCabinForm({
           ) : null}
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="new-cabin-price">Price (USD)</Label>
+          <Label htmlFor="new-cabin-price">Price ({PLATFORM_CURRENCY})</Label>
           <Input
             id="new-cabin-price"
             type="number"
@@ -356,15 +362,20 @@ function AddCabinForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="new-cabin-free-bags">Free bags</Label>
-          <Input
-            id="new-cabin-free-bags"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={10}
-            step={1}
-            aria-invalid={Boolean(errors.freeBags)}
-            {...form.register('freeBags', { valueAsNumber: true })}
+          <Controller
+            control={form.control}
+            name="freeBags"
+            render={({ field }) => (
+              <Stepper
+                id="new-cabin-free-bags"
+                label="Free bags"
+                value={field.value}
+                min={0}
+                max={10}
+                onChange={field.onChange}
+                description={errors.freeBags?.message}
+              />
+            )}
           />
           {errors.freeBags ? (
             <p className="text-xs text-status-danger">{errors.freeBags.message}</p>

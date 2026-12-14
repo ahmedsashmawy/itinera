@@ -3,6 +3,10 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
+/* Picker triggers are form controls despite being <button>s: aria-invalid is
+   intentional here, alongside the described error and data-invalid styling. */
+/* eslint-disable jsx-a11y/role-supports-aria-props */
+
 export interface PickerFieldProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'value'> {
   /** Always-visible label above the value (never a placeholder-as-label). */
   label: string;
@@ -13,6 +17,8 @@ export interface PickerFieldProps extends Omit<React.ButtonHTMLAttributes<HTMLBu
   hint?: React.ReactNode;
   icon?: React.ReactNode;
   invalid?: boolean;
+  /** Id of the field's visible error message, announced with the trigger. */
+  describedBy?: string;
   /** `bar` = segment of the combined search bar; `field` = standalone form control. */
   appearance?: 'bar' | 'field';
 }
@@ -22,7 +28,7 @@ export interface PickerFieldProps extends Omit<React.ButtonHTMLAttributes<HTMLBu
  * a menu, not a keyboard. Label stays visible; the value is the largest text.
  */
 export const PickerField = React.forwardRef<HTMLButtonElement, PickerFieldProps>(function PickerField(
-  { label, value, placeholder, hint, icon, invalid, appearance = 'field', className, ...props },
+  { label, value, placeholder, hint, icon, invalid, describedBy, appearance = 'field', className, ...props },
   ref,
 ) {
   const empty = value === undefined || value === null || value === '';
@@ -31,6 +37,8 @@ export const PickerField = React.forwardRef<HTMLButtonElement, PickerFieldProps>
       ref={ref}
       type="button"
       data-invalid={invalid || undefined}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       aria-haspopup="dialog"
       className={cn(
         'group/field relative flex w-full min-w-0 cursor-pointer items-center gap-3 text-left outline-none transition-[background-color,border-color,box-shadow] duration-150 [transition-timing-function:var(--ease-out)]',
@@ -64,3 +72,4 @@ export const PickerField = React.forwardRef<HTMLButtonElement, PickerFieldProps>
     </button>
   );
 });
+/* eslint-enable jsx-a11y/role-supports-aria-props */

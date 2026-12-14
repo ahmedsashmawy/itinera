@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Slot } from 'radix-ui';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/ssr';
+import { ChevronRight as CaretRightIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function Breadcrumb({ ...props }: React.ComponentProps<'nav'>) {
@@ -33,7 +33,10 @@ export const BreadcrumbLink = React.forwardRef<HTMLAnchorElement, BreadcrumbLink
     return (
       <Comp
         ref={ref}
-        className={cn('transition-colors hover:text-foreground', className)}
+        className={cn(
+          'inline-flex min-h-11 min-w-11 items-center transition-colors hover:text-foreground',
+          className,
+        )}
         {...props}
       />
     );

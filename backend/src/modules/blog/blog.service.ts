@@ -494,7 +494,7 @@ export class BlogService {
     return {
       id: String(user._id),
       name: user.name,
-      joinedAt: user.createdAt,
+      joinedAt: safeDate(user.createdAt),
       posts,
       publicItineraries,
     };
@@ -849,6 +849,12 @@ export function normaliseTags(tags: string[] | undefined): string[] {
     result.push(tag);
   }
   return result;
+}
+
+/** Raw-seeded or legacy authors may lack createdAt; never emit an invalid date. */
+function safeDate(value: unknown): Date {
+  const date = value instanceof Date ? value : new Date(value as string);
+  return Number.isNaN(date.getTime()) ? new Date(0) : date;
 }
 
 function escapeRegex(value: string): string {

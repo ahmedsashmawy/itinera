@@ -46,23 +46,23 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'),
   title: {
-    default: 'Itinera — Flights, stays and trip planning in one place',
+    default: 'Itinera: flights, stays and trip planning in one place',
     template: '%s · Itinera',
   },
   description:
-    'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories, all in one trip workspace.',
+    'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories.',
   openGraph: {
     type: 'website',
     siteName: 'Itinera',
-    title: 'Itinera — Flights, stays and trip planning in one place',
+    title: 'Itinera: flights, stays and trip planning in one place',
     description:
-      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories, all in one trip workspace.',
+      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories.',
   },
   twitter: {
     card: 'summary',
-    title: 'Itinera — Flights, stays and trip planning in one place',
+    title: 'Itinera: flights, stays and trip planning in one place',
     description:
-      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories, all in one trip workspace.',
+      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories.',
   },
 };
 
@@ -71,9 +71,13 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // ISR: the root layout must not read cookies. The session is resolved on the
+  // client by <AuthProvider>, so `/`, blog posts, authors and public itineraries
+  // keep their `revalidate = 60` cache instead of being forced dynamic.
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       className={`${schibsted.variable} ${onest.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >

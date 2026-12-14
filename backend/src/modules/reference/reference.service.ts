@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import {
@@ -6,8 +7,9 @@ import {
   paginate,
   paginateArray,
 } from '../../common/pagination/pagination';
-import { Airport, Attraction, City, Country } from '../../database/schemas/reference.schemas';
+import { City, Country } from '../../database/schemas/reference.schemas';
 import { CurrencyService } from './currency.service';
+import { ReferenceConfigDto } from './dto/reference-config.dto';
 
 export interface CurrencyEntry {
   code: string;
@@ -20,9 +22,8 @@ export class ReferenceService {
   constructor(
     @InjectModel('Country') private readonly countries: Model<Country>,
     @InjectModel('City') private readonly cities: Model<City>,
-    @InjectModel('Airport') private readonly airports: Model<Airport>,
-    @InjectModel('Attraction') private readonly attractions: Model<Attraction>,
     private readonly currencies: CurrencyService,
+    private readonly config: ConfigService,
   ) {}
 
   listCountries(page?: number): Promise<Paginated<Country>> {
@@ -39,12 +40,10 @@ export class ReferenceService {
     return paginateArray(entries, page);
   }
 
-  /** P3's airports module owns the route; the collection is seeded here. */
-  listAirports(): Promise<Airport[]> {
-    return this.airports.find().sort({ _id: 1 }).lean<Airport[]>().exec();
-  }
-
-  listAttractions(): Promise<Attraction[]> {
-    return this.attractions.find().sort({ _id: 1 }).lean<Attraction[]>().exec();
+  /** Public configuration every client needs before it renders an amount. */
+  getConfig(): ReferenceConfigDto {
+    return {
+      platformCurrency: (this.config.get<string>('PLATFORM_CURRENCY') ?? 'EGP').toUpperCase(),
+    };
   }
 }

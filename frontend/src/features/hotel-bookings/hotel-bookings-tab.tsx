@@ -3,7 +3,13 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowRightIcon, BedIcon, CalendarBlankIcon, UsersIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import {
+  ArrowRight as ArrowRightIcon,
+  Bed as BedIcon,
+  Calendar as CalendarBlankIcon,
+  Users as UsersIcon,
+  CircleAlert as WarningCircleIcon,
+} from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -131,7 +137,7 @@ function HotelBookingGroup({
     return (
       <EmptyState
         headingAs="h3"
-        icon={<BedIcon aria-hidden="true" weight="duotone" className="size-5" />}
+        icon={<BedIcon aria-hidden="true" className="size-5" />}
         title={EMPTY_COPY[group].title}
         description={EMPTY_COPY[group].description}
         actionLabel={group === 'upcoming' ? 'Find a hotel' : undefined}
@@ -172,7 +178,7 @@ function HotelBookingCard({ booking }: { booking: HotelBookingListItem }) {
               Ref <span className="font-medium text-foreground">{booking.reference}</span>
             </>
           ) : (
-            'Reference issued after payment'
+            'A booking reference is issued after payment.'
           )}
         </p>
         <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">

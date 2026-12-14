@@ -2,21 +2,22 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { NavigationMenu } from 'radix-ui';
 import {
-  AirplaneTiltIcon,
-  ArrowRightIcon,
-  BedIcon,
-  BookOpenTextIcon,
-  CaretDownIcon,
-  CompassIcon,
-  HeartIcon,
-  MapTrifoldIcon,
-  NotePencilIcon,
-  PlusCircleIcon,
-  ReceiptIcon,
-  type Icon,
-} from '@phosphor-icons/react';
+  Plane as AirplaneTiltIcon,
+  ArrowRight as ArrowRightIcon,
+  Bed as BedIcon,
+  BookOpenText as BookOpenTextIcon,
+  ChevronDown as CaretDownIcon,
+  Compass as CompassIcon,
+  Heart as HeartIcon,
+  Map as MapTrifoldIcon,
+  SquarePen as NotePencilIcon,
+  CirclePlus as PlusCircleIcon,
+  ReceiptText as ReceiptIcon,
+  type LucideIcon as Icon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type NavLink = { href: string; title: string; description: string; icon: Icon };
@@ -50,7 +51,7 @@ export const NAV_SECTIONS: NavSection[] = [
       },
     ],
     feature: {
-      title: 'Fly into a plan, not a confirmation email',
+      title: 'Booked flights join your itinerary',
       body: 'Attach a booked flight to a day-by-day itinerary and its cost lands in the trip budget.',
       href: '/itineraries/new',
       cta: 'Start an itinerary',
@@ -95,7 +96,7 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         href: '/itineraries/explore',
         title: 'Explore trips',
-        description: 'Public itineraries from other travellers. Clone one and make it yours.',
+        description: 'Public itineraries from other travelers. Clone one and make it yours.',
         icon: CompassIcon,
       },
       {
@@ -163,7 +164,7 @@ export function isSectionActive(section: NavSection, pathname: string | null): b
  */
 export function SiteNav({ pathname }: { pathname: string | null }) {
   return (
-    <NavigationMenu.Root delayDuration={150} skipDelayDuration={250} className="hidden md:block" aria-label="Main">
+    <NavigationMenu.Root delayDuration={150} skipDelayDuration={250} className="hidden lg:block" aria-label="Main">
       <NavigationMenu.List className="flex items-center gap-1">
         {NAV_SECTIONS.map((section) => {
           const active = isSectionActive(section, pathname);
@@ -179,7 +180,6 @@ export function SiteNav({ pathname }: { pathname: string | null }) {
                 {section.label}
                 <CaretDownIcon
                   aria-hidden="true"
-                  weight="bold"
                   className="size-3 transition-transform duration-200 [transition-timing-function:var(--ease-out)] group-data-[state=open]/trigger:rotate-180 motion-reduce:transition-none"
                 />
                 {active ? (
@@ -210,7 +210,10 @@ export function SiteNav({ pathname }: { pathname: string | null }) {
 function MegaPanel({ section }: { section: NavSection }) {
   return (
     <div className="mx-auto grid max-w-[1200px] grid-cols-[1fr_1fr_1fr_minmax(0,18rem)] gap-6 px-4 py-6 sm:px-6 lg:px-8">
-      <ul className="col-span-3 grid grid-cols-3 gap-2">
+      <ul
+        className="col-span-3 grid gap-2"
+        style={{ gridTemplateColumns: `repeat(${section.links.length}, minmax(0, 1fr))` }}
+      >
         {section.links.map((link) => (
           <li key={`${link.href}-${link.title}`}>
             <NavigationMenu.Link asChild>
@@ -222,7 +225,7 @@ function MegaPanel({ section }: { section: NavSection }) {
                   aria-hidden="true"
                   className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-primary transition-colors duration-150 group-hover/link:bg-card"
                 >
-                  <link.icon weight="duotone" className="size-5" />
+                  <link.icon className="size-5" />
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-medium text-foreground">{link.title}</span>
@@ -236,9 +239,15 @@ function MegaPanel({ section }: { section: NavSection }) {
       <NavigationMenu.Link asChild>
         <Link
           href={section.feature.href}
-          className="group/feature relative flex flex-col justify-between gap-4 overflow-hidden rounded-xl bg-hero p-5 text-hero-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+          className="group/feature relative flex flex-col justify-between gap-4 overflow-hidden rounded-xl bg-nav-art-bg p-5 text-hero-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card"
         >
-          <RouteMotif />
+          <Image
+            src={`/images/nav/${section.id}-v2.jpg`}
+            alt=""
+            fill
+            sizes="18rem"
+            className="pointer-events-none object-contain object-right object-bottom"
+          />
           <span className="relative flex flex-col gap-1.5">
             <span className="font-display text-lg font-semibold leading-6">{section.feature.title}</span>
             <span className="text-sm leading-5 text-hero-muted">{section.feature.body}</span>
@@ -247,33 +256,11 @@ function MegaPanel({ section }: { section: NavSection }) {
             {section.feature.cta}
             <ArrowRightIcon
               aria-hidden="true"
-              weight="bold"
               className="size-4 transition-transform duration-150 group-hover/feature:translate-x-0.5 motion-reduce:transition-none"
             />
           </span>
         </Link>
       </NavigationMenu.Link>
     </div>
-  );
-}
-
-/** The dashed route from the logo, as a quiet corner ornament. */
-function RouteMotif() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 160 120"
-      className="pointer-events-none absolute -right-6 -top-4 h-28 w-40 text-route-on-hero opacity-60"
-      fill="none"
-    >
-      <path
-        d="M12 108 C 30 40, 100 14, 132 30"
-        stroke="currentColor"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeDasharray="7 9"
-      />
-      <circle cx="140" cy="34" r="8" stroke="currentColor" strokeWidth="3" />
-    </svg>
   );
 }

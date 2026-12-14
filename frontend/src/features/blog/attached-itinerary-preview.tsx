@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRightIcon, MapTrifoldIcon } from '@phosphor-icons/react/dist/ssr';
+import { ArrowRight as ArrowRightIcon, Map as MapTrifoldIcon } from 'lucide-react';
 import { publicIsrFetch } from '@/lib/api/server';
 import { formatInTimeZone } from '@/lib/format/dates';
 
