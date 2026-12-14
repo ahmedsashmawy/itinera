@@ -103,6 +103,7 @@ const MenuIcon = forwardRef<MenuIconHandle, MenuIconProps>(
      style={{ color, ...props.style }}
     >
      <m.svg
+      aria-hidden={props["aria-hidden"]}
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}

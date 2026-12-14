@@ -45,8 +45,14 @@ export function toUserProfile(user: User & { _id: Types.ObjectId | string }): Us
     preferredCurrency: user.preferredCurrency,
     mustChangePassword: user.mustChangePassword,
     emailVerifiedAt: user.emailVerifiedAt ? new Date(user.emailVerifiedAt).toISOString() : null,
-    createdAt: new Date(user.createdAt).toISOString(),
+    createdAt: safeIso(user.createdAt),
   };
+}
+
+/** A malformed legacy row must never turn a profile read into an unhandled 500. */
+function safeIso(value: unknown): string {
+  const date = value instanceof Date ? value : new Date(value as string);
+  return Number.isNaN(date.getTime()) ? new Date(0).toISOString() : date.toISOString();
 }
 
 /**

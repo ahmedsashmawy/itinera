@@ -88,9 +88,10 @@ export class NotificationEmailDispatcher implements OnModuleInit {
       .exec();
 
     const result: MailDrainResult = { sent: 0, failed: 0, skipped: 0 };
+    const recipients = await this.recipients(rows.map((row) => row.userId));
 
     for (const row of rows) {
-      const recipient = await this.recipient(row.userId);
+      const recipient = recipients.get(String(row.userId));
       if (!recipient?.email || recipient.status === 'deactivated') {
         await this.mark(row._id, 'skipped');
         result.skipped += 1;
@@ -121,10 +122,24 @@ export class NotificationEmailDispatcher implements OnModuleInit {
     await this.notifications.updateOne({ _id: id }, { $set: { emailStatus } }).exec();
   }
 
-  private async recipient(userId: Types.ObjectId): Promise<Recipient | null> {
-    const user = await this.connection
+  /** One users.find({_id: {$in: ...}}) per drain instead of a lookup per row. */
+  private async recipients(userIds: Types.ObjectId[]): Promise<Map<string, Recipient>> {
+    const ids = [...new Set(userIds.map((id) => id.toString()))].map(
+      (id) => new Types.ObjectId(id),
+    );
+    if (ids.length === 0) return new Map<string, Recipient>();
+    const users = await this.connection
       .collection('users')
-      .findOne<Recipient>({ _id: userId }, { projection: { name: 1, email: 1, status: 1 } });
-    return user ? { name: user.name, email: user.email, status: user.status } : null;
+      .find<Recipient & { _id: Types.ObjectId }>(
+        { _id: { $in: ids } },
+        { projection: { name: 1, email: 1, status: 1 } },
+      )
+      .toArray();
+    return new Map(
+      users.map((user) => [
+        String(user._id),
+        { name: user.name, email: user.email, status: user.status },
+      ]),
+    );
   }
 }

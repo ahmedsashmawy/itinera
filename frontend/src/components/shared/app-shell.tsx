@@ -259,7 +259,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-label="Itinera home"
               className="flex shrink-0 items-center rounded-md py-2 focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <ItineraLogo title={null} animated className="h-8" />
+              {/* Keep the wordmark clear of the icon cluster at 320px. */}
+              <ItineraLogo title={null} animated className="h-6 w-auto max-w-[4rem] sm:h-8 sm:max-w-none" />
             </Link>
 
             <SiteNav pathname={pathname} />
@@ -281,7 +282,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-2">
             <CommandPalette />
             <ThemeToggle />
             {user ? (
@@ -395,13 +396,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       asChild
                       variant={isActive('/register') ? 'secondary' : 'outline'}
                       size="sm"
-                      className="min-h-11 px-2.5 sm:px-3"
+                      className="min-h-11 px-2 text-xs sm:px-3 sm:text-sm"
                     >
                       <Link
                         href="/register"
                         aria-current={isActive('/register') ? 'page' : undefined}
                       >
-                        Create account
+                        <span className="hidden min-[375px]:inline">Create account</span>
+                        <span className="min-[375px]:hidden">Join</span>
                       </Link>
                     </Button>
                   </>
@@ -421,7 +423,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3">
             {/* The wordmark's painted letters sit 17.6% below its SVG box centre,
                 so lift it to share the text baseline of the tagline and links. */}
-            <ItineraLogo className="h-7 -translate-y-[17.6%]" />
+            <ItineraLogo title={null} className="h-7 -translate-y-[17.6%]" />
             <span className="text-xs font-medium tracking-wide text-muted-foreground">
               Local airport schedules · Transparent fares &amp; policies
             </span>

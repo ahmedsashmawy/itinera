@@ -95,6 +95,36 @@ interface HotelBookingSpec {
 const TIME_SENSITIVE = ['U4', 'HOLD-F5', 'FB7', 'HB3', 'S1'] as const;
 
 /**
+ * Exact byte sizes of the real travel JPEGs committed under `backend/seed/images`
+ * and served from `/uploads/seed` (see app.setup.ts). Kept here so the media rows
+ * the seed writes agree with the files the static mount returns.
+ */
+const TIMESTAMPED_COLLECTIONS = new Set([
+  'users',
+  'airlines',
+  'hotels',
+  'flights',
+  'rooms',
+  'itineraries',
+  'posts',
+  'comments',
+  'reviews',
+  'flight_bookings',
+  'hotel_bookings',
+]);
+
+const SEED_IMAGE_BYTES: Record<string, number> = {
+  '/uploads/seed/eval-al1-logo.jpg': 17991,
+  '/uploads/seed/eval-h1-1.jpg': 26591,
+  '/uploads/seed/eval-h1-2.jpg': 223724,
+  '/uploads/seed/eval-h1-3.jpg': 201859,
+  '/uploads/seed/eval-i2-activity.jpg': 361327,
+  '/uploads/seed/eval-p1.jpg': 104805,
+  '/uploads/seed/eval-p2-1.jpg': 25020,
+  '/uploads/seed/eval-p2-2.jpg': 27783,
+};
+
+/**
  * Idempotent evaluation dataset. Every document is keyed by a deterministic
  * ObjectId derived from its Seed List id, so a re-run updates the same rows in
  * place (and restores rows the evaluator changed). All amounts are minor units
@@ -190,7 +220,15 @@ export class EvalSeedService {
     return new Types.ObjectId(id);
   }
 
+  /**
+   * Raw collection upserts bypass Mongoose timestamps. Guarantee the fields for
+   * every timestamped collection so no seeded row can produce an invalid date
+   * in toUserProfile()/authors (the P0 login and /authors/[id] 500s).
+   */
   private put(name: string, id: string, doc: Record<string, unknown>): Promise<unknown> {
+    if (TIMESTAMPED_COLLECTIONS.has(name)) {
+      doc = { createdAt: this.created(30), updatedAt: new Date(), ...doc };
+    }
     return this.col(name).updateOne({ _id: this.oid(id) }, { $set: doc }, { upsert: true });
   }
 
@@ -221,7 +259,7 @@ export class EvalSeedService {
         id: ids.AL1,
         name: 'Eval Airline One',
         code: 'EV1',
-        logoUrl: '/uploads/eval-al1-logo.jpg',
+        logoUrl: '/uploads/seed/eval-al1-logo.jpg',
         baggagePolicy: baggage,
       },
       { id: ids.AL2, name: 'Eval Airline Two', code: 'EV2', baggagePolicy: baggage },
@@ -233,14 +271,16 @@ export class EvalSeedService {
         isActive: true,
         cancellationTiers: airlineTiers,
         policyVersion: 1,
+        createdAt: this.created(30),
+        updatedAt: new Date(),
       });
     }
     await this.put('media', evalId('MEDIA:AL1'), {
       ownerType: 'airline',
       ownerId: ids.AL1,
-      url: '/uploads/eval-al1-logo.jpg',
+      url: '/uploads/seed/eval-al1-logo.jpg',
       mime: 'image/jpeg',
-      sizeBytes: 4096,
+      sizeBytes: SEED_IMAGE_BYTES['/uploads/seed/eval-al1-logo.jpg'],
       createdAt: this.created(30),
     });
 
@@ -259,7 +299,11 @@ export class EvalSeedService {
         address: '1 Nile Corniche, Garden City, Cairo',
         cityId: 'cairo',
         starClass: 5,
-        photos: ['/uploads/eval-h1-1.jpg', '/uploads/eval-h1-2.png', '/uploads/eval-h1-3.jpg'],
+        photos: [
+          '/uploads/seed/eval-h1-1.jpg',
+          '/uploads/seed/eval-h1-2.jpg',
+          '/uploads/seed/eval-h1-3.jpg',
+        ],
       },
       {
         key: 'H2',
@@ -300,14 +344,16 @@ export class EvalSeedService {
           { daysBefore: 1, refundPercent: 20 },
         ],
         policyVersion: 3,
+        createdAt: this.created(30),
+        updatedAt: new Date(),
       });
       hotel.photos.forEach((url, index) => {
         void this.put('media', evalId(`MEDIA:${hotel.key}:${index}`), {
           ownerType: 'hotel',
           ownerId: ids[hotel.key],
           url,
-          mime: url.endsWith('.png') ? 'image/png' : 'image/jpeg',
-          sizeBytes: 4096,
+          mime: 'image/jpeg',
+          sizeBytes: SEED_IMAGE_BYTES[url],
           createdAt: this.created(30),
         });
       });
@@ -353,6 +399,11 @@ export class EvalSeedService {
         consentAcceptedAt: now,
         emailVerifiedAt: now,
         failedLoginAttempts: 0,
+        // users has Mongoose timestamps; a raw collection upsert bypasses them.
+        // Without these, toUserProfile() throws new Date(undefined).toISOString()
+        // on login and the author page's joinedAt is malformed.
+        createdAt: this.created(30),
+        updatedAt: now,
       };
       if (def.providerType && def.providerId) {
         doc.providerType = def.providerType;
@@ -419,11 +470,16 @@ export class EvalSeedService {
         arrivalUtc,
         durationMin: Math.max(60, Math.round((arrivalUtc.getTime() - departureUtc.getTime()) / 60_000)),
         status: spec.status,
-        cabins: spec.cabins.map((cabin) => ({
-          _id: evalId(`${spec.key}:${cabin.cabinClass}`),
+        cabins: spec.cabins.map(({ price, ...cabin }) => ({
+          // Inventory holds query this _id as an ObjectId.
+          _id: new Types.ObjectId(evalId(`${spec.key}:${cabin.cabinClass}`)),
           ...cabin,
+          // CabinDefinition stores minor units as priceMinor, not price.
+          priceMinor: price,
           held: cabin.held ?? 0,
         })),
+        createdAt: this.created(30),
+        updatedAt: new Date(),
       });
     }
   }
@@ -657,6 +713,8 @@ export class EvalSeedService {
         blocked: room.blocked ?? [],
         everReserved: room.everReserved,
         lockVersion: 0,
+        createdAt: this.created(30),
+        updatedAt: new Date(),
       });
     }
   }
@@ -917,7 +975,7 @@ export class EvalSeedService {
         order,
         index < 3 ? 'cairo' : 'luxor',
         `Nile day ${order}.`,
-        [{ name: `Nile activity ${order}`, cost: minor(120), images: ['/uploads/eval-i2-activity.jpg'] }],
+        [{ name: `Nile activity ${order}`, cost: minor(120), images: ['/uploads/seed/eval-i2-activity.jpg'] }],
         index === 0
           ? [
               { category: 'food', amount: minor(300), currency: this.currency },
@@ -1086,8 +1144,8 @@ export class EvalSeedService {
       comments: number;
       daysAgo: number;
     }> = [
-      { key: 'P1', user: 'U1', title: 'Eval draft in Alexandria', tags: ['egypt', 'coast'], status: 'draft', images: ['/uploads/eval-p1.jpg'], likes: 0, comments: 0, daysAgo: 1 },
-      { key: 'P2', user: 'U1', title: 'Eval Nile journey', tags: ['egypt', 'nile'], status: 'published', images: ['/uploads/eval-p2-1.jpg', '/uploads/eval-p2-2.png'], likes: 1, comments: 2, daysAgo: 2 },
+      { key: 'P1', user: 'U1', title: 'Eval draft in Alexandria', tags: ['egypt', 'coast'], status: 'draft', images: ['/uploads/seed/eval-p1.jpg'], likes: 0, comments: 0, daysAgo: 1 },
+      { key: 'P2', user: 'U1', title: 'Eval Nile journey', tags: ['egypt', 'nile'], status: 'published', images: ['/uploads/seed/eval-p2-1.jpg', '/uploads/seed/eval-p2-2.jpg'], likes: 1, comments: 2, daysAgo: 2 },
       { key: 'P3', user: 'U2', title: 'Eval Second Traveler post', tags: ['egypt'], status: 'published', likes: 0, comments: 0, daysAgo: 2 },
     ];
     const searchUsers = ['U3', 'U4', 'U5', 'U6', 'U7', 'M1', 'M2', 'M3', 'M4', 'M5', 'A1'];
@@ -1130,8 +1188,8 @@ export class EvalSeedService {
           ownerType: 'post',
           ownerId: new Types.ObjectId(evalId(post.key)),
           url,
-          mime: url.endsWith('.png') ? 'image/png' : 'image/jpeg',
-          sizeBytes: 4096,
+          mime: 'image/jpeg',
+          sizeBytes: SEED_IMAGE_BYTES[url],
           createdAt: created,
         });
       });

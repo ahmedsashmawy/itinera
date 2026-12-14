@@ -64,3 +64,4 @@ export type NotificationDocument = HydratedDocument<Notification>;
 
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
 NotificationSchema.index({ userId: 1, readAt: 1, createdAt: 1 });
+NotificationSchema.index({ emailStatus: 1, createdAt: 1 });

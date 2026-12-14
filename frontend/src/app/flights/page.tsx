@@ -43,27 +43,33 @@ export default async function FlightsPage({
   }
 
   const input = readSearchInput(raw);
-  const airports = await publicIsrFetchAll<AirportRow>('/api/airports');
+  const priceIssue = priceRangeIssue(input);
+  const complete = isCompleteSearch(input);
+  const searchKey = buildSearchQuery(input).toString();
+
+  // The airports lookup and the search are independent, so start both before
+  // awaiting to avoid a sequential SSR waterfall. Both helpers resolve to a
+  // clean result on failure, so Promise.all cannot reject here.
+  const airportsPromise = publicIsrFetchAll<AirportRow>('/api/airports');
+  const responsePromise =
+    complete && !priceIssue
+      ? serverApiFetch<FlightSearchResponse>(`/api/flights/search?${searchKey}`)
+      : null;
+  const [airports, response] = await Promise.all([airportsPromise, responsePromise]);
+
   const airportsById: Record<string, { name: string }> = Object.fromEntries(
     airports.map((airport) => [airport._id, { name: airport.name }]),
   );
 
-  const priceIssue = priceRangeIssue(input);
-  const complete = isCompleteSearch(input);
-
   let result: FlightSearchResponse | null = null;
   let errorMessage: string | null = null;
-  if (complete && !priceIssue) {
-    const query = buildSearchQuery(input).toString();
-    const response = await serverApiFetch<FlightSearchResponse>(`/api/flights/search?${query}`);
+  if (response) {
     if (response.ok && response.data) {
       result = response.data;
     } else {
       errorMessage = response.error?.message ?? 'Flight search is temporarily unavailable.';
     }
   }
-
-  const searchKey = buildSearchQuery(input).toString();
 
   return (
     <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">

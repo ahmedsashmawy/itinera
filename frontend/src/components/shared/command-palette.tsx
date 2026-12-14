@@ -155,7 +155,6 @@ export function CommandPalette() {
         size="sm"
         onClick={() => setOpen(true)}
         aria-keyshortcuts="Control+K Meta+K"
-        aria-label="Search: open command palette"
         className="inline-flex h-11 min-w-11 items-center justify-center gap-2 px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground sm:h-10 sm:min-w-10 sm:px-3"
         {...searchTriggerProps}
       >
@@ -174,6 +173,9 @@ export function CommandPalette() {
             {isMac ? '⌘K' : 'Ctrl K'}
           </kbd>
         </span>
+        {/* Name from content so the accessible name contains the visible text
+            ("label-content-name-mismatch"), with context for icon-only sizes. */}
+        <span className="sr-only">Search… — open command palette</span>
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>

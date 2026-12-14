@@ -198,7 +198,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
                     aria-describedby={
                       form.formState.errors.consentAccepted ? 'register-consent-error' : undefined
                     }
-                    className="size-11 -ml-1 -mt-0.5"
+                    className="size-11 sm:size-7 -ml-1 -mt-0.5"
                   />
                 )}
               />

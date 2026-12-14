@@ -47,7 +47,13 @@ export function configureApp(app: INestApplication): OpenAPIObject {
   app.use(
     '/uploads',
     express.static(uploadsDir, {
-      setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        // Upload filenames are immutable, so user-uploaded media can be cached
+        // by the browser/CDN for a year. The /uploads/seed mount above is not
+        // given this header.
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      },
     }),
   );
 
