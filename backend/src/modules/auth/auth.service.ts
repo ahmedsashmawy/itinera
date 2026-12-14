@@ -7,7 +7,17 @@ import { Request } from 'express';
 import { AppError } from '../../common/errors/app-error';
 import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { IDLE_TIMEOUT_MS, SessionTokensService } from '../../common/auth/session-tokens.service';
+import { hashToken, randomToken } from '../../common/security/tokens';
+import {
+  EmailVerification,
+  EmailVerificationDocument,
+} from '../../database/schemas/email-verification.schema';
+import {
+  PasswordResetToken,
+  PasswordResetTokenDocument,
+} from '../../database/schemas/password-reset-token.schema';
 import { User, UserDocument } from '../../database/schemas/user.schema';
+import { MailService } from '../mail/mail.service';
 import { toUserProfile, UserProfile } from '../users/user-profile';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -19,20 +29,33 @@ export interface AuthenticatedResult {
   tokens: SessionTokens;
 }
 
+const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+const RESET_TTL_MS = 30 * 60 * 1000;
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly platformCurrency: string;
   private readonly emailVerificationRequired: boolean;
+  private readonly appBaseUrl: string;
 
   constructor(
     @InjectModel(User.name) private readonly users: Model<UserDocument>,
+    @InjectModel(EmailVerification.name)
+    private readonly emailVerifications: Model<EmailVerificationDocument>,
+    @InjectModel(PasswordResetToken.name)
+    private readonly passwordResets: Model<PasswordResetTokenDocument>,
     private readonly sessionService: SessionsService,
     private readonly tokens: SessionTokensService,
+    private readonly mail: MailService,
     config: ConfigService,
   ) {
     this.platformCurrency = config.get<string>('PLATFORM_CURRENCY') ?? 'USD';
     this.emailVerificationRequired = config.get<boolean>('EMAIL_VERIFICATION_REQUIRED') ?? false;
+    this.appBaseUrl = (config.get<string>('APP_BASE_URL') ?? 'http://localhost:3000').replace(
+      /\/+$/,
+      '',
+    );
   }
 
   /** ACC-01: name, unique email, password rule and consent, then a session. */
@@ -72,6 +95,10 @@ export class AuthService {
         ]);
       }
       throw error;
+    }
+
+    if (!user.emailVerifiedAt) {
+      await this.issueVerificationEmail(user);
     }
 
     const tokens = await this.sessionService.start(user, request);
@@ -181,10 +208,6 @@ export class AuthService {
     }
   }
 
-  async logout(sessionId: string): Promise<void> {
-    await this.sessionService.revoke(sessionId);
-  }
-
   /** ACC-08: verify the current password, enforce the rule, revoke other sessions. */
   async changePassword(
     userId: string,
@@ -223,6 +246,153 @@ export class AuthService {
       throw new AppError('AUTH_REQUIRED', 'Authentication is required.');
     }
     return toUserProfile(user);
+  }
+
+  /** ACC-07: always returns 200 without revealing whether the email exists. */
+  async forgotPassword(email: string): Promise<{ sent: true }> {
+    const normalised = email.toLowerCase().trim();
+    const user = await this.users.findOne({ email: normalised }).exec();
+    if (user && user.status === 'active') {
+      const now = new Date();
+      await this.passwordResets
+        .updateMany(
+          {
+            userId: user._id,
+            usedAt: { $exists: false },
+            supersededAt: { $exists: false },
+          },
+          { $set: { supersededAt: now } },
+        )
+        .exec();
+
+      const rawToken = randomToken(32);
+      await this.passwordResets.create({
+        userId: user._id,
+        tokenHash: hashToken(rawToken),
+        expiresAt: new Date(now.getTime() + RESET_TTL_MS),
+      });
+
+      const resetUrl = `${this.appBaseUrl}/reset-password?token=${encodeURIComponent(rawToken)}`;
+      await this.sendMailSafe({
+        to: user.email,
+        subject: 'Reset your password',
+        text: `Use this link to reset your password:\n${resetUrl}\n\nThis link expires in 30 minutes and can only be used once.`,
+      });
+    }
+    return { sent: true };
+  }
+
+  /** ACC-07: single-use reset token, revokes every active session on success. */
+  async resetPassword(token: string, newPassword: string): Promise<{ reset: true }> {
+    const now = new Date();
+    const record = await this.passwordResets
+      .findOneAndUpdate(
+        {
+          tokenHash: hashToken(token),
+          usedAt: { $exists: false },
+          supersededAt: { $exists: false },
+          expiresAt: { $gt: now },
+        },
+        { $set: { usedAt: now } },
+        { new: true },
+      )
+      .exec();
+
+    if (!record) {
+      throw new AppError('VALIDATION_FAILED', 'Password reset link is invalid or expired.', [
+        { field: 'token', issue: 'is invalid, expired, or already used' },
+      ]);
+    }
+
+    const user = await this.users.findById(record.userId).exec();
+    if (!user || user.status !== 'active') {
+      throw new AppError('VALIDATION_FAILED', 'Password reset link is invalid or expired.', [
+        { field: 'token', issue: 'is invalid, expired, or already used' },
+      ]);
+    }
+
+    user.passwordHash = await hashPassword(newPassword);
+    user.mustChangePassword = false;
+    user.failedLoginAttempts = 0;
+    user.lockedUntil = undefined;
+    await user.save();
+
+    await this.sessionService.revokeAll(user._id);
+    return { reset: true };
+  }
+
+  /** ACC-02: single-use 24h email verification token. */
+  async verifyEmail(token: string): Promise<{ verified: true }> {
+    const now = new Date();
+    const record = await this.emailVerifications
+      .findOneAndUpdate(
+        {
+          tokenHash: hashToken(token),
+          usedAt: { $exists: false },
+          expiresAt: { $gt: now },
+        },
+        { $set: { usedAt: now } },
+        { new: true },
+      )
+      .exec();
+
+    if (!record) {
+      throw new AppError('VALIDATION_FAILED', 'Verification link is invalid or expired.', [
+        { field: 'token', issue: 'is invalid, expired, or already used' },
+      ]);
+    }
+
+    const updated = await this.users
+      .updateOne({ _id: record.userId, status: 'active' }, { $set: { emailVerifiedAt: now } })
+      .exec();
+    if (updated.matchedCount !== 1) {
+      const target = await this.users.findById(record.userId).select('status').lean().exec();
+      if (target?.status === 'suspended') {
+        throw new AppError('ACCOUNT_SUSPENDED', 'Your account is suspended.');
+      }
+      throw new AppError('NOT_FOUND', 'Account not found.');
+    }
+    return { verified: true };
+  }
+
+  /** ACC-02: resend verification link without revealing account existence. */
+  async resendVerification(email: string): Promise<{ sent: true }> {
+    const normalised = email.toLowerCase().trim();
+    const user = await this.users.findOne({ email: normalised }).exec();
+    if (user && user.status === 'active' && !user.emailVerifiedAt) {
+      await this.issueVerificationEmail(user);
+    }
+    return { sent: true };
+  }
+
+  private async issueVerificationEmail(user: UserDocument): Promise<void> {
+    await this.emailVerifications
+      .deleteMany({ userId: user._id, usedAt: { $exists: false } })
+      .exec();
+
+    const rawToken = randomToken(32);
+    await this.emailVerifications.create({
+      userId: user._id,
+      tokenHash: hashToken(rawToken),
+      expiresAt: new Date(Date.now() + VERIFICATION_TTL_MS),
+    });
+
+    const verifyUrl = `${this.appBaseUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
+    await this.sendMailSafe({
+      to: user.email,
+      subject: 'Verify your email address',
+      text: `Welcome to Travel Planning & Booking Platform.\n\nVerify your email address:\n${verifyUrl}\n\nThis link expires in 24 hours.`,
+    });
+  }
+
+  private async sendMailSafe(mail: { to: string; subject: string; text: string }): Promise<void> {
+    try {
+      await this.mail.send(mail);
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send auth email to ${mail.to}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   private async loadRefreshSession(presentedToken: string) {

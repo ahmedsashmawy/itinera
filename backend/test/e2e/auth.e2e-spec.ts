@@ -38,6 +38,7 @@ describe('Auth endpoints (ACC-01, ACC-04, ACC-05, ACC-06, ACC-08, ACC-19)', () =
     const access = cookies.find((cookie) => cookie.startsWith('access='));
     const refresh = cookies.find((cookie) => cookie.startsWith('refresh='));
     expect(access).toContain('HttpOnly');
+    expect(access).toContain('Path=/');
     expect(refresh).toContain('HttpOnly');
     expect(refresh).toContain('Path=/api/auth');
 
@@ -234,7 +235,7 @@ describe('Auth endpoints (ACC-01, ACC-04, ACC-05, ACC-06, ACC-08, ACC-19)', () =
 
   it('still revokes through the refresh cookie when the access token is gone (ACC-06)', async () => {
     const user = await registerUser(harness);
-    user.agent.jar.setCookie('access=not-a-jwt; Path=/api');
+    user.agent.jar.setCookie('access=not-a-jwt; Path=/');
 
     await user.agent.post('/api/auth/logout').send({}).expect(200);
     await user.agent.post('/api/auth/refresh').send({}).expect(401);

@@ -62,8 +62,10 @@ describe('Hotel booking lane over HTTP (HTL-11..HTL-26)', () => {
 
   async function confirmedBooking(guest: Agent, hotelId: string, roomIds: string[], checkIn = day(10), checkOut = day(12)) {
     const held = await guest.post('/api/hotel-bookings').send(holdBody(hotelId, roomIds, checkIn, checkOut)).expect(201);
-    const confirmed = await bookingService.confirmAfterPayment(held.body.id, new Types.ObjectId());
-    return confirmed;
+    // HTL-17 / §6.4: confirmed only through a verified payment, as in production.
+    await payForBooking(guest, held.body.id);
+    const confirmed = await guest.get(`/api/hotel-bookings/${held.body.id}`).expect(200);
+    return confirmed.body as { id: string; reference: string; status: string };
   }
 
   /** Accept policies, create a PaymentIntent and confirm it with a signed webhook. */
@@ -305,6 +307,10 @@ describe('Hotel booking lane over HTTP (HTL-11..HTL-26)', () => {
       const { hotelId, roomIds } = await hotelWithRooms([{}], [{ daysBefore: 0, refundPercent: 50 }]);
       const owner = await registerUser(harness);
       const booking = await confirmedBooking(owner.agent, hotelId, roomIds);
+      // A booking confirmed before payments existed (seed data) has no payment row.
+      await harness.connection
+        .collection('payments')
+        .deleteMany({ bookingId: new Types.ObjectId(booking.id) });
 
       const res = await owner.agent.post(`/api/hotel-bookings/${booking.id}/cancel`).send({ confirm: true }).expect(404);
       expect(res.body.error).toBe('NOT_FOUND');

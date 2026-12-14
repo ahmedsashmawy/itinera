@@ -57,7 +57,9 @@ export interface BookingsPort {
     id: string,
     paymentId: Types.ObjectId,
     session: ClientSession,
-  ): Promise<void>;
+    expectedTotalMinor?: number,
+  ): Promise<boolean>;
+  assertFareDifferencePayable?(bookingId: string, paymentId: Types.ObjectId): Promise<void>;
   /**
    * PAY-02: store the snapshot and the timestamp on a booking that is still
    * Pending Payment. False means the status moved first (expired while the
@@ -70,4 +72,15 @@ export interface BookingsPort {
     acceptedAt: Date,
     session: ClientSession,
   ): Promise<BookingTransitionResult>;
+  settleFlightChange(
+    bookingId: string,
+    paymentId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<{ applied: boolean; userId?: string; reference?: string }>;
+  releaseFlightChange(
+    bookingId: string,
+    paymentId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<boolean>;
+  isFareDifferenceSettled(bookingId: string, paymentId: Types.ObjectId): Promise<boolean>;
 }

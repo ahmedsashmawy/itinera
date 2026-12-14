@@ -14,6 +14,7 @@ export interface UploadedFileLike {
 }
 
 export interface StoredMedia {
+  id?: string;
   url: string;
   mime: string;
   sizeBytes: number;
@@ -28,4 +29,7 @@ export interface MediaPort {
 
   /** Removes the stored file behind `url`, if this post owns one; absent is a no-op. */
   remove(postId: string, url: string): Promise<void>;
+
+  /** Resolves a stored media document id for `postId` into its public URL. */
+  resolveUrl?(postId: string, imageId: string): Promise<string | null>;
 }

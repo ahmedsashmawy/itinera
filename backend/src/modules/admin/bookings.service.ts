@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, PipelineStage, Types } from 'mongoose';
 
@@ -31,14 +32,21 @@ interface NamedRow {
 /** ACC-17: one read-only page over P4's and P6's booking collections via $unionWith. */
 @Injectable()
 export class AdminBookingsService {
-  constructor(@InjectConnection() private readonly connection: Connection) {}
+  private readonly currency: string;
+
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    config: ConfigService,
+  ) {
+    this.currency = config.get<string>('PLATFORM_CURRENCY') ?? 'EGP';
+  }
 
   async list(query: AdminBookingsQueryDto) {
     const window = pageQuery(query);
-    const match = this.matchStage(query);
+    const { flight: flightMatch, hotel: hotelMatch } = this.matchStages(query);
 
     const flightPipeline: PipelineStage[] = [
-      { $match: match },
+      { $match: flightMatch },
       {
         $addFields: {
           firstSegment: { $arrayElemAt: ['$segments', 0] },
@@ -70,7 +78,7 @@ export class AdminBookingsService {
     ];
 
     const hotelPipeline: PipelineStage[] = [
-      { $match: match },
+      { $match: hotelMatch },
       {
         $project: {
           _id: 1,
@@ -120,12 +128,36 @@ export class AdminBookingsService {
     return buildPage(await this.toViews(rows), total, window.page);
   }
 
-  private matchStage(query: AdminBookingsQueryDto): Record<string, unknown> {
-    const match: Record<string, unknown> = {};
-    if (query.status) match.status = query.status;
-    const createdAt = buildDateRangeFilter(query.from, query.to);
-    if (createdAt) match.createdAt = createdAt;
-    return match;
+  /**
+   * ACC-17: `from`/`to` bound the booking's TRAVEL dates, not `createdAt`, so the
+   * two collections need a per-collection match: a flight matches on its first
+   * (outbound) segment's departure, a hotel on its stay overlapping the window.
+   */
+  private matchStages(query: AdminBookingsQueryDto): {
+    flight: Record<string, unknown>;
+    hotel: Record<string, unknown>;
+  } {
+    const flight: Record<string, unknown> = {};
+    const hotel: Record<string, unknown> = {};
+    if (query.status) {
+      flight.status = query.status;
+      hotel.status = query.status;
+    }
+
+    const travel = buildDateRangeFilter(query.from, query.to);
+    if (travel) {
+      // Same inclusive instants buildDateRangeFilter produces, compared against
+      // the first segment's departure (a Date).
+      flight['segments.0.departureUtc'] = travel;
+      // checkIn/checkOut are 'YYYY-MM-DD' strings, so the overlap is
+      // checkIn <= to AND checkOut >= from on the same calendar dates.
+      const from = travel.$gte ? toDateOnly(travel.$gte) : undefined;
+      const to = travel.$lte ? toDateOnly(travel.$lte) : undefined;
+      if (to) hotel.checkIn = { $lte: to };
+      if (from) hotel.checkOut = { $gte: from };
+    }
+
+    return { flight, hotel };
   }
 
   private async toViews(rows: AggregatedBooking[]): Promise<AdminBookingView[]> {
@@ -171,6 +203,7 @@ export class AdminBookingsService {
               ...(row.checkOut ? { checkOut: row.checkOut } : {}),
             },
         totalMinor: row.totalMinor,
+        currency: this.currency,
         status: row.status,
         createdAt: new Date(row.createdAt).toISOString(),
       };
@@ -190,6 +223,10 @@ export class AdminBookingsService {
       .toArray()) as NamedRow[];
     return new Map(rows.map((row) => [row._id.toString(), row]));
   }
+}
+
+function toDateOnly(date: Date): string {
+  return date.toISOString().slice(0, 10);
 }
 
 function unique(ids: Array<Types.ObjectId | null | undefined>): Types.ObjectId[] {

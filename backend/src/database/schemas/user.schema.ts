@@ -64,3 +64,4 @@ export type UserDocument = HydratedDocument<User>;
 export const UserSchema = SchemaFactory.createForClass(User);
 UserSchema.index({ email: 1 }, { unique: true });
 UserSchema.index({ role: 1, status: 1 });
+UserSchema.index({ role: 1, providerType: 1, providerId: 1 });

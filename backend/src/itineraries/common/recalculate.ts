@@ -27,10 +27,13 @@ export const MAX_DAYS = 60;
 
 /**
  * What a read needs from the FX cache. `rates` are the snapshot's units per one
- * unit of its base (USD), exactly as `FxRatesService.getSnapshot()` returns them.
+ * unit of its base — the platform currency (PAY-04), which is what
+ * `FxRatesService.getSnapshot()` builds the table against — exactly as returned.
  */
 export interface RateQuote {
   displayCurrency: string;
+  /** Currency the stored linked-booking actuals are denominated in. */
+  platformCurrency: string;
   rates: Record<string, number>;
   rateDate?: string;
   /** False when no cache row exists at all; per-pair misses also clear it. */
@@ -147,8 +150,11 @@ function convert(
  * flight search over those dates would cost against, so mixing it into the
  * display currency first would hide which currency the traveller budgets in.
  *
- * Same entries as `totals.byCategory` (budgets + activity costs, transport
- * excluded), so a group subtotal always reconciles with the grand total.
+ * Planned entries only (budgets + activity costs; transport and linked-booking
+ * actuals excluded), in each original currency. `totals.byCategory` plans match
+ * these; the grand total converts them to the display currency before adding the
+ * separately converted booking actuals, so a group subtotal reconciles with the
+ * planned portion of the grand total, not the mixed-currency whole.
  */
 function sumByCurrency(days: ComputedDay[], fallbackCurrency: string): Record<string, number> {
   const subtotal: Record<string, number> = {};
@@ -219,11 +225,18 @@ function computeTotals(
   const plannedTotal = byCategory.reduce((s, c) => s + c.plannedMinor, 0);
   const actualTotal = byCategory.reduce((s, c) => s + c.actualMinor, 0);
 
+  // PAY-04: `byCategory`/`byDay` keep booking actuals in the platform currency —
+  // a linked booking's stored amountMinor is never converted or written back.
+  // Only the cross-currency grand total converts that actual subtotal into the
+  // display currency, so it never sums platform-currency money into a
+  // display-currency figure. A same-currency display is a no-op short-circuit.
+  const actualInDisplay = convert(actualTotal, quote.platformCurrency, quote, state);
+
   return {
     byCategory,
     byDay,
     transportMinor,
-    grandTotalMinor: plannedTotal + actualTotal + transportMinor,
+    grandTotalMinor: plannedTotal + actualInDisplay + transportMinor,
     displayCurrency: quote.displayCurrency,
     rateDate: quote.rateDate,
     conversionAvailable: state.available,

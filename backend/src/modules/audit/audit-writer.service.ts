@@ -19,7 +19,7 @@ export interface AuditOptions {
 
 /**
  * docs/design/modules.md 8: `record(actorId, action, targetType, targetId, metadata)`.
- * Append-only, six action literals, flat primitive metadata, never a secret.
+ * Append-only, a closed set of action literals, flat primitive metadata, never a secret.
  * Accepts an optional Mongo session for transactional paths.
  */
 @Injectable()

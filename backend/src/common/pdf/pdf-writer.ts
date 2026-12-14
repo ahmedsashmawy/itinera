@@ -52,7 +52,9 @@ export class PdfWriter {
   /** A section title, with the gap before and after that makes it read as one. */
   heading(value: string): this {
     this.spacer(6);
-    this.writeLine(value, 15, true, 0);
+    for (const line of this.wrap(value, 15, 0)) {
+      this.writeLine(line, 15, true, 0);
+    }
     this.spacer(2);
     return this;
   }

@@ -37,8 +37,9 @@ describe('Swagger audit (P1 mandatory surface)', () => {
     expect(res.text).toMatch(/swagger/i);
   });
 
-  it('matches the 13 mandatory P1 routes from endpoints.csv', () => {
-    expect(p1Mandatory).toHaveLength(13);
+  // 13 original P1 mandatory routes + GEN-12's GET /api/reference/config.
+  it('matches the 14 mandatory P1 routes from endpoints.csv', () => {
+    expect(p1Mandatory).toHaveLength(14);
   });
 
   it.each(p1Mandatory.map((row) => [`${row.method} ${row.path}`, row] as const))(
@@ -79,9 +80,10 @@ describe('Swagger audit (P1 mandatory surface)', () => {
       .filter(([path]) => p1Prefix(path))
       .flatMap(([path, ops]) => Object.keys(ops).map((method) => `${method.toUpperCase()} ${path}`));
 
-    // 13 P1 routes plus P8's GET /api/reference/exchange-rates (ITN-18), which
-    // lives under the reference prefix by contract (docs/api/endpoints.csv).
-    expect(documented.length).toBe(14);
+    // 13 mandatory P1 routes + 4 bonus P1 auth routes (ACC-02/ACC-07) + P8's
+    // GET /api/reference/exchange-rates (ITN-18) + GEN-12's GET /api/reference/config,
+    // all 19 in docs/api/endpoints.csv.
+    expect(documented.length).toBe(19);
     expect(documented.filter((route) => !contractSet.has(route))).toEqual([]);
   });
 });

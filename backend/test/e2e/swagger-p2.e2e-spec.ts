@@ -54,8 +54,8 @@ describe('Swagger audit (P2 owned surface)', () => {
     await harness?.close();
   });
 
-  it('finds the 17 P2 routes that P2 hosts', () => {
-    expect(p2Routes).toHaveLength(17);
+  it('finds the 18 P2 routes that P2 hosts', () => {
+    expect(p2Routes).toHaveLength(18);
   });
 
   it('declares the TitleCase P2 tags', () => {

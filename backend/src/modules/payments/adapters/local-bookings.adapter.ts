@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { ClientSession, Connection, Types } from 'mongoose';
 import { BookingStatus, transitionSource } from '../../../common/enums/booking-status';
+import { AppError } from '../../../common/errors/app-error';
 import { BookingType } from '../../../database/schemas/payment.schema';
 import { generateHotelReference } from '../../../hotel-bookings/reference';
 import { FlightInventoryService } from '../../flights/inventory/flight-inventory.service';
@@ -28,6 +29,7 @@ interface BookingRow {
   policySnapshot?: Record<string, unknown>;
   holdExpiresAt?: Date;
   paymentId?: Types.ObjectId;
+  changePending?: { paymentId?: Types.ObjectId; expiresAt?: Date } | null;
   segments?: { flightId: Types.ObjectId }[];
   hotelId?: Types.ObjectId;
   passengers?: { name: string; passengerType?: string }[];
@@ -84,7 +86,8 @@ export class LocalBookingsAdapter implements BookingsPort {
     // The reference is issued by the confirmation itself (OQ-3). P6 gives hotel
     // references the `HB-` shape its read side documents; flights keep FL-.
     if (to === 'confirmed') {
-      update.reference = type === 'hotel' ? generateHotelReference() : bookingReference(type, id);
+      update.reference =
+        type === 'hotel' ? await this.uniqueHotelReference(session) : bookingReference(type, id);
     }
 
     const result = await this.collection(type).updateOne(
@@ -115,6 +118,11 @@ export class LocalBookingsAdapter implements BookingsPort {
               { $set: { status: 'expired', updatedAt: new Date() }, $unset: { reference: '' } },
               { session },
             );
+            if (type === 'flight') {
+              await this.flightInventory.release(bookingId, session).catch(() => undefined);
+            } else {
+              await this.roomInventory.release(bookingId, session).catch(() => undefined);
+            }
             return { applied: false, currentStatus: 'expired' };
           }
           throw error;
@@ -132,14 +140,56 @@ export class LocalBookingsAdapter implements BookingsPort {
     id: string,
     paymentId: Types.ObjectId,
     session: ClientSession,
-  ): Promise<void> {
+    expectedTotalMinor?: number,
+  ): Promise<boolean> {
     const bookingId = asObjectId(id);
-    if (!bookingId) return;
-    await this.collection(type).updateOne(
-      { _id: bookingId },
+    if (!bookingId) return false;
+    const filter: Record<string, unknown> = {
+      _id: bookingId,
+      status: 'pending_payment',
+      $or: [{ paymentId: { $exists: false } }, { paymentId: null }, { paymentId }],
+    };
+    if (expectedTotalMinor !== undefined) {
+      filter.totalMinor = expectedTotalMinor;
+    }
+    const updated = await this.collection(type).updateOne(
+      filter,
       { $set: { paymentId, updatedAt: new Date() } },
       { session },
     );
+    return updated.matchedCount === 1;
+  }
+
+  async assertFareDifferencePayable(bookingId: string, paymentId: Types.ObjectId): Promise<void> {
+    const id = asObjectId(bookingId);
+    const row = id ? await this.collection('flight').findOne({ _id: id }) : null;
+    if (!row || row.status !== 'confirmed') {
+      throw new AppError('VERSION_CONFLICT', 'The booking is not eligible for flight-change payment.', [
+        { currentStatus: row?.status ?? null },
+      ]);
+    }
+    const pending = row.changePending;
+    if (
+      !pending?.paymentId ||
+      !pending.paymentId.equals(paymentId) ||
+      (pending.expiresAt && pending.expiresAt.getTime() <= Date.now())
+    ) {
+      throw new AppError('HOLD_EXPIRED', 'The flight-change hold has expired.', [
+        { field: 'paymentId', issue: 'the flight-change hold has expired' },
+      ]);
+    }
+  }
+
+  private async uniqueHotelReference(session: ClientSession): Promise<string> {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const candidate = generateHotelReference();
+      const exists = await this.collection('hotel').findOne(
+        { reference: candidate },
+        { projection: { _id: 1 }, session },
+      );
+      if (!exists) return candidate;
+    }
+    return generateHotelReference();
   }
 
   async acceptPolicies(
@@ -164,6 +214,36 @@ export class LocalBookingsAdapter implements BookingsPort {
       { session, projection: { status: 1 } },
     );
     return { applied: false, currentStatus: current?.status ?? null };
+  }
+
+  async settleFlightChange(
+    bookingId: string,
+    paymentId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<{ applied: boolean; userId?: string; reference?: string }> {
+    const id = asObjectId(bookingId);
+    if (!id) return { applied: false };
+    return this.flightInventory.settlePendingChange(id, paymentId, session);
+  }
+
+  async releaseFlightChange(
+    bookingId: string,
+    paymentId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<boolean> {
+    const id = asObjectId(bookingId);
+    if (!id) return false;
+    return this.flightInventory.releasePendingChange(id, session, { paymentId });
+  }
+
+  async isFareDifferenceSettled(bookingId: string, paymentId: Types.ObjectId): Promise<boolean> {
+    const id = asObjectId(bookingId);
+    if (!id) return false;
+    const settled = await this.collection('flight').findOne(
+      { _id: id, 'changeHistory.paymentId': paymentId } as Record<string, unknown>,
+      { projection: { _id: 1 } },
+    );
+    return settled !== null;
   }
 
   private collection(type: BookingType) {

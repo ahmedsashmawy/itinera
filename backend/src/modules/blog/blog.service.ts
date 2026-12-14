@@ -5,9 +5,11 @@ import type { AuthContext } from '../../common/auth/auth.decorators';
 import { AppError } from '../../common/errors/app-error';
 import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import {
+  PageMeta,
   PageQueryDto,
   Paginated,
   buildMeta,
+  buildPage,
   pageQuery,
 } from '../../common/pagination/pagination';
 import {
@@ -40,6 +42,8 @@ export interface PostSummaryView {
   likeCount: number;
   commentCount: number;
   score: number;
+  /** GEN-10: true only on the author's own list (`/posts/mine`); public lists never include hidden posts. */
+  isHidden: boolean;
   author: AuthorView;
   createdAt: Date;
   updatedAt: Date;
@@ -55,8 +59,13 @@ export interface CommentView {
 
 export interface PostDetailView extends PostSummaryView {
   body: string;
+  /** GEN-05/BLG-05: the first page (10 oldest) of the post's visible comments. */
   comments: CommentView[];
-  itineraryId?: string;
+  /** GEN-05: page meta for `comments`; the rest come from `GET /posts/:id/comments`. */
+  commentsMeta: PageMeta;
+  /** BLG-06: whether the authenticated viewer already likes this post (false for guests). */
+  likedByViewer: boolean;
+  itineraryId?: string | null;
 }
 
 export interface TagView {
@@ -124,7 +133,7 @@ export class BlogService {
       isHidden: false,
     });
 
-    return this.detailFor(post);
+    return this.detailFor(post, { viewerId: authorId });
   }
 
   /** BLG-02/BLG-09: published, visible posts of active authors. */
@@ -154,10 +163,57 @@ export class BlogService {
 
   /**
    * BLG-02/BLG-03/GEN-10: a published post is public. A draft or hidden post is
-   * still readable by its author and by an admin, with its hidden comments, so
-   * moderation and the author's own preview do not need a second route.
+   * still readable by its author and by an admin; hidden comments stay visible
+   * only to their own author and admins (GEN-10).
    */
   async getPublic(id: string, viewer?: AuthContext): Promise<PostDetailView> {
+    const post = await this.loadVisiblePost(id, viewer);
+
+    return this.detailFor(post, {
+      includeHidden: viewer?.role === 'admin',
+      viewerId: viewer?.userId,
+      viewerRole: viewer?.role,
+    });
+  }
+
+  /**
+   * GEN-05/BLG-05: one fixed page (10) of a post's comments, oldest first. The
+   * post-visibility gate and the hidden-comment rule match the post detail
+   * exactly, so a comment list never shows more than the detail would.
+   */
+  async listComments(
+    id: string,
+    page: number | undefined,
+    viewer?: AuthContext,
+  ): Promise<Paginated<CommentView>> {
+    const post = await this.loadVisiblePost(id, viewer);
+    const filter = this.commentFilter(post, viewer?.role === 'admin', viewer?.userId);
+    const window = pageQuery({ page });
+
+    const [total, rows] = await Promise.all([
+      this.comments.countDocuments(filter),
+      this.comments
+        .find(filter)
+        .sort({ createdAt: 1, _id: 1 })
+        .skip(window.skip)
+        .limit(window.limit)
+        .lean<RawCommentRow[]>(),
+    ]);
+
+    const authors = await this.authorsByIds(rows.map((row) => String(row.authorId)));
+    return buildPage(
+      rows.map((row) => this.commentRow(row, authors)),
+      total,
+      window.page,
+    );
+  }
+
+  /**
+   * BLG-02/BLG-03/GEN-10: the one post-visibility gate, shared by the detail and
+   * the comment list. Published and visible is public; a draft or hidden post is
+   * readable only by its author and by an admin.
+   */
+  private async loadVisiblePost(id: string, viewer?: AuthContext): Promise<PostDocument> {
     const post = await this.posts.findById(asObjectId(id));
     if (!post) throw notFound();
 
@@ -173,7 +229,42 @@ export class BlogService {
       if (!author || author.status === 'deactivated') throw notFound();
     }
 
-    return this.detailFor(post, { includeHidden: privileged, viewerId: viewer?.userId });
+    return post;
+  }
+
+  /** GEN-10: hidden comments stay visible only to their own author and admins. */
+  private commentFilter(
+    post: PostDocument,
+    includeHidden: boolean,
+    viewerId?: string,
+  ): Record<string, unknown> {
+    const filter: Record<string, unknown> = { postId: post._id };
+    if (!includeHidden) {
+      filter.$or = viewerId
+        ? [{ isHidden: { $ne: true } }, { authorId: asObjectId(viewerId) }]
+        : [{ isHidden: { $ne: true } }];
+    }
+    return filter;
+  }
+
+  /** BLG-06: whether `viewerId` already likes this post (guests never do). */
+  private async hasLiked(postId: PostDocument['_id'], viewerId?: string): Promise<boolean> {
+    if (!viewerId || !Types.ObjectId.isValid(viewerId)) return false;
+    const found = await this.likes.exists({ postId, userId: asObjectId(viewerId) });
+    return found !== null;
+  }
+
+  private commentRow(
+    comment: RawCommentRow,
+    authors: Map<string, AuthorView>,
+  ): CommentView {
+    return {
+      id: String(comment._id),
+      body: comment.body,
+      author: publicAuthor(authors.get(String(comment.authorId))),
+      createdAt: comment.createdAt,
+      updatedAt: comment.updatedAt,
+    };
   }
 
   /** BLG-04/BLG-08: the author edits their own post. */
@@ -192,7 +283,25 @@ export class BlogService {
     }
     await post.save();
 
-    return this.detailFor(post);
+    return this.detailFor(post, { viewerId: authorId });
+  }
+
+  /** BLG-13: attach or detach a linkable itinerary on your own post. */
+  async attachItinerary(
+    authorId: string,
+    id: string,
+    itineraryId: string | null,
+  ): Promise<PostDetailView> {
+    const post = await this.requireOwnedPost(authorId, id);
+    if (itineraryId === null) {
+      post.itineraryId = undefined;
+    } else {
+      await this.assertLinkableItinerary(itineraryId, authorId);
+      post.itineraryId = asObjectId(itineraryId);
+    }
+    await post.save();
+
+    return this.detailFor(post, { viewerId: authorId });
   }
 
   private async assertLinkableItinerary(itineraryId: string, authorId: string): Promise<void> {
@@ -202,10 +311,18 @@ export class BlogService {
         isHidden: { $ne: true },
         $or: [{ userId: asObjectId(authorId) }, { visibility: 'public' }],
       },
-      { projection: { _id: 1 } },
+      { projection: { _id: 1, userId: 1 } },
     );
     if (!found) {
       throw new AppError('NOT_FOUND', 'Itinerary not found.');
+    }
+    if (String(found.userId) !== authorId) {
+      const owner = await this.connection
+        .collection<{ status?: UserStatus }>('users')
+        .findOne({ _id: found.userId }, { projection: { status: 1 } });
+      if (!owner || owner.status === 'deactivated') {
+        throw new AppError('NOT_FOUND', 'Itinerary not found.');
+      }
     }
   }
 
@@ -377,7 +494,7 @@ export class BlogService {
     return {
       id: String(user._id),
       name: user.name,
-      joinedAt: user.createdAt,
+      joinedAt: safeDate(user.createdAt),
       posts,
       publicItineraries,
     };
@@ -389,7 +506,7 @@ export class BlogService {
     authorId: string,
     postId: string,
     file: UploadedFileLike | undefined,
-  ): Promise<{ url: string; mime: string; sizeBytes: number; images: string[] }> {
+  ): Promise<{ url: string; imageId: string; id?: string; mime: string; sizeBytes: number; images: string[] }> {
     if (!file) {
       throw new AppError('VALIDATION_FAILED', 'Attach the image in a multipart field named “file”.', [
         { field: 'file', issue: 'is required' },
@@ -418,22 +535,24 @@ export class BlogService {
       );
     }
 
-    return { ...stored, images: updated.images };
+    return { ...stored, imageId: urlBasename(stored.url), images: updated.images };
   }
 
-  /** `imageId` is the stored URL (URL-encoded by the client). */
+  /** `imageId` may be the stored URL, its filename basename, or its Media `_id`. */
   async removeImage(authorId: string, postId: string, imageId: string): Promise<{ images: string[] }> {
     const post = await this.requireOwnedPost(authorId, postId);
+    const targetUrl = await this.resolvePostImageUrl(post, imageId);
+    if (!targetUrl) throw notFound();
 
     const updated = await this.posts.findOneAndUpdate(
-      { _id: post._id, images: imageId },
-      { $pull: { images: imageId } },
+      { _id: post._id, images: targetUrl },
+      { $pull: { images: targetUrl } },
       { new: true },
     );
     if (!updated) throw notFound();
 
     // Row and file are best-effort: a URL seeded before P2's media lane has no row.
-    await this.media.remove(String(post._id), imageId).catch(() => undefined);
+    await this.media.remove(String(post._id), targetUrl).catch(() => undefined);
     return { images: updated.images };
   }
 
@@ -522,36 +641,75 @@ export class BlogService {
 
   private async detailFor(
     post: PostDocument,
-    options: boolean | { includeHidden?: boolean; viewerId?: string } = false,
+    options: boolean | { includeHidden?: boolean; viewerId?: string; viewerRole?: string } = false,
   ): Promise<PostDetailView> {
     const includeHidden = typeof options === 'boolean' ? options : (options.includeHidden ?? false);
     const viewerId = typeof options === 'boolean' ? undefined : options.viewerId;
-    const commentFilter: Record<string, unknown> = { postId: post._id };
-    if (!includeHidden) {
-      commentFilter.$or = viewerId
-        ? [{ isHidden: { $ne: true } }, { authorId: asObjectId(viewerId) }]
-        : [{ isHidden: { $ne: true } }];
-    }
+    const viewerRole = typeof options === 'boolean' ? undefined : options.viewerRole;
+    const filter = this.commentFilter(post, includeHidden, viewerId);
+    const window = pageQuery({ page: 1 });
     const author = await this.authorOf(post.authorId);
-    const comments = await this.comments
-      .find(commentFilter)
-      .sort({ createdAt: 1, _id: 1 })
-      .lean<RawCommentRow[]>();
 
-    const authors = await this.authorsByIds(comments.map((comment) => String(comment.authorId)));
+    // GEN-05: only the first page (10 oldest) is inlined; the rest is paged.
+    const [total, comments] = await Promise.all([
+      this.comments.countDocuments(filter),
+      this.comments
+        .find(filter)
+        .sort({ createdAt: 1, _id: 1 })
+        .skip(window.skip)
+        .limit(window.limit)
+        .lean<RawCommentRow[]>(),
+    ]);
+
+    const [authors, itineraryId, likedByViewer] = await Promise.all([
+      this.authorsByIds(comments.map((comment) => String(comment.authorId))),
+      this.visibleItineraryId(post.itineraryId, viewerId, viewerRole),
+      this.hasLiked(post._id, viewerId),
+    ]);
 
     return {
       ...this.summaryOf(post, author),
       body: post.body,
-      comments: comments.map((comment) => ({
-        id: String(comment._id),
-        body: comment.body,
-        author: publicAuthor(authors.get(String(comment.authorId))),
-        createdAt: comment.createdAt,
-        updatedAt: comment.updatedAt,
-      })),
-      ...(post.itineraryId ? { itineraryId: String(post.itineraryId) } : {}),
+      comments: comments.map((comment) => this.commentRow(comment, authors)),
+      commentsMeta: buildMeta(total, window.page),
+      likedByViewer,
+      itineraryId,
     };
+  }
+
+  private async resolvePostImageUrl(post: PostDocument, imageId: string): Promise<string | null> {
+    const images = post.images ?? [];
+    if (images.includes(imageId)) return imageId;
+    const byBasename = images.find((url) => urlBasename(url) === imageId);
+    if (byBasename) return byBasename;
+    if (Types.ObjectId.isValid(imageId) && this.media.resolveUrl) {
+      const resolved = await this.media.resolveUrl(String(post._id), imageId);
+      if (resolved && images.includes(resolved)) return resolved;
+    }
+    return null;
+  }
+
+  private async visibleItineraryId(
+    itineraryId: Types.ObjectId | undefined,
+    viewerId?: string,
+    viewerRole?: string,
+  ): Promise<string | null> {
+    if (!itineraryId) return null;
+    const found = await this.connection
+      .collection<{ _id: Types.ObjectId; userId: Types.ObjectId; visibility: string; isHidden?: boolean }>(
+        'itineraries',
+      )
+      .findOne({ _id: itineraryId }, { projection: { _id: 1, userId: 1, visibility: 1, isHidden: 1 } });
+    if (!found) return null;
+    if (viewerRole === 'admin' || (viewerId && String(found.userId) === viewerId)) {
+      return String(found._id);
+    }
+    if (found.isHidden || found.visibility !== 'public') return null;
+    const owner = await this.connection
+      .collection<{ status?: UserStatus }>('users')
+      .findOne({ _id: found.userId }, { projection: { status: 1 } });
+    if (!owner || owner.status === 'deactivated') return null;
+    return String(found._id);
   }
 
   private summaryOf(post: PostDocument, author: AuthorView | undefined): PostSummaryView {
@@ -565,6 +723,7 @@ export class BlogService {
       likeCount: post.likeCount,
       commentCount: post.commentCount,
       score: post.score,
+      isHidden: post.isHidden === true,
       author: author ?? { id: String(post.authorId), name: DELETED_USER },
       createdAt: post.createdAt,
       updatedAt: post.updatedAt,
@@ -657,6 +816,8 @@ function rawSummary(post: RawPostRow): PostSummaryView {
     likeCount: post.likeCount,
     commentCount: post.commentCount,
     score: post.score,
+    // The public search pipeline already excludes hidden posts.
+    isHidden: false,
     author: { id: String(post.author._id), name: post.author.name },
     createdAt: post.createdAt,
     updatedAt: post.updatedAt,
@@ -690,6 +851,12 @@ export function normaliseTags(tags: string[] | undefined): string[] {
   return result;
 }
 
+/** Raw-seeded or legacy authors may lack createdAt; never emit an invalid date. */
+function safeDate(value: unknown): Date {
+  const date = value instanceof Date ? value : new Date(value as string);
+  return Number.isNaN(date.getTime()) ? new Date(0) : date;
+}
+
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -702,4 +869,14 @@ function asObjectId(id: string | Types.ObjectId): Types.ObjectId {
 
 function notFound(): AppError {
   return new AppError('NOT_FOUND', 'Nothing here matches that id.');
+}
+
+function urlBasename(url: string): string {
+  try {
+    const pathname = new URL(url, 'http://localhost').pathname;
+    const segments = pathname.split('/').filter(Boolean);
+    return segments[segments.length - 1] ?? url;
+  } catch {
+    return url;
+  }
 }

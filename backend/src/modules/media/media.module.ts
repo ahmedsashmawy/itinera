@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { MediaBlob, MediaBlobSchema } from './schemas/media-blob.schema';
 import { MediaService } from './media.service';
 import { Media, MediaSchema } from './schemas/media.schema';
 
@@ -11,7 +12,12 @@ import { Media, MediaSchema } from './schemas/media.schema';
  */
 @Global()
 @Module({
-  imports: [MongooseModule.forFeature([{ name: Media.name, schema: MediaSchema }])],
+  imports: [
+    MongooseModule.forFeature([
+      { name: Media.name, schema: MediaSchema },
+      { name: MediaBlob.name, schema: MediaBlobSchema },
+    ]),
+  ],
   providers: [MediaService],
   exports: [MediaService],
 })

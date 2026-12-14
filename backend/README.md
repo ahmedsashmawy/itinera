@@ -78,7 +78,12 @@ and clears collections with `deleteMany` so `readWrite` permissions suffice.
 
 ## Not in this lane
 
-ACC-02 and ACC-07 (verification and reset links) are bonus work behind the
-mandatory cut-off; `email_verifications` and `password_reset_tokens` schemas are
-already present for them. The mail transport is P2's; `NotificationWriter`
-queues rows with `emailStatus: pending` and P2's retry job drains them.
+ACC-02 and ACC-07 (verification and reset links) are now implemented in `src/modules/auth/`; `email_verifications` and `password_reset_tokens` schemas store hashed one-time tokens. The mail transport is P2's; `NotificationWriter` queues rows with `emailStatus: pending` and P2's retry job drains them.
+
+## Cloud Deployment (Render + Vercel)
+
+1. **Backend on Render:** Push to GitHub and deploy using the root [`render.yaml`](../render.yaml) Blueprint (or create a Web Service with Root Directory `backend`, Build Command `npm ci --include=dev && npm run build`, Start Command `npm run start:prod`, Health Check Path `/api/health`).
+2. **Database & Atlas:** In MongoDB Atlas Network Access, allow Render egress IPs (or `0.0.0.0/0` for Render dynamic egress). Set `MONGODB_URI`, `MONGODB_DB`, `SEED_ADMIN_EMAIL`, and `SEED_ADMIN_PASSWORD` in the Render Dashboard.
+3. **Production SMTP (`ACC-02`, `ACC-07`, `GEN-01-B`):** Configure `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASS`, and `MAIL_FROM` in the Render Dashboard so verification links, password resets, and notifications send via SMTP instead of writing to ephemeral container disk (`backend/tmp/outbox/`).
+4. **Frontend & CORS:** Deploy `frontend/` on Vercel and set `APP_BASE_URL` and `CORS_ORIGIN` on Render to the deployed Vercel origin (Next.js proxies `/api/*` and `/uploads/*` via `rewrites()` so `httpOnly` `SameSite=Lax` cookies remain same-origin).
+5. **Uploads & Sleep Mitigation:** User media uploads are mirrored in MongoDB (`media_blobs`) and served transparently via `/uploads/:ownerType/:ownerId/:filename` when local ephemeral disk files are absent across restarts. On Render's `free` plan (which sleeps after 15 minutes of inactivity and incurs ~30–50s cold-start delay), point UptimeRobot (14-minute interval) at `GET /api/health` to avoid cold-start sleep during live demos.

@@ -59,7 +59,7 @@ async function confirmedStay(userId: Types.ObjectId, hotel: HotelRecord, roomCou
     checkOut: `2030-${month}-12`,
     rooms: rooms.map((room) => ({ roomId: String(room._id), adults: 1, childAges: [] })),
   });
-  await kit.bookingService.confirmAfterPayment(hold.id, new Types.ObjectId());
+  await kit.confirmPaid(hold.id);
   return hold.id;
 }
 
@@ -181,6 +181,30 @@ describe('review authors (ACC-12)', () => {
     expect(created.author).toBe('Nour Hassan');
     const authors = (await reviews.listHotelReviews(hotel._id)).data.map((r) => r.author);
     expect(authors).toEqual(['Deleted user', 'Nour Hassan']);
+  });
+});
+
+describe('reviewForBooking (HTL-23/24)', () => {
+  it('returns the one review of my booking without scanning the hotel list', async () => {
+    const hotel = await addHotel(models);
+    const booking = await confirmedStay(alice, hotel);
+    const created = await reviews.createReview(booking, alice, { rating: 5, comment: 'Great' }, AFTER_STAYS);
+
+    expect(await reviews.reviewForBooking(booking, alice)).toEqual(created);
+  });
+
+  it('returns null before the stay is reviewed, and NOT_FOUND for someone else’s booking', async () => {
+    const hotel = await addHotel(models);
+    const unreviewed = await confirmedStay(alice, hotel);
+    expect(await reviews.reviewForBooking(unreviewed, alice)).toBeNull();
+
+    const reviewed = await confirmedStay(bob, hotel);
+    await reviews.createReview(reviewed, bob, { rating: 4 }, AFTER_STAYS);
+    expect((await failureOf(reviews.reviewForBooking(reviewed, alice))).code).toBe('NOT_FOUND');
+  });
+
+  it('a missing booking is NOT_FOUND', async () => {
+    expect((await failureOf(reviews.reviewForBooking(new Types.ObjectId(), alice))).code).toBe('NOT_FOUND');
   });
 });
 

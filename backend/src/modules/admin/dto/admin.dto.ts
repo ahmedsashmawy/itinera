@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEmail,
   IsIn,
   IsISO8601,
@@ -125,12 +126,18 @@ export class AdminBookingsQueryDto extends PageQueryDto {
   @IsIn(BOOKING_STATUSES as unknown as string[])
   status?: BookingStatus;
 
-  @ApiPropertyOptional({ example: '2026-11-01T00:00:00.000Z' })
+  @ApiPropertyOptional({
+    example: '2026-11-01T00:00:00.000Z',
+    description: 'Travel date lower bound (flight departure / hotel stay); inclusive.',
+  })
   @IsOptional()
   @IsISO8601()
   from?: string;
 
-  @ApiPropertyOptional({ example: '2026-11-30T23:59:59.999Z' })
+  @ApiPropertyOptional({
+    example: '2026-11-30T23:59:59.999Z',
+    description: 'Travel date upper bound (flight departure / hotel stay); inclusive.',
+  })
   @IsOptional()
   @IsISO8601()
   to?: string;
@@ -164,8 +171,35 @@ export class AdminBookingView {
   @ApiProperty({ type: BookingProviderView }) provider: BookingProviderView;
   @ApiProperty({ type: BookingDatesView }) dates: BookingDatesView;
   @ApiProperty({ example: 24500 }) totalMinor: number;
+  @ApiProperty({ example: 'EGP', description: 'Platform currency of totalMinor.' }) currency: string;
   @ApiProperty({ enum: BOOKING_STATUSES }) status: BookingStatus;
   @ApiProperty({ example: '2026-11-18T09:30:00.000Z' }) createdAt: string;
+}
+
+const toOptionalBool = ({ value }: { value: unknown }) => {
+  if (value === 'true' || value === true) return true;
+  if (value === 'false' || value === false) return false;
+  return value;
+};
+
+export class AdminProvidersQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ enum: PROVIDER_TYPES, example: 'airline' })
+  @IsOptional()
+  @IsIn(PROVIDER_TYPES as unknown as string[])
+  type?: ProviderType;
+
+  @ApiPropertyOptional({ example: true, description: 'Filter by active status (true or false).' })
+  @IsOptional()
+  @Transform(toOptionalBool)
+  @IsBoolean()
+  isActive?: boolean;
+
+  @ApiPropertyOptional({ example: 'Egypt', description: 'Matches provider name or airline code.' })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }
 
 export class AnalyticsQueryDto {
@@ -199,6 +233,7 @@ export class ProviderAnalyticsView {
 export class AnalyticsView {
   @ApiProperty({ example: '2026-11-01T00:00:00.000Z', nullable: true }) from: string | null;
   @ApiProperty({ example: '2026-11-30T23:59:59.999Z', nullable: true }) to: string | null;
+  @ApiProperty({ example: 'EGP' }) currency: string;
   @ApiProperty({ type: AnalyticsTotalsView }) totals: AnalyticsTotalsView;
   @ApiProperty({ type: [ProviderAnalyticsView] }) providers: ProviderAnalyticsView[];
 }

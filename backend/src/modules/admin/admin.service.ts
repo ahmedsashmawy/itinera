@@ -154,6 +154,10 @@ export class AdminService {
         { currentStatus: current.status },
       ]);
     }
+    await this.audit.record(actorId, 'account_reactivated', 'user', id, {
+      previousStatus: current.status,
+      role: current.role,
+    });
     this.logger.log(`admin ${actorId.toString()} reactivated account ${id.toString()}`);
     return toAccountView(updated as unknown as AccountRow);
   }
@@ -223,11 +227,19 @@ export class AdminService {
     type: 'airline' | 'hotel',
     id: Types.ObjectId,
   ): Promise<ProviderStatusView> {
-    const { provider, expiredIds } = await this.transactions.run(async (session) => {
+    const { provider, expiredIds, changePaymentIds } = await this.transactions.run(async (session) => {
       const state = await this.providers.setActive(type, id, false, session);
-      if (!state.changed) return { provider: state.provider, expiredIds: [] as Types.ObjectId[] };
+      if (!state.changed) {
+        return {
+          provider: state.provider,
+          expiredIds: [] as Types.ObjectId[],
+          changePaymentIds: [] as Types.ObjectId[],
+        };
+      }
 
       const expiredBookingIds = await this.providers.releasePendingHoldIds(type, id, session);
+      const releasedChangePayments =
+        type === 'airline' ? await this.providers.releaseAirlineChangeHolds(id, session) : [];
       const notified = await this.notifyProviderParties(type, id, session);
       await this.audit.record(
         actorId,
@@ -238,13 +250,18 @@ export class AdminService {
           previousStatus: 'active',
           providerName: state.provider.name,
           releasedHolds: expiredBookingIds.length,
+          releasedChangeHolds: releasedChangePayments.length,
           affectedBookings: notified.bookings,
           affectedUsers: notified.users,
           notifiedModerators: notified.moderators,
         },
         { session },
       );
-      return { provider: state.provider, expiredIds: expiredBookingIds };
+      return {
+        provider: state.provider,
+        expiredIds: expiredBookingIds,
+        changePaymentIds: releasedChangePayments,
+      };
     });
 
     const bookingType = type === 'airline' ? 'flight' : 'hotel';
@@ -258,14 +275,34 @@ export class AdminService {
       );
     }
 
+    for (const paymentId of changePaymentIds) {
+      await this.payments.cancelPaymentById(String(paymentId)).catch((error) =>
+        this.logger.warn(
+          `fare_difference PaymentIntent cancel failed for payment ${String(paymentId)}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        ),
+      );
+    }
+
     this.logger.log(`admin ${actorId.toString()} deactivated ${type} ${id.toString()}`);
     return toProviderView(type, provider);
   }
 
-  /** ACC-15 reactivation reverses the search/booking rules only. */
-  async reactivateProvider(type: 'airline' | 'hotel', id: Types.ObjectId): Promise<ProviderStatusView> {
-    const state = await this.providers.setActive(type, id, true);
-    return toProviderView(type, state.provider);
+  /** ACC-15 reactivation reverses the search/booking rules only; GEN-07 audits a real change. */
+  async reactivateProvider(
+    actorId: Types.ObjectId,
+    type: 'airline' | 'hotel',
+    id: Types.ObjectId,
+  ): Promise<ProviderStatusView> {
+    const provider = await this.transactions.run(async (session) => {
+      const state = await this.providers.setActive(type, id, true, session);
+      if (state.changed) {
+        await this.audit.record(actorId, 'provider_reactivated', type, id, { providerType: type }, { session });
+      }
+      return state.provider;
+    });
+    return toProviderView(type, provider);
   }
 
   /** One in-app row per affected party, inside the caller's transaction. */

@@ -5,10 +5,10 @@ import { Model, Types } from 'mongoose';
 
 import type { AuthContext } from '../common/auth/auth.decorators';
 import { AppError } from '../common/errors/app-error';
+import { PdfDocumentService } from '../common/pdf/pdf-document.service';
 import {
   PageMeta,
   PageQueryDto,
-  Paginated,
   buildMeta,
   buildPage,
   pageQuery,
@@ -16,6 +16,7 @@ import {
 } from '../common/pagination/pagination';
 import { Airport, City, Country } from '../database/schemas/reference.schemas';
 import { User } from '../database/schemas/user.schema';
+import { Report } from '../modules/reports/schemas/report.schema';
 import { SearchFlightsQueryDto } from '../modules/flights/dto/search-flights.dto';
 import { FlightSearchService, SearchFlight } from '../modules/flights/flight-search.service';
 import { FxService, RatesSnapshot } from '../modules/fx/fx.service';
@@ -134,6 +135,7 @@ export class ItinerariesService {
     @InjectModel('City') private readonly cities: Model<City>,
     @InjectModel('Airport') private readonly airports: Model<Airport>,
     @InjectModel(User.name) private readonly users: Model<User>,
+    @InjectModel(Report.name) private readonly reports: Model<Report>,
     private readonly currency: CurrencyService,
     private readonly fx: FxService,
     private readonly flightSearch: FlightSearchService,
@@ -142,6 +144,7 @@ export class ItinerariesService {
     @InjectModel(HOTEL_BOOKING_MODEL) private readonly hotelBookings: Model<HotelBookingModel>,
     private readonly media: MediaService,
     private readonly config: ConfigService,
+    private readonly pdf: PdfDocumentService,
   ) {}
 
   /* ------------------------------------------------ ITN-01 / 03 / 20 */
@@ -176,7 +179,11 @@ export class ItinerariesService {
       { updatedAt: -1, _id: 1 },
     );
     const quote = await this.quote(undefined, caller);
-    return this.mapPage(page, quote);
+    const docs = await this.reconcileLinkedBookings(page.data as unknown as StoredItinerary[]);
+    return this.attachCloneAuthorNames({
+      data: docs.map((row) => this.view(row, quote)),
+      meta: page.meta,
+    });
   }
 
   async get(
@@ -187,10 +194,21 @@ export class ItinerariesService {
     const doc = await this.model.findById(id).lean().exec();
     // Absent -> 404; present but private to someone else -> 403 (P8 §6 "private itinerary 403").
     if (!doc) throw this.notFound('Itinerary');
-    if (String(doc.userId) !== String(caller.userId) && caller.role !== 'admin') {
+    const isOwner = String(doc.userId) === String(caller.userId);
+    if (!isOwner && !(await this.adminMayModerate(caller, doc))) {
       throw new AppError('FORBIDDEN', 'This itinerary is private.');
     }
-    return this.view(doc as unknown as StoredItinerary, await this.quote(query.display, caller));
+    // An admin moderates the plan, not the owner's bookings (ACC-11).
+    const prepared = isOwner
+      ? (await this.reconcileLinkedBookings([doc as unknown as StoredItinerary]))[0]
+      : this.stripLinkedBookings(doc as unknown as StoredItinerary);
+    const computed = this.view(prepared, await this.quote(query.display, caller));
+    const names = await this.userNamesByIds(
+      computed.sourceAuthorId ? [computed.sourceAuthorId] : [],
+    );
+    return computed.sourceAuthorId
+      ? { ...computed, sourceAuthorName: names.get(String(computed.sourceAuthorId)) ?? 'Deleted user' }
+      : computed;
   }
 
   async update(
@@ -222,6 +240,9 @@ export class ItinerariesService {
   async remove(caller: AuthContext, id: string): Promise<{ deleted: true }> {
     const removed = await this.model.findOneAndDelete({ _id: id, userId: caller.userId }).lean().exec();
     if (!removed) throw this.notFound('Itinerary');
+    await this.cleanupActivityMedia(
+      (removed.days ?? []).flatMap((day) => day.activities ?? []),
+    );
     return { deleted: true };
   }
 
@@ -294,6 +315,7 @@ export class ItinerariesService {
     dayId: string,
   ): Promise<ComputedItinerary> {
     const doc = await this.mustOwn(caller, id);
+    const removedDay = doc.days.find((d) => String(d._id) === String(dayId));
     const remaining = this.renumber(
       doc.days.filter((d) => String(d._id) !== String(dayId)),
     );
@@ -313,6 +335,9 @@ export class ItinerariesService {
       throw new AppError('VERSION_CONFLICT', 'The itinerary changed; reload and retry.', [
         { currentVersion: doc.version },
       ]);
+    }
+    if (removedDay) {
+      await this.cleanupActivityMedia(removedDay.activities ?? []);
     }
     return this.get(caller, id);
   }
@@ -425,12 +450,13 @@ export class ItinerariesService {
     caller: AuthContext,
     activityId: string,
   ): Promise<ComputedItinerary> {
-    const { doc, day } = await this.findActivity(caller, activityId);
+    const { doc, day, activity } = await this.findActivity(caller, activityId);
 
     await this.model.updateOne(
       { _id: doc._id, userId: caller.userId, 'days._id': day._id },
       { $pull: { 'days.$.activities': { _id: this.objectId(activityId, 'activity') } } as never, $inc: { version: 1 } },
     );
+    await this.cleanupActivityMedia([activity]);
     return this.get(caller, doc._id);
   }
 
@@ -519,7 +545,94 @@ export class ItinerariesService {
   ) {
     const doc = await this.mustOwn(caller, id);
     const quote = await this.quote(query.display, caller);
-    return recalculate(doc, quote).totals;
+    const [reconciled] = await this.reconcileLinkedBookings([doc]);
+    return recalculate(reconciled, quote).totals;
+  }
+
+  /** ITN-28: export an owned or public itinerary as a PDF document. */
+  async exportPdf(
+    caller: AuthContext,
+    id: string,
+    query: DisplayQueryDto = {},
+  ): Promise<{ buffer: Buffer; filename: string }> {
+    const doc = await this.model.findById(id).lean().exec();
+    if (!doc) throw this.notFound('Itinerary');
+
+    const isOwner = String(doc.userId) === String(caller.userId);
+    if (!isOwner) {
+      const isPublic =
+        doc.visibility === 'public' && !doc.isHidden && (await this.ownerIsActive(doc.userId));
+      if (!isPublic && !(await this.adminMayModerate(caller, doc))) {
+        throw new AppError('FORBIDDEN', 'This itinerary is private.');
+      }
+    }
+
+    const quote = await this.quote(query.display, caller);
+    const prepared = isOwner
+      ? (await this.reconcileLinkedBookings([doc as unknown as StoredItinerary]))[0]
+      : this.stripLinkedBookings(doc as unknown as StoredItinerary);
+    const computed = this.view(prepared, quote);
+
+    const cityIds = [...new Set(computed.days.map((day) => day.cityId))];
+    const [owner, cityRows] = await Promise.all([
+      this.users.findById(doc.userId).select('name').lean<{ name?: string }>().exec(),
+      cityIds.length
+        ? this.cities.find({ _id: { $in: cityIds } }).lean<City[]>().exec()
+        : Promise.resolve([]),
+    ]);
+    const cityNames = new Map(cityRows.map((city) => [city._id, city.name]));
+
+    const totals: Array<{ label: string; amount: string }> = [];
+    for (const row of computed.totals.byCategory) {
+      if (row.plannedMinor > 0) {
+        totals.push({
+          label: `${humaniseLabel(row.category)} (planned)`,
+          amount: this.currency.format(row.plannedMinor, computed.totals.displayCurrency),
+        });
+      }
+      if (isOwner && row.actualMinor > 0) {
+        totals.push({
+          label: `${humaniseLabel(row.category)} (linked bookings)`,
+          amount: this.currency.format(row.actualMinor, this.platformCurrency),
+        });
+      }
+    }
+    if (computed.totals.transportMinor > 0) {
+      totals.push({
+        label: 'Transport',
+        amount: this.currency.format(computed.totals.transportMinor, computed.totals.displayCurrency),
+      });
+    }
+    totals.push({
+      label: `Grand total (${computed.totals.displayCurrency})`,
+      amount: this.currency.format(computed.totals.grandTotalMinor, computed.totals.displayCurrency),
+    });
+
+    const rateNote = !computed.totals.conversionAvailable
+      ? 'FX conversion unavailable - planned amounts shown in original currency.'
+      : computed.totals.rateDate
+        ? `FX rate date: ${computed.totals.rateDate}`
+        : undefined;
+
+    const buffer = await this.pdf.itinerary({
+      title: computed.title,
+      ownerName: owner?.name,
+      startDate: computed.startDate,
+      days: computed.days.map((day) => ({
+        date: day.dayDate,
+        city: cityNames.get(day.cityId) ?? day.cityId,
+        notes: day.notes,
+        activities: day.activities.map((activity) => ({
+          name: activity.name,
+          time: activity.time,
+          description: activity.description,
+        })),
+      })),
+      totals,
+      rateNote,
+    });
+
+    return { buffer, filename: `itinerary-${id}.pdf` };
   }
 
   /* --------------------------------------------------------- ITN-16 */
@@ -619,10 +732,25 @@ export class ItinerariesService {
     if (!doc || (!isPrivileged && (doc.isHidden || !(await this.ownerIsActive(doc.userId))))) {
       throw this.notFound('Public itinerary');
     }
-    return this.view(
-      doc as unknown as StoredItinerary,
-      await this.quote(query.display, viewer),
-    );
+    // Only the owner sees their linked bookings; an admin moderating sees the plan.
+    const sanitized = viewer !== undefined && String(doc.userId) === viewer.userId
+      ? (doc as unknown as StoredItinerary)
+      : this.stripLinkedBookings(doc as unknown as StoredItinerary);
+    const computed = this.view(sanitized, await this.quote(query.display, viewer));
+    const names = await this.userNamesByIds([
+      String(doc.userId),
+      ...(computed.sourceAuthorId ? [String(computed.sourceAuthorId)] : []),
+    ]);
+    return {
+      ...computed,
+      author: {
+        id: String(doc.userId),
+        name: names.get(String(doc.userId)) ?? 'Deleted user',
+      },
+      ...(computed.sourceAuthorId
+        ? { sourceAuthorName: names.get(String(computed.sourceAuthorId)) ?? 'Deleted user' }
+        : {}),
+    };
   }
 
   /** ITN-21: keyword in title/country/city, duration and country/city filters. */
@@ -685,7 +813,29 @@ export class ItinerariesService {
     const total = facet?.total[0]?.count ?? 0;
     const envelope = buildPage(facet?.data ?? [], total, page);
     const quote = await this.quote();
-    return { data: envelope.data.map((row) => this.view(row, quote)), meta: envelope.meta };
+    const rows = envelope.data;
+    const names = await this.userNamesByIds(
+      rows.flatMap((row) => [
+        String(row.userId),
+        ...(row.sourceAuthorId ? [String(row.sourceAuthorId)] : []),
+      ]),
+    );
+    return {
+      data: rows.map((row) => {
+        const view = this.view(this.stripLinkedBookings(row), quote);
+        return {
+          ...view,
+          author: {
+            id: String(row.userId),
+            name: names.get(String(row.userId)) ?? 'Deleted user',
+          },
+          ...(view.sourceAuthorId
+            ? { sourceAuthorName: names.get(String(view.sourceAuthorId)) ?? 'Deleted user' }
+            : {}),
+        };
+      }),
+      meta: envelope.meta,
+    };
   }
 
   /** ITN-21: a private, attributed, independent copy of a public itinerary. */
@@ -724,7 +874,7 @@ export class ItinerariesService {
             time: activity.time,
             costMinor: activity.costMinor,
             currency: activity.currency,
-            images: [],
+            images: [...activity.images],
           })),
           budgets: day.budgets.map((budget) => ({
             category: budget.category,
@@ -746,10 +896,15 @@ export class ItinerariesService {
       })),
     });
 
-    return this.view(
+    const view = this.view(
       created.toObject() as unknown as StoredItinerary,
       await this.quote(undefined, caller),
     );
+    const names = await this.userNamesByIds([String(source.userId)]);
+    return {
+      ...view,
+      sourceAuthorName: names.get(String(source.userId)) ?? 'Deleted user',
+    };
   }
 
   /* --------------------------------------------------------- ITN-18 */
@@ -781,15 +936,29 @@ export class ItinerariesService {
     return { image, images };
   }
 
-  /** ITN-12: the media row and the file go together; the activity keeps the rest. */
+  /**
+   * ITN-12: the media row and the file go together; the activity keeps the rest.
+   * `imageId` is the Media `_id` returned by the upload, or the filename of a
+   * stored URL (the read model exposes URLs only, so a reloaded editor removes
+   * an image by its filename, the same rule as blog images).
+   */
   async removeActivityImage(
     caller: AuthContext,
     activityId: string,
     imageId: string,
   ): Promise<{ deleted: true; images: string[] }> {
     const { doc, day, activity } = await this.findActivity(caller, activityId);
-    await this.media.remove('activity', String(activity._id), imageId);
-    const images = await this.media.urlsFor('activity', String(activity._id));
+    const ownerId = String(activity._id);
+    let images: string[];
+    if (ID_RE.test(imageId)) {
+      await this.media.remove('activity', ownerId, imageId);
+      images = await this.media.urlsFor('activity', ownerId);
+    } else {
+      const url = (activity.images ?? []).find((stored) => urlFilename(stored) === imageId);
+      if (!url) throw this.notFound('Image');
+      await this.media.removeByUrl('activity', ownerId, url);
+      images = (activity.images ?? []).filter((stored) => stored !== url);
+    }
     await this.saveImages(caller, doc, day, activity, images);
     return { deleted: true, images };
   }
@@ -875,7 +1044,7 @@ export class ItinerariesService {
     const returning = await this.searchUnion(
       destinations.map((code) => ({ from: code, to: origin._id })),
       returnDate,
-      { ...query, page: 1 },
+      { ...query, page: query.returnPage ?? 1 },
     );
     return { ...outbound, returnData: returning.data, returnMeta: returning.meta };
   }
@@ -908,7 +1077,7 @@ export class ItinerariesService {
     }
 
     const booking = await this.findLinkableBooking(caller, dto, bookingId);
-    if (booking.status !== 'confirmed') {
+    if (booking.status !== 'confirmed' && booking.status !== 'completed') {
       throw this.invalid('bookingId', 'must be a confirmed booking');
     }
 
@@ -1040,6 +1209,10 @@ export class ItinerariesService {
           arrivalAirportId: route.to,
           departureDate: date,
           passengers: query.passengers,
+          ...(query.adults !== undefined ? { adults: query.adults } : {}),
+          ...(query.children !== undefined ? { children: query.children } : {}),
+          ...(query.infants !== undefined ? { infants: query.infants } : {}),
+          ...(query.cabinClass !== undefined ? { cabinClass: query.cabinClass } : {}),
           page,
         } as SearchFlightsQueryDto);
 
@@ -1115,11 +1288,105 @@ export class ItinerariesService {
     return recalculate({ ...doc, userId: String(doc.userId) }, quote);
   }
 
-  private mapPage(page: Paginated<Itinerary>, quote: RateQuote) {
+  private async attachCloneAuthorNames(page: { data: ComputedItinerary[]; meta: PageMeta }) {
+    const authorIds = page.data
+      .map((item) => item.sourceAuthorId)
+      .filter((id): id is string => Boolean(id));
+    if (authorIds.length === 0) return page;
+    const names = await this.userNamesByIds(authorIds);
     return {
-      data: (page.data as unknown as StoredItinerary[]).map((row) => this.view(row, quote)),
+      data: page.data.map((item) =>
+        item.sourceAuthorId
+          ? { ...item, sourceAuthorName: names.get(String(item.sourceAuthorId)) ?? 'Deleted user' }
+          : item,
+      ),
       meta: page.meta,
     };
+  }
+
+  private stripLinkedBookings(doc: StoredItinerary): StoredItinerary {
+    return {
+      ...doc,
+      days: doc.days.map((day) => ({ ...day, linkedBookings: [] })),
+    };
+  }
+
+  private async reconcileLinkedBookings(docs: StoredItinerary[]): Promise<StoredItinerary[]> {
+    const flightIds: Types.ObjectId[] = [];
+    const hotelIds: Types.ObjectId[] = [];
+    for (const doc of docs) {
+      for (const day of doc.days ?? []) {
+        for (const link of day.linkedBookings ?? []) {
+          if (link.bookingType === 'flight' && Types.ObjectId.isValid(String(link.bookingId))) {
+            flightIds.push(new Types.ObjectId(String(link.bookingId)));
+          } else if (link.bookingType === 'hotel' && Types.ObjectId.isValid(String(link.bookingId))) {
+            hotelIds.push(new Types.ObjectId(String(link.bookingId)));
+          }
+        }
+      }
+    }
+    if (flightIds.length === 0 && hotelIds.length === 0) return docs;
+
+    const [flights, hotels] = await Promise.all([
+      flightIds.length
+        ? this.flightBookings
+            .find({ _id: { $in: flightIds } })
+            .select('_id status totalMinor')
+            .lean<Array<{ _id: Types.ObjectId; status: string; totalMinor: number }>>()
+            .exec()
+        : Promise.resolve([]),
+      hotelIds.length
+        ? this.hotelBookings
+            .find({ _id: { $in: hotelIds } })
+            .select('_id status totalMinor')
+            .lean<Array<{ _id: Types.ObjectId; status: string; totalMinor: number }>>()
+            .exec()
+        : Promise.resolve([]),
+    ]);
+    const flightMap = new Map(flights.map((row) => [String(row._id), row]));
+    const hotelMap = new Map(hotels.map((row) => [String(row._id), row]));
+
+    return docs.map((doc) => ({
+      ...doc,
+      days: (doc.days ?? []).map((day) => ({
+        ...day,
+        linkedBookings: (day.linkedBookings ?? []).flatMap((link) => {
+          const live =
+            link.bookingType === 'flight'
+              ? flightMap.get(String(link.bookingId))
+              : hotelMap.get(String(link.bookingId));
+          if (!live) return [link];
+          if (live.status !== 'confirmed' && live.status !== 'completed') return [];
+          return [{ ...link, amountMinor: live.totalMinor }];
+        }),
+      })),
+    }));
+  }
+
+  private async cleanupActivityMedia(
+    activities: ReadonlyArray<{ _id: unknown; images?: string[] }>,
+  ): Promise<void> {
+    const removals: Promise<unknown>[] = [];
+    for (const activity of activities) {
+      const ownerId = String(activity._id);
+      for (const url of activity.images ?? []) {
+        removals.push(this.media.removeByUrl('activity', ownerId, url).catch(() => undefined));
+      }
+    }
+    if (removals.length > 0) {
+      await Promise.all(removals);
+    }
+  }
+
+  private async userNamesByIds(ids: string[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids.map(String))].filter((id) => Types.ObjectId.isValid(id));
+    if (unique.length === 0) return new Map();
+    const rows = await this.users
+      .find({ _id: { $in: unique }, status: { $ne: 'deactivated' } })
+      .select('_id name')
+      .lean<Array<{ _id: Types.ObjectId; name: string }>>()
+      .exec();
+    return new Map(rows.map((row) => [String(row._id), row.name]));
   }
 
   /** The read-time rate table: one snapshot per request, never a second cache. */
@@ -1127,13 +1394,29 @@ export class ItinerariesService {
     const fallback = caller ? await this.userCurrency(caller) : this.platformCurrency;
     const code = await this.currency.assertSupported(display ?? fallback);
     const snapshot = await this.fx.getRates();
-    if (!snapshot) return { displayCurrency: code, rates: {}, available: false };
+    if (!snapshot) {
+      return { displayCurrency: code, platformCurrency: this.platformCurrency, rates: {}, available: false };
+    }
     return {
       displayCurrency: code,
+      platformCurrency: this.platformCurrency,
       rates: snapshot.rates,
       rateDate: snapshot.date,
       available: true,
     };
+  }
+
+  /**
+   * ACC-11 with GEN-10: a private itinerary is the owner's alone. An admin may
+   * read one only to moderate it, so only once it is hidden or has been reported.
+   */
+  private async adminMayModerate(
+    caller: AuthContext,
+    doc: { _id: unknown; isHidden?: boolean },
+  ): Promise<boolean> {
+    if (caller.role !== 'admin') return false;
+    if (doc.isHidden) return true;
+    return Boolean(await this.reports.exists({ targetType: 'itinerary', targetId: doc._id }));
   }
 
   private async ownerIsActive(userId: unknown): Promise<boolean> {
@@ -1244,4 +1527,19 @@ export class ItinerariesService {
 /** A keyword is matched literally, never as a regular expression. */
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The last path segment of a stored media URL (`/uploads/activity/<id>/<file>`). */
+function urlFilename(url: string): string {
+  try {
+    const segments = new URL(url, 'http://localhost').pathname.split('/').filter(Boolean);
+    return segments[segments.length - 1] ?? url;
+  } catch {
+    return url;
+  }
+}
+
+function humaniseLabel(value: string): string {
+  const words = value.replace(/_/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

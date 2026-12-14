@@ -4,6 +4,7 @@ import { Model, Types } from 'mongoose';
 import { AuthContext } from '../../common/auth/auth.decorators';
 import { AppError } from '../../common/errors/app-error';
 import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
+import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import { parseObjectId } from '../../common/validation/object-id';
 import {
   Flight,
@@ -26,6 +27,7 @@ export class FlightSeatService {
     @InjectModel(Flight.name) private readonly flights: Model<FlightDocument>,
     @InjectModel(Seat.name) private readonly seats: Model<SeatDocument>,
     @Inject(FLIGHT_BOOKINGS) private readonly bookings: FlightBookingsPort,
+    private readonly transactions: TransactionRunner,
   ) {}
 
   async seatMap(flightId: string) {
@@ -89,50 +91,79 @@ export class FlightSeatService {
       ]);
     }
 
+    const flightObjectId = parseObjectId(segment.flightId, 'flightId');
     const cabinObjectId = parseObjectId(segment.cabinId, 'cabinId');
-    const flight = await this.requireFlight(segment.flightId);
-    const cabin = flight.cabins.find((row) => row._id.equals(cabinObjectId));
-    if (!cabin) throw new AppError('NOT_FOUND', 'Cabin not found.');
-
     const seatNo = dto.seatNo.toUpperCase();
-    if (!isSeatWithinCapacity(seatNo, cabin.capacity)) {
-      throw new AppError('VALIDATION_FAILED', 'That seat is outside the cabin capacity.', [
-        { field: 'seatNo', issue: 'outside the generated seat map' },
-      ]);
-    }
 
-    const current = await this.seats
-      .findOne({ bookingId: bookingObjectId, passengerIndex: dto.passengerIndex })
-      .exec();
-    const unchanged =
-      current !== null &&
-      String(current.cabinId) === segment.cabinId &&
-      current.seatNo === seatNo;
-
-    if (!unchanged) {
-      // Take the new seat first: if it is already taken the passenger keeps the
-      // old one, instead of losing it to a failed re-seat.
-      try {
-        await this.seats.create({
-          flightId: new Types.ObjectId(segment.flightId),
-          cabinId: cabinObjectId,
-          seatNo,
-          bookingId: bookingObjectId,
-          passengerIndex: dto.passengerIndex,
-        });
-      } catch (error) {
-        if (isDuplicateKeyError(error)) {
-          throw new AppError('DUPLICATE', 'That seat is already taken.', [
-            { field: 'seatNo', issue: 'already assigned' },
-          ]);
-        }
-        throw error;
+    await this.transactions.run(async (session) => {
+      const flight = await this.flights.findOne({ _id: flightObjectId }).session(session).exec();
+      if (!flight) throw new AppError('NOT_FOUND', 'Flight not found.');
+      if (flight.status !== 'scheduled' || flight.departureUtc.getTime() <= Date.now()) {
+        throw new AppError('FLIGHT_NOT_BOOKABLE', 'Seats cannot be assigned after a flight closes or cancels.', [
+          { field: 'flightId', issue: 'flight is no longer open for seat assignment' },
+        ]);
       }
 
-      if (current) await this.seats.deleteOne({ _id: current._id }).exec();
-    }
+      const cabin = flight.cabins.find((row) => row._id.equals(cabinObjectId));
+      if (!cabin) throw new AppError('NOT_FOUND', 'Cabin not found.');
 
-    await this.bookings.setPassengerSeat(bookingObjectId, dto.passengerIndex, seatNo);
+      if (!isSeatWithinCapacity(seatNo, cabin.capacity)) {
+        throw new AppError('VALIDATION_FAILED', 'That seat is outside the cabin capacity.', [
+          { field: 'seatNo', issue: 'outside the generated seat map' },
+        ]);
+      }
+
+      const current = await this.seats
+        .findOne(
+          {
+            bookingId: bookingObjectId,
+            flightId: flightObjectId,
+            cabinId: cabinObjectId,
+            passengerIndex: dto.passengerIndex,
+          },
+          null,
+          { session },
+        )
+        .exec();
+      const unchanged = current !== null && current.seatNo === seatNo;
+
+      if (!unchanged) {
+        // Delete any existing seat for this leg inside the transaction before inserting
+        // the new one so the unique per-leg index stays satisfied and any collision rolls back.
+        if (current) {
+          await this.seats.deleteOne({ _id: current._id }, { session }).exec();
+        }
+        try {
+          await this.seats.create(
+            [
+              {
+                flightId: flightObjectId,
+                cabinId: cabinObjectId,
+                seatNo,
+                bookingId: bookingObjectId,
+                passengerIndex: dto.passengerIndex,
+              },
+            ],
+            { session },
+          );
+        } catch (error) {
+          if (isDuplicateKeyError(error)) {
+            throw new AppError('DUPLICATE', 'That seat is already taken.', [
+              { field: 'seatNo', issue: 'already assigned' },
+            ]);
+          }
+          throw error;
+        }
+      }
+
+      await this.bookings.setPassengerSeat(
+        bookingObjectId,
+        dto.passengerIndex,
+        seatNo,
+        session,
+        segment.cabinId,
+      );
+    });
 
     const updated = await this.bookings.findById(bookingObjectId);
     return {

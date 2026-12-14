@@ -1,0 +1,203 @@
+import * as React from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { KiboDropzone } from '@/components/kibo/dropzone';
+import { KiboImageZoom } from '@/components/kibo/image-zoom';
+import { KiboTagsInput } from '@/components/kibo/tags';
+import { FormErrorSummary } from '@/components/shared/form-error-summary';
+import { QuickSearchBar } from '@/features/home/quick-search-bar';
+
+const pushMock = vi.fn();
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: pushMock,
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+}));
+
+vi.mock('@number-flow/react', () => ({
+  default: ({ value }: { value: number }) => <span>{value}</span>,
+  NumberFlowGroup: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('next/image', () => ({
+  default: ({
+    alt,
+    src,
+    ...rest
+  }: React.ImgHTMLAttributes<HTMLImageElement> & { fill?: boolean }) => {
+    const imgProps = { ...rest };
+    delete imgProps.fill;
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img alt={alt} src={typeof src === 'string' ? src : ''} {...imgProps} />
+    );
+  },
+}));
+
+beforeAll(() => {
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+  if (!Element.prototype.scrollIntoView) {
+    Element.prototype.scrollIntoView = () => {};
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  pushMock.mockReset();
+  vi.restoreAllMocks();
+});
+
+
+describe('UI craft & accessibility fixes', () => {
+  it('QuickSearchBar blocks a hotel search until both stay dates are picked', async () => {
+    // Range restarts and stepper announcements now live in the shared pickers
+    // (covered by src/components/pickers/__tests__); this guards the form wiring.
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        onchange: null,
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <QuickSearchBar
+            cities={[{ _id: 'cairo', name: 'Cairo', countryCode: 'EG' }]}
+            countries={[{ _id: 'EG', name: 'Egypt', currency: 'EGP' }]}
+            defaultCheckIn=""
+            defaultCheckOut=""
+          />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    const hotelsTab = screen.getByRole('tab', { name: 'Hotels' });
+    fireEvent.mouseDown(hotelsTab, { button: 0 });
+    fireEvent.click(hotelsTab);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Find stays' }));
+    expect(pushMock).not.toHaveBeenCalled();
+    expect(await screen.findByText('Select both check-in and check-out dates.')).toBeInTheDocument();
+  });
+
+  it('KiboDropzone exposes button semantics and appends subsequent file drops up to maxFiles', async () => {
+    const onFilesAccepted = vi.fn();
+    const { container } = render(
+      <KiboDropzone label="Upload property photos" maxFiles={3} onFilesAccepted={onFilesAccepted} />,
+    );
+
+    // Named by its visible content (label, then helper) so the name contains the visible text (WCAG 2.5.3).
+    const dropButton = screen.getByRole('button', { name: /^Upload property photos\b/ });
+    expect(dropButton).toBeInTheDocument();
+    // The file input sits outside the button: no nested interactive content.
+    expect(dropButton.querySelector('input[type="file"]')).toBeNull();
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const first = new File(['aaa'], 'lobby.png', { type: 'image/png', lastModified: 1 });
+    const second = new File(['bbb'], 'suite.jpg', { type: 'image/jpeg', lastModified: 2 });
+
+    fireEvent.change(fileInput, { target: { files: [first] } });
+    await waitFor(() => expect(onFilesAccepted).toHaveBeenLastCalledWith([first]));
+
+    fireEvent.change(fileInput, { target: { files: [second] } });
+    await waitFor(() => expect(onFilesAccepted).toHaveBeenLastCalledWith([first, second]));
+  });
+
+  it('KiboTagsInput associates external labels via forwarded id', () => {
+    render(
+      <div>
+        <label htmlFor="story-tags-input">Story tags</label>
+        <KiboTagsInput id="story-tags-input" value={['cairo']} onChange={vi.fn()} />
+      </div>,
+    );
+
+    const input = screen.getByLabelText('Story tags');
+    expect(input).toHaveAttribute('id', 'story-tags-input');
+  });
+
+  it('KiboImageZoom provides DialogDescription, aria-current thumbnail, and aria-live counter', async () => {
+    render(
+      <KiboImageZoom
+        src="/uploads/room-1.jpg"
+        alt="Courtyard suite"
+        images={[
+          { src: '/uploads/room-1.jpg', alt: 'Courtyard suite' },
+          { src: '/uploads/room-2.jpg', alt: 'Terrace view' },
+        ]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect image: Courtyard suite' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveAccessibleDescription(/Full-size preview of Courtyard suite/);
+
+    const counter = screen.getByText('1 / 2');
+    expect(counter).toHaveAttribute('aria-live', 'polite');
+
+    const thumb1 = screen.getByRole('button', { name: 'View image 1: Courtyard suite' });
+    const thumb2 = screen.getByRole('button', { name: 'View image 2: Terrace view' });
+    expect(thumb1).toHaveAttribute('aria-current', 'true');
+    expect(thumb2).not.toHaveAttribute('aria-current');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+    expect(screen.getByText('2 / 2')).toBeInTheDocument();
+    expect(thumb2).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('Alert assigns role="alert" only to destructive alerts by default', () => {
+    render(
+      <div>
+        <Alert variant="warning">
+          <AlertTitle>Notice</AlertTitle>
+          <AlertDescription>Passive warning</AlertDescription>
+        </Alert>
+        <Alert variant="destructive">
+          <AlertTitle>Error</AlertTitle>
+          <AlertDescription>Blocking error</AlertDescription>
+        </Alert>
+      </div>,
+    );
+
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent('Blocking error');
+  });
+
+  it('FormErrorSummary renders and moves focus only after failed multi-error submit', () => {
+    const errors = [
+      { fieldId: 'f-name', label: 'Full name' },
+      { fieldId: 'f-email', label: 'Email' },
+    ];
+    const { rerender } = render(<FormErrorSummary errors={errors} submitCount={0} />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    rerender(<FormErrorSummary errors={errors} submitCount={1} />);
+    const summary = screen.getByRole('alert');
+    expect(summary).toHaveFocus();
+    expect(screen.getByRole('link', { name: 'Review Full name' })).toHaveAttribute('href', '#f-name');
+    expect(screen.getByRole('link', { name: 'Review Email' })).toHaveAttribute('href', '#f-email');
+  });
+});

@@ -1,7 +1,6 @@
 import {
   assertChronology,
   assertDistinctAirports,
-  assertUniqueCabinClasses,
   durationMinutes,
   DEPARTURE_GUARD_MS,
 } from '../../src/modules/flights/flight-validation';
@@ -38,12 +37,5 @@ describe('Flight validation (FLT-03, FLT-04)', () => {
   it('reports duration as whole minutes', () => {
     expect(durationMinutes(departure, arrival)).toBe(660);
     expect(durationMinutes(departure, new Date(departure.getTime() + 90_000))).toBe(2);
-  });
-
-  it('accepts each fixed cabin class once and nothing else', () => {
-    expect(() => assertUniqueCabinClasses(['economy', 'premium_economy', 'business', 'first'])).not.toThrow();
-    expect(() => assertUniqueCabinClasses(['economy', 'economy'])).toThrow(/already defined/);
-    expect(() => assertUniqueCabinClasses(['business', 'premium_economy'])).not.toThrow();
-    expect(() => assertUniqueCabinClasses(['luxury' as never])).toThrow(/Unknown cabin class/);
   });
 });

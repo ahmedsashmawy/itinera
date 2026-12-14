@@ -18,7 +18,7 @@ import type { ItineraryDay, TransportCost, Visibility } from '../itinerary.types
 const ActivitySchema = new MongooseSchema(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
-    description: { type: String, required: true, trim: true, maxlength: 2000 },
+    description: { type: String, required: false, default: '', trim: true, maxlength: 2000 },
     time: { type: String }, // HH:mm, validated in the DTO
     costMinor: { type: Number, min: 0 },
     currency: { type: String },

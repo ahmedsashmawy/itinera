@@ -74,6 +74,18 @@ export class UpdatePostDto extends PartialType(OmitType(CreatePostDto, ['itinera
   itineraryId?: string | null;
 }
 
+/** BLG-13: attach or detach an itinerary on a post (null detaches). */
+export class AttachItineraryDto {
+  @ApiProperty({
+    example: '66f1c0a1b2c3d4e5f6071830',
+    nullable: true,
+    description: 'Own or public itinerary id, or null to detach.',
+  })
+  @ValidateIf((_object, value) => value !== null)
+  @IsMongoId()
+  itineraryId!: string | null;
+}
+
 export class CreateCommentDto {
   @ApiProperty({ example: 'I would add the Philosopher’s Path at dawn.', maxLength: MAX_COMMENT_LENGTH })
   @Transform(trimString)

@@ -5,6 +5,7 @@ import { Connection, Types } from 'mongoose';
 import { AppError } from '../../common/errors/app-error';
 import { buildMeta, PAGE_SIZE } from '../../common/pagination/pagination';
 import { TimezoneService } from '../../common/timezone/timezone.service';
+import { DEPARTURE_GUARD_MS } from './flight-validation';
 import type { CabinClass } from './flight-vocabulary';
 import type { SearchFlightsQueryDto } from './dto/search-flights.dto';
 
@@ -168,7 +169,7 @@ export class FlightSearchService {
       arrivalTimeZone: departureAirport.timeZone,
       seatsRequired,
       query,
-      page: 1,
+      page: query.returnPage ?? 1,
     });
 
     return { ...outbound, returnData: inbound.data, returnMeta: inbound.meta };
@@ -195,6 +196,11 @@ export class FlightSearchService {
         { field: 'adults', issue: 'must be at least 1 when infants > 0' },
       ]);
     }
+    if (typed && (query.infants ?? 0) > (query.adults ?? 0)) {
+      throw new AppError('VALIDATION_FAILED', 'Infants cannot outnumber adults.', [
+        { field: 'infants', issue: 'must be at most the number of adults' },
+      ]);
+    }
     if (!Number.isInteger(seats) || seats < 1) {
       throw new AppError('VALIDATION_FAILED', 'A search needs at least one seat-taking passenger.', [
         { field: 'passengers', issue: 'must be at least 1, or adults + children must be at least 1' },
@@ -214,6 +220,12 @@ export class FlightSearchService {
     page: number;
   }): Promise<SearchLegPage> {
     const range = this.timezone.toUtcRange(input.localDate, input.timeZone);
+    const earliestDeparture = new Date(
+      Math.max(range.start.getTime(), Date.now() + DEPARTURE_GUARD_MS),
+    );
+    if (earliestDeparture.getTime() >= range.end.getTime()) {
+      return { data: [], meta: buildMeta(0, this.normalisePage(input.page)) };
+    }
 
     // FLT-11: only scheduled flights of active airlines.
     const activeAirlines = await this.connection
@@ -258,7 +270,7 @@ export class FlightSearchService {
             departureAirportId: input.departureAirportId,
             arrivalAirportId: input.arrivalAirportId,
             status: 'scheduled',
-            departureUtc: { $gte: range.start, $lt: range.end },
+            departureUtc: { $gte: earliestDeparture, $lt: range.end },
             airlineId: { $in: activeAirlines.map((airline) => airline._id) },
           },
         },

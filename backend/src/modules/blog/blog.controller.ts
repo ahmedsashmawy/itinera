@@ -30,7 +30,13 @@ import { PageQueryDto } from '../../common/pagination/pagination';
 import { MediaUpload } from '../media/media.module';
 import { BlogService } from './blog.service';
 import type { PostSummaryView } from './blog.service';
-import { CreateCommentDto, CreatePostDto, PostListQueryDto, UpdatePostDto } from './dto/post.dto';
+import {
+  AttachItineraryDto,
+  CreateCommentDto,
+  CreatePostDto,
+  PostListQueryDto,
+  UpdatePostDto,
+} from './dto/post.dto';
 import type { UploadedFileLike } from './ports/media.port';
 
 const POST_EXAMPLE: PostSummaryView = {
@@ -43,6 +49,7 @@ const POST_EXAMPLE: PostSummaryView = {
   likeCount: 4,
   commentCount: 2,
   score: 6,
+  isHidden: false,
   author: { id: '66f1c0a1b2c3d4e5f6071801', name: 'Omar Abd El Hady' },
   createdAt: new Date('2026-11-19T09:00:00.000Z'),
   updatedAt: new Date('2026-11-19T09:00:00.000Z'),
@@ -101,6 +108,39 @@ export class BlogController {
     return this.blog.getPublic(id, auth);
   }
 
+  @Get(':id/comments')
+  @OptionalAuth()
+  @ApiOperation({
+    summary: 'BLG-05, GEN-05: read one page of a post’s comments, oldest first',
+    description:
+      'Public for a published, visible post; a draft or hidden post is readable by its author and an admin. Hidden comments stay visible only to their own author and admins.',
+  })
+  @ApiOkResponse({
+    description: 'At most ten comments, oldest first, with the shared page meta.',
+    schema: {
+      example: {
+        data: [
+          {
+            id: '66f1c0a1b2c3d4e5f6071850',
+            body: 'I would add the Philosopher’s Path at dawn.',
+            author: { id: '66f1c0a1b2c3d4e5f6071801', name: 'Omar Abd El Hady' },
+            createdAt: '2026-11-19T10:00:00.000Z',
+            updatedAt: '2026-11-19T10:00:00.000Z',
+          },
+        ],
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      },
+    },
+  })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (absent, a draft or hidden post for other viewers, or a deactivated author)' })
+  listComments(
+    @Param('id') id: string,
+    @Query() query: PageQueryDto,
+    @CurrentAuth() auth: AuthContext | undefined,
+  ) {
+    return this.blog.listComments(id, query.page, auth);
+  }
+
   @Patch(':id')
   @ApiCookieAuth('access')
   @ApiOperation({ summary: 'BLG-04, BLG-08: edit your own post, including its tags and status' })
@@ -109,6 +149,29 @@ export class BlogController {
   @ApiNotFoundResponse({ description: 'NOT_FOUND (absent or not yours)' })
   update(@Param('id') id: string, @Body() dto: UpdatePostDto, @CurrentAuth() auth: AuthContext) {
     return this.blog.update(auth.userId, id, dto);
+  }
+
+  @Patch(':id/itinerary')
+  @ApiCookieAuth('access')
+  @ApiOperation({ summary: 'BLG-13: attach or detach an itinerary on your own post' })
+  @ApiOkResponse({
+    description: 'The updated post with itineraryId attached or null.',
+    schema: {
+      example: {
+        id: '66f1c0a1b2c3d4e5f6071820',
+        title: 'Three days in Kyoto',
+        itineraryId: '66f1c0a1b2c3d4e5f6071830',
+      },
+    },
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND (post or linkable itinerary not found)' })
+  attachItinerary(
+    @Param('id') id: string,
+    @Body() dto: AttachItineraryDto,
+    @CurrentAuth() auth: AuthContext,
+  ) {
+    return this.blog.attachItinerary(auth.userId, id, dto.itineraryId);
   }
 
   @Delete(':id')

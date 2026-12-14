@@ -40,8 +40,9 @@ describe('Swagger audit (P6 hotel booking lane)', () => {
     await harness?.close();
   });
 
-  it('the contract table lists the 12 hotel booking routes the plan assigns to P6 (HTL-26 optional)', () => {
-    expect(rows).toHaveLength(12);
+  // 12 planned P6 routes + the GET /api/hotel-bookings/:id/review read (HTL-23/24).
+  it('the contract table lists the 13 hotel booking routes the plan assigns to P6 (HTL-26 optional)', () => {
+    expect(rows).toHaveLength(13);
   });
 
   it.each(rows.map((row) => [`${row.method} ${row.path}`, row] as const))(

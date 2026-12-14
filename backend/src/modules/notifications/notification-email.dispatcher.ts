@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
@@ -9,6 +9,7 @@ import { Env } from '../../config/env';
 import { Notification } from '../../database/schemas/notification.schema';
 import { MailService } from '../mail/mail.service';
 import { renderNotificationEmail } from './notification-email';
+import { NotificationWriter } from './notification-writer.service';
 
 export interface MailDrainResult {
   sent: number;
@@ -32,8 +33,9 @@ interface Recipient {
  * for an hour. A missing or deactivated recipient is skipped and never retried.
  */
 @Injectable()
-export class NotificationEmailDispatcher {
+export class NotificationEmailDispatcher implements OnModuleInit {
   private readonly logger = new Logger(NotificationEmailDispatcher.name);
+  private immediateRun: Promise<void> | null = null;
 
   constructor(
     @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
@@ -41,7 +43,24 @@ export class NotificationEmailDispatcher {
     private readonly mail: MailService,
     private readonly leases: JobLeaseService,
     private readonly config: ConfigService<Env>,
+    private readonly writer: NotificationWriter,
   ) {}
+
+  onModuleInit(): void {
+    this.writer.registerHook(() => {
+      if (this.immediateRun) return;
+      this.immediateRun = this.drain()
+        .then(() => undefined)
+        .catch((error: unknown) => {
+          this.logger.warn(
+            `Notification immediate mail failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        })
+        .finally(() => {
+          this.immediateRun = null;
+        });
+    });
+  }
 
   @Cron(CronExpression.EVERY_5_MINUTES, { name: 'notification-mail' })
   async scheduled(): Promise<void> {
@@ -58,10 +77,10 @@ export class NotificationEmailDispatcher {
   /** Public so e2e can run one pass with the scheduler off and assert the outbox state. */
   async drain(limit = 50): Promise<MailDrainResult> {
     const since = new Date(Date.now() - RETRY_WINDOW_MS);
+    const platformCurrency = (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
     const rows = await this.notifications
       .find({
-        createdAt: { $gte: since },
-        $or: [{ emailStatus: 'pending' }, { emailStatus: 'failed' }],
+        $or: [{ emailStatus: 'pending' }, { emailStatus: 'failed', createdAt: { $gte: since } }],
       })
       .sort({ createdAt: 1 })
       .limit(limit)
@@ -69,15 +88,21 @@ export class NotificationEmailDispatcher {
       .exec();
 
     const result: MailDrainResult = { sent: 0, failed: 0, skipped: 0 };
+    const recipients = await this.recipients(rows.map((row) => row.userId));
 
     for (const row of rows) {
-      const recipient = await this.recipient(row.userId);
+      const recipient = recipients.get(String(row.userId));
       if (!recipient?.email || recipient.status === 'deactivated') {
         await this.mark(row._id, 'skipped');
         result.skipped += 1;
         continue;
       }
-      const body = renderNotificationEmail(row.type, row.payload ?? {}, recipient.name ?? 'there');
+      const body = renderNotificationEmail(
+        row.type,
+        row.payload ?? {},
+        recipient.name ?? 'there',
+        platformCurrency,
+      );
       try {
         await this.mail.send({ to: recipient.email, ...body });
         await this.mark(row._id, 'sent');
@@ -97,10 +122,24 @@ export class NotificationEmailDispatcher {
     await this.notifications.updateOne({ _id: id }, { $set: { emailStatus } }).exec();
   }
 
-  private async recipient(userId: Types.ObjectId): Promise<Recipient | null> {
-    const user = await this.connection
+  /** One users.find({_id: {$in: ...}}) per drain instead of a lookup per row. */
+  private async recipients(userIds: Types.ObjectId[]): Promise<Map<string, Recipient>> {
+    const ids = [...new Set(userIds.map((id) => id.toString()))].map(
+      (id) => new Types.ObjectId(id),
+    );
+    if (ids.length === 0) return new Map<string, Recipient>();
+    const users = await this.connection
       .collection('users')
-      .findOne<Recipient>({ _id: userId }, { projection: { name: 1, email: 1, status: 1 } });
-    return user ? { name: user.name, email: user.email, status: user.status } : null;
+      .find<Recipient & { _id: Types.ObjectId }>(
+        { _id: { $in: ids } },
+        { projection: { name: 1, email: 1, status: 1 } },
+      )
+      .toArray();
+    return new Map(
+      users.map((user) => [
+        String(user._id),
+        { name: user.name, email: user.email, status: user.status },
+      ]),
+    );
   }
 }

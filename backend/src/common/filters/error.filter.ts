@@ -1,4 +1,11 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import type { Request } from 'express';
 import { AppError } from '../errors/app-error';
@@ -35,6 +42,19 @@ export class ErrorFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const request = ctx.getRequest<Request>();
     const path = extractRequestPath(request);
+
+    if (exception instanceof ServiceUnavailableException) {
+      const response = exception.getResponse();
+      httpAdapter.reply(
+        ctx.getResponse(),
+        typeof response === 'object' && response !== null
+          ? response
+          : { statusCode: 503, error: 'SERVICE_UNAVAILABLE', message: String(response), path },
+        503,
+      );
+      return;
+    }
+
     const body = this.toBody(exception, path);
 
     if (body.statusCode >= 500) {

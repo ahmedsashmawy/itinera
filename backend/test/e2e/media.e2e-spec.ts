@@ -160,4 +160,22 @@ describe('Media (P2: GEN-08)', () => {
     expect(existsSync(file)).toBe(false);
     expect(await media.urlsFor('hotel', ownerId)).toEqual([]);
   });
+
+  it('falls back to MongoDB media_blobs when the local disk file is missing and removes it on delete', async () => {
+    const ownerId = new Types.ObjectId().toString();
+    const stored = (await upload('hotel', ownerId, jpeg).expect(201)).body as StoredMedia;
+    const file = resolve(uploadRoot, 'hotel', ownerId, stored.url.split('/').pop() as string);
+    rmSync(file, { force: true });
+    expect(existsSync(file)).toBe(false);
+
+    const uploadPath = new URL(stored.url).pathname;
+    const served = await request(harness.app.getHttpServer()).get(uploadPath).expect(200);
+    expect(served.headers['content-type']).toContain('image/jpeg');
+    expect(Buffer.from(served.body)).toEqual(jpeg);
+
+    await request(harness.app.getHttpServer())
+      .delete(`/api/test-media/hotel/${ownerId}/${stored._id}`)
+      .expect(200);
+    await request(harness.app.getHttpServer()).get(uploadPath).expect(404);
+  });
 });

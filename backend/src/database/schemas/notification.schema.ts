@@ -22,6 +22,7 @@ export const NOTIFICATION_PAYLOAD_KEYS = [
   'status',
   'amountMinor',
   'effectiveDate',
+  'currency',
 ] as const;
 
 export interface NotificationPayload {
@@ -31,11 +32,12 @@ export interface NotificationPayload {
   status?: string;
   amountMinor?: number;
   effectiveDate?: string;
+  currency?: string;
 }
 
 /**
  * notifications - docs/design/data-model.md section 26 and docs/design/modules.md 8.
- * The six types and five payload keys are fixed; a seventh is a change to that file.
+ * The six types and seven payload keys are fixed; an eighth is a change to that file.
  */
 @Schema({ collection: 'notifications' })
 export class Notification {
@@ -62,3 +64,4 @@ export type NotificationDocument = HydratedDocument<Notification>;
 
 export const NotificationSchema = SchemaFactory.createForClass(Notification);
 NotificationSchema.index({ userId: 1, readAt: 1, createdAt: 1 });
+NotificationSchema.index({ emailStatus: 1, createdAt: 1 });

@@ -1,27 +1,25 @@
 import type { BookingStatus } from '../common/enums/booking-status';
 import type { TimezoneService } from '../common/timezone/timezone.service';
 import { STATUSES_BY_GROUP, type BookingGroup } from './hotel-booking.constants';
-import { HotelFailure } from './hotel-failure';
-
-const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** The hotel facts the check-out moment depends on. */
 export interface HotelClock {
   /** IANA zone, e.g. 'Africa/Cairo' (`data-model.md` 10). */
   timeZone: string;
   /**
-   * 'HH:mm' from HTL-09. Pass the booking's `policySnapshot.checkOutTime` when it
-   * has one, so a later policy edit does not move an existing stay's check-out.
+   * 'HH:mm' from HTL-09, kept for callers that display it. Completion (HTL-23)
+   * is date-based and does not read it.
    */
   checkOutTime?: string;
 }
 
 /**
- * HTL-23: check-out has passed in the hotel's zone. With a check-out time the
- * moment is that time on the check-out date; without one it is the start of
- * the following day (CLAUDE.md open question 3, default until the team decides).
- * The hotel's wall clock comes from GEN-06's TimezoneService; comparing local
- * 'YYYY-MM-DDTHH:mm' strings needs no conversion back to UTC.
+ * HTL-23: "A Confirmed reservation becomes Completed once its check-out date
+ * has passed." The date has passed when the hotel's local calendar date is
+ * after it, i.e. from 00:00 on the following day in the hotel's zone. The
+ * check-out time (HTL-09) is display and policy information only and does not
+ * move completion earlier. The hotel's wall clock comes from GEN-06's
+ * TimezoneService.
  */
 export function hasCheckOutPassed(
   checkOut: string,
@@ -29,14 +27,7 @@ export function hasCheckOutPassed(
   now: Date,
   timezone: TimezoneService,
 ): boolean {
-  if (clock.checkOutTime === undefined) {
-    return timezone.dateInZone(now, clock.timeZone) > checkOut;
-  }
-  if (!HH_MM.test(clock.checkOutTime)) {
-    throw HotelFailure.validation('checkOutTime', 'must be HH:mm');
-  }
-  const localMinute = timezone.format(now, clock.timeZone).slice(0, 16);
-  return localMinute >= `${checkOut}T${clock.checkOutTime}`;
+  return timezone.dateInZone(now, clock.timeZone) > checkOut;
 }
 
 /** HTL-23: the completion job's predicate, and the lazy check before a review. */

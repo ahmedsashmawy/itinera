@@ -8,6 +8,9 @@ export const AUDIT_ACTIONS = [
   'moderator_created',
   'admin_password_reset',
   'report_decided',
+  'content_hidden',
+  'account_reactivated',
+  'provider_reactivated',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -15,7 +18,7 @@ export type AuditMetadata = Record<string, string | number | boolean | null>;
 
 /**
  * audit_logs - docs/design/data-model.md section 27 and docs/design/modules.md 8.
- * Append-only. The six actions are fixed; metadata never carries a secret.
+ * Append-only. The nine actions are fixed; metadata never carries a secret.
  */
 @Schema({ collection: 'audit_logs' })
 export class AuditLog {

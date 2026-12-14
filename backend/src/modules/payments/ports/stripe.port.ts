@@ -1,4 +1,4 @@
-import { BookingType, PaymentStatus } from '../../../database/schemas/payment.schema';
+import { BookingType, PaymentPurpose, PaymentStatus } from '../../../database/schemas/payment.schema';
 
 /**
  * Stripe is reached through this seam for one reason: the e2e suite must not
@@ -55,6 +55,8 @@ export interface CreateIntentInput {
   bookingType: BookingType;
   bookingId: string;
   userId: string;
+  purpose?: PaymentPurpose;
+  idempotencyKey?: string;
 }
 
 export interface StripePort {

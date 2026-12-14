@@ -18,7 +18,10 @@ import type {
   PassengerCounts,
 } from './booking.types';
 import type { CompleteFlightBookingDto, PassengerDto } from './dto/complete-flight-booking.dto';
-import type { ListFlightBookingsQueryDto } from './dto/flight-booking-actions.dto';
+import type {
+  ChangeFlightBookingDto,
+  ListFlightBookingsQueryDto,
+} from './dto/flight-booking-actions.dto';
 import type { HoldFlightBookingDto } from './dto/hold-flight-booking.dto';
 import {
   HOLD_MS,
@@ -28,7 +31,7 @@ import {
   type CabinClass,
   type PassengerType,
 } from './flight-vocabulary';
-import { FlightInventoryService } from './inventory/flight-inventory.service';
+import { type ChangeTargetLine, FlightInventoryService } from './inventory/flight-inventory.service';
 import { computeRefund } from './pricing/cancellation-policy';
 import {
   assertPassengerTypeMatchesAge,
@@ -100,6 +103,12 @@ interface AirportRow {
   countryCode: string;
   timeZone: string;
 }
+
+/**
+ * FLT-22 sweep: how long past `holdExpiresAt` a booking waits for Stripe to
+ * accept the intent cancellation before its seats are released anyway.
+ */
+const INTENT_CANCEL_GRACE_MS = 15 * 60 * 1000;
 
 /** A lean read from `flight_bookings`; `_id` is the document id Mongoose adds. */
 type FlightBookingRecord = FlightBookingModel & { _id: Types.ObjectId };
@@ -173,6 +182,7 @@ export class FlightBookingsService {
    * second line leaves nothing behind (`PLAN.md` 8.1b).
    */
   async hold(dto: HoldFlightBookingDto, userId: string): Promise<HoldResult> {
+    await this.assertEmailVerified(userId);
     const counts: PassengerCounts = {
       adults: dto.passengerCounts.adults,
       children: dto.passengerCounts.children,
@@ -259,6 +269,7 @@ export class FlightBookingsService {
    * before payment. It creates no intent and stores no acceptance.
    */
   async complete(dto: CompleteFlightBookingDto, userId: string) {
+    await this.assertEmailVerified(userId);
     const booking = await this.findOwned(dto.bookingId, userId);
     // PAY-01/PAY-02 store `paymentId` once an intent exists; the total the
     // intent holds must not move after that, so the passenger edit closes here.
@@ -389,7 +400,10 @@ export class FlightBookingsService {
     if (booking.cancellation) {
       const refund = booking.cancellation.refundId
         ? await this.refunds.findOne({ _id: booking.cancellation.refundId })
-        : await this.refunds.findOne({ bookingId: booking._id });
+        : await this.refunds.findOne({
+            bookingId: booking._id,
+            reason: { $not: /^(flight_change_|booking_expired)/ },
+          });
       const refundMinor = Math.max(0, booking.totalMinor - booking.cancellation.feeMinor);
       summary.cancellation = {
         feeMinor: booking.cancellation.feeMinor,
@@ -409,13 +423,26 @@ export class FlightBookingsService {
    * records the cancellation + pending refund row. Stripe runs post-commit.
    */
   async cancel(bookingId: string, userId: string, confirm: boolean) {
-    const booking = await this.findOwned(bookingId, userId);
+    let booking = await this.findOwned(bookingId, userId);
     // `api-conventions.md` 9: only a Confirmed booking cancels; any other status
     // is a failed transition, not an authorisation failure.
     if (booking.status !== 'confirmed') {
       throw new AppError('VERSION_CONFLICT', 'That booking is not confirmed.', [
         { currentStatus: booking.status },
       ]);
+    }
+    const checkNow = new Date();
+    if (booking.changePending) {
+      if (booking.changePending.expiresAt.getTime() <= checkNow.getTime()) {
+        await this.expireOneChangePending(booking._id, checkNow);
+        booking = await this.findOwned(bookingId, userId);
+      } else {
+        throw new AppError(
+          'VERSION_CONFLICT',
+          'Finish or wait for the pending flight change to expire before cancelling.',
+          [{ bookingId: String(booking._id) }],
+        );
+      }
     }
 
     const tiers = await this.cancellationTiersFor(booking);
@@ -444,6 +471,7 @@ export class FlightBookingsService {
       const txCalculation = computeRefund(booking.totalMinor, tiers, liveDeparture, cancelNow);
 
       let refundId: Types.ObjectId | undefined;
+      let refundIds: Types.ObjectId[] = [];
       if (txCalculation.refundMinor > 0) {
         const payment = booking.paymentId
           ? await this.payments.findOne({ _id: booking.paymentId, status: 'succeeded' }, { session })
@@ -452,25 +480,25 @@ export class FlightBookingsService {
               { session },
             );
         if (payment) {
-          refundId = (
-            await this.refundsService.createForCancellation(
-              {
-                bookingType: 'flight',
-                bookingId: booking._id,
-                paymentId: payment._id,
-                amountMinor: txCalculation.refundMinor,
-                reason: 'user_cancelled',
-              },
-              session,
-            )
-          ).refundId;
+          const created = await this.refundsService.createForCancellation(
+            {
+              bookingType: 'flight',
+              bookingId: booking._id,
+              paymentId: payment._id,
+              amountMinor: txCalculation.refundMinor,
+              reason: 'user_cancelled',
+            },
+            session,
+          );
+          refundId = created.refundId;
+          refundIds = created.refundIds;
         } else if (process.env.NODE_ENV !== 'test') {
           throw new AppError('NOT_FOUND', 'No successful payment to refund.');
         }
       }
 
       const moved = await this.bookings.updateOne(
-        { _id: booking._id, status: 'confirmed' },
+        { _id: booking._id, status: 'confirmed', changePending: null },
         {
           $set: {
             status: 'cancelled',
@@ -490,7 +518,7 @@ export class FlightBookingsService {
         ]);
       }
       await this.inventory.release(booking._id, session);
-      return { calculation: txCalculation, refundId };
+      return { calculation: txCalculation, refundId, refundIds };
     });
 
     await this.notifications
@@ -509,9 +537,9 @@ export class FlightBookingsService {
       );
 
     let refundStatus: string | undefined;
-    if (committed.refundId) {
+    if (committed.refundIds.length > 0) {
       try {
-        refundStatus = await this.refundsService.issueRecorded(committed.refundId);
+        refundStatus = await this.refundsService.issueRecordedAll(committed.refundIds);
       } catch (error) {
         refundStatus = 'failed';
         this.logger.error(
@@ -531,21 +559,492 @@ export class FlightBookingsService {
     };
   }
 
+  /**
+   * FLT-27: change a Confirmed booking's flight(s) on the same route and cabin
+   * class. Delta === 0 swaps in one transaction; delta < 0 swaps and refunds;
+   * delta > 0 holds target seats and awaits fare_difference Stripe settlement.
+   */
+  async changeFlight(bookingId: string, dto: ChangeFlightBookingDto, userId: string) {
+    let booking = await this.findOwned(bookingId, userId);
+    const checkNow = new Date();
+    if (booking.changePending && booking.changePending.expiresAt.getTime() <= checkNow.getTime()) {
+      await this.expireOneChangePending(booking._id, checkNow);
+      booking = await this.findOwned(bookingId, userId);
+    }
+
+    const txResult = await this.transactions.run(async (session: ClientSession) => {
+      const liveBooking = await this.bookings
+        .findOne({ _id: booking._id, userId: booking.userId })
+        .session(session)
+        .lean<FlightBookingRecord>()
+        .exec();
+      if (!liveBooking) {
+        throw new AppError('NOT_FOUND', 'Booking not found.', [{ bookingId }]);
+      }
+      if (liveBooking.status !== 'confirmed') {
+        throw new AppError('VERSION_CONFLICT', 'Only confirmed bookings can be changed.', [
+          { currentStatus: liveBooking.status },
+        ]);
+      }
+      if (liveBooking.changePending) {
+        throw new AppError(
+          'VERSION_CONFLICT',
+          'A flight change is already in progress for that booking.',
+          [{ bookingId }],
+        );
+      }
+      if (dto.segments.length !== liveBooking.segments.length) {
+        throw new AppError(
+          'VALIDATION_FAILED',
+          `Expected ${liveBooking.segments.length} segment(s) to match the booking.`,
+          [{ field: 'segments', issue: `must contain ${liveBooking.segments.length} segment(s)` }],
+        );
+      }
+
+      const now = new Date();
+      const oldFlights: FlightRow[] = [];
+      for (const existingSegment of liveBooking.segments) {
+        const oldFlight = await this.flights.findOne({ _id: existingSegment.flightId }, { session });
+        if (!oldFlight || oldFlight.status !== 'scheduled') {
+          throw new AppError('FLIGHT_NOT_BOOKABLE', 'That flight is no longer scheduled.', [
+            { flightId: String(existingSegment.flightId) },
+          ]);
+        }
+        if (oldFlight.departureUtc.getTime() <= now.getTime()) {
+          throw new AppError('VERSION_CONFLICT', 'Cannot change a flight after departure.', [
+            { flightId: String(existingSegment.flightId) },
+          ]);
+        }
+        oldFlights.push(oldFlight);
+      }
+
+      const targetSnapshots: Array<{ segment: FlightBookingSegment; context: SegmentContext }> = [];
+      for (let index = 0; index < dto.segments.length; index += 1) {
+        const requested = dto.segments[index];
+        const snapped = await this.snapshotSegment(requested.flightId, requested.cabinId, session);
+        const oldSegment = liveBooking.segments[index];
+        const oldFlight = oldFlights[index];
+
+        if (
+          snapped.context.flight.departureAirportId !== oldFlight.departureAirportId ||
+          snapped.context.flight.arrivalAirportId !== oldFlight.arrivalAirportId
+        ) {
+          throw new AppError('VALIDATION_FAILED', 'Changed flight must stay on the same route.', [
+            {
+              field: `segments.${index}`,
+              issue: 'departure and arrival airports must match the booked segment',
+            },
+          ]);
+        }
+        if (snapped.segment.cabinClass !== oldSegment.cabinClass) {
+          throw new AppError('VALIDATION_FAILED', 'Changed flight must stay in the same cabin class.', [
+            {
+              field: `segments.${index}.cabinId`,
+              issue: `cabinClass must be ${oldSegment.cabinClass}`,
+            },
+          ]);
+        }
+        targetSnapshots.push(snapped);
+      }
+
+      if (targetSnapshots.length === 2) {
+        assertRoundTripSegments(targetSnapshots[0].context.flight, targetSnapshots[1].context.flight);
+      }
+
+      const changedIndices: number[] = [];
+      const newSegments: FlightBookingSegment[] = [];
+      for (let index = 0; index < liveBooking.segments.length; index += 1) {
+        const oldSegment = liveBooking.segments[index];
+        const snapped = targetSnapshots[index].segment;
+        const isChanged =
+          !snapped.flightId.equals(oldSegment.flightId) ||
+          !snapped.cabinId.equals(oldSegment.cabinId);
+        if (isChanged) {
+          changedIndices.push(index);
+          newSegments.push(snapped);
+        } else {
+          // Preserve snapshotted pricing and baggage on an unchanged return/outbound leg.
+          newSegments.push(oldSegment);
+        }
+      }
+
+      if (changedIndices.length === 0) {
+        throw new AppError('VALIDATION_FAILED', 'Select at least one different flight to change to.', [
+          { field: 'segments', issue: 'at least one segment must differ from the current booking' },
+        ]);
+      }
+
+      const seatCount = expandCounts(liveBooking.passengerCounts).filter((type) => type !== 'infant').length;
+      const fareRequests: PassengerFareRequest[] =
+        liveBooking.passengers.length > 0
+          ? liveBooking.passengers.map((passenger) => ({
+              passengerType: passenger.passengerType,
+              extraBags: (passenger.extraBags ?? []).map((bag) => ({ weightKg: bag.weightKg })),
+            }))
+          : expandCounts(liveBooking.passengerCounts).map((passengerType) => ({ passengerType }));
+
+      const newLegs = newSegments.map((segment) => ({
+        priceMinor: segment.priceMinor,
+        baggage: segment.baggage,
+      }));
+      const newTotalMinor = bookingTotalMinor(newLegs, fareRequests);
+      const deltaMinor = newTotalMinor - liveBooking.totalMinor;
+
+      const targets: ChangeTargetLine[] = changedIndices.map((segmentIndex) => ({
+        segmentIndex,
+        targetFlightId: newSegments[segmentIndex].flightId,
+        targetCabinId: newSegments[segmentIndex].cabinId,
+        count: seatCount,
+      }));
+      const oldChangedLines = changedIndices.map((segmentIndex) => ({
+        flightId: liveBooking.segments[segmentIndex].flightId,
+        cabinId: liveBooking.segments[segmentIndex].cabinId,
+        count: seatCount,
+      }));
+      const newHeldSeats = newSegments.map((segment) => ({
+        flightId: segment.flightId,
+        cabinId: segment.cabinId,
+        count: seatCount,
+      }));
+      const historySegments = changedIndices.map((segmentIndex) => ({
+        segmentIndex,
+        from: liveBooking.segments[segmentIndex],
+        to: newSegments[segmentIndex],
+      }));
+      const changeId = new Types.ObjectId().toHexString();
+
+      const flightsById = new Map<string, FlightRow>();
+      const airlineNames = new Map<string, string>();
+      for (let index = 0; index < targetSnapshots.length; index += 1) {
+        const entry = targetSnapshots[index];
+        if (changedIndices.includes(index)) {
+          flightsById.set(String(entry.context.flight._id), entry.context.flight);
+          airlineNames.set(String(entry.context.airline._id), entry.context.airline.name);
+        } else {
+          flightsById.set(String(oldFlights[index]._id), oldFlights[index]);
+          airlineNames.set(String(entry.context.airline._id), entry.context.airline.name);
+        }
+      }
+
+      const firstSegmentCabinId = newSegments[0]?.cabinId ? String(newSegments[0].cabinId) : undefined;
+      const rebuildPassengers = (
+        remainingSeats: Map<number, Record<string, string>>,
+      ): FlightBookingPassenger[] =>
+        liveBooking.passengers.map((passenger, index) => {
+          const bags = (passenger.extraBags ?? []).map((bag) => ({ weightKg: bag.weightKg }));
+          const feeMinor = newSegments.reduce(
+            (total, segment) => total + extraBagFeeMinor(bags, segment.baggage as BaggageTerms),
+            0,
+          );
+          const seatAssignments = remainingSeats.get(index);
+          const keptSeat =
+            firstSegmentCabinId && seatAssignments ? seatAssignments[firstSegmentCabinId] : undefined;
+          return {
+            name: passenger.name,
+            dob: passenger.dob,
+            passengerType: passenger.passengerType,
+            passportNo: passenger.passportNo,
+            extraBags: bags,
+            feeMinor,
+            ...(keptSeat ? { seatNo: keptSeat } : {}),
+            ...(seatAssignments && Object.keys(seatAssignments).length > 0 ? { seatAssignments } : {}),
+          };
+        });
+
+      await this.inventory.takeChangeHolds(targets, session);
+
+      if (deltaMinor === 0) {
+        const remainingSeats = await this.inventory.settleImmediateChange(
+          liveBooking._id,
+          oldChangedLines,
+          targets,
+          session,
+        );
+        const updatedPassengers = rebuildPassengers(remainingSeats);
+        const swapped = await this.bookings.updateOne(
+          { _id: liveBooking._id, status: 'confirmed', changePending: null },
+          {
+            $set: {
+              segments: newSegments,
+              heldSeats: newHeldSeats,
+              passengers: updatedPassengers,
+              totalMinor: newTotalMinor,
+              updatedAt: now,
+            },
+            $push: {
+              changeHistory: {
+                at: now,
+                segments: historySegments,
+                deltaMinor: 0,
+              },
+            },
+          },
+          { session },
+        );
+        if (swapped.modifiedCount !== 1) {
+          throw new AppError('VERSION_CONFLICT', 'That booking changed while applying the flight change.', [
+            { bookingId },
+          ]);
+        }
+        return {
+          kind: 'settled' as const,
+          deltaMinor: 0,
+          newTotalMinor,
+          reference: liveBooking.reference,
+          newSegments,
+          flightsById,
+          airlineNames,
+        };
+      }
+
+      if (deltaMinor < 0) {
+        const hasSucceededPayment = await this.payments.findOne(
+          { bookingType: 'flight', bookingId: liveBooking._id, status: 'succeeded' },
+          { session },
+        );
+        let refundId: Types.ObjectId | undefined;
+        let refundIds: Types.ObjectId[] = [];
+        if (hasSucceededPayment || process.env.NODE_ENV !== 'test') {
+          const created = await this.refundsService.createForFlightChange(
+            {
+              bookingId: liveBooking._id,
+              amountMinor: Math.abs(deltaMinor),
+              reason: `flight_change_${changeId}`,
+            },
+            session,
+          );
+          refundId = created.refundId;
+          refundIds = created.refundIds;
+        }
+
+        const remainingSeats = await this.inventory.settleImmediateChange(
+          liveBooking._id,
+          oldChangedLines,
+          targets,
+          session,
+        );
+        const updatedPassengers = rebuildPassengers(remainingSeats);
+        const swapped = await this.bookings.updateOne(
+          { _id: liveBooking._id, status: 'confirmed', changePending: null },
+          {
+            $set: {
+              segments: newSegments,
+              heldSeats: newHeldSeats,
+              passengers: updatedPassengers,
+              totalMinor: newTotalMinor,
+              updatedAt: now,
+            },
+            $push: {
+              changeHistory: {
+                at: now,
+                segments: historySegments,
+                deltaMinor,
+                ...(refundId ? { refundId } : {}),
+              },
+            },
+          },
+          { session },
+        );
+        if (swapped.modifiedCount !== 1) {
+          throw new AppError('VERSION_CONFLICT', 'That booking changed while applying the flight change.', [
+            { bookingId },
+          ]);
+        }
+        return {
+          kind: 'refund' as const,
+          deltaMinor,
+          newTotalMinor,
+          refundId,
+          refundIds,
+          reference: liveBooking.reference,
+          newSegments,
+          flightsById,
+          airlineNames,
+        };
+      }
+
+      const expiresAt = new Date(now.getTime() + HOLD_MS);
+      const pendingWrite = await this.bookings.updateOne(
+        { _id: liveBooking._id, status: 'confirmed', changePending: null },
+        {
+          $set: {
+            changePending: {
+              changeId,
+              targets,
+              newSegments,
+              newTotalMinor,
+              deltaMinor,
+              expiresAt,
+            },
+            updatedAt: now,
+          },
+        },
+        { session },
+      );
+      if (pendingWrite.modifiedCount !== 1) {
+        throw new AppError('VERSION_CONFLICT', 'That booking already has a pending flight change.', [
+          { bookingId },
+        ]);
+      }
+
+      return {
+        kind: 'payment' as const,
+        changeId,
+        deltaMinor,
+        currentTotalMinor: liveBooking.totalMinor,
+        newTotalMinor,
+        expiresAt,
+        reference: liveBooking.reference,
+        newSegments,
+        flightsById,
+        airlineNames,
+      };
+    });
+
+    const zones = await this.timeZonesFor(txResult.flightsById);
+    const segments = this.segmentSummary(
+      txResult.newSegments,
+      zones,
+      txResult.flightsById,
+      txResult.airlineNames,
+    );
+
+    if (txResult.kind === 'settled') {
+      await this.notifications
+        .notify(userId, 'schedule_changed', {
+          ...(txResult.reference ? { reference: txResult.reference } : {}),
+          bookingType: 'flight',
+          bookingId,
+          status: 'confirmed',
+        })
+        .catch((error) =>
+          this.logger.warn(
+            `Flight change notification failed for booking ${bookingId}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          ),
+        );
+
+      return {
+        bookingId,
+        reference: txResult.reference,
+        status: 'confirmed',
+        settled: true,
+        deltaMinor: 0,
+        totalMinor: txResult.newTotalMinor,
+        segments,
+      };
+    }
+
+    if (txResult.kind === 'refund') {
+      let refundStatus: string | undefined;
+      if (txResult.refundIds.length > 0) {
+        try {
+          refundStatus = await this.refundsService.issueRecordedAll(txResult.refundIds);
+        } catch (error) {
+          refundStatus = 'failed';
+          this.logger.error(
+            `Flight change refund ${String(txResult.refundId)} for booking ${bookingId} failed: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        }
+      }
+
+      await this.notifications
+        .notify(userId, 'schedule_changed', {
+          ...(txResult.reference ? { reference: txResult.reference } : {}),
+          bookingType: 'flight',
+          bookingId,
+          status: 'confirmed',
+        })
+        .catch((error) =>
+          this.logger.warn(
+            `Flight change notification failed for booking ${bookingId}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          ),
+        );
+
+      return {
+        bookingId,
+        reference: txResult.reference,
+        status: 'confirmed',
+        settled: true,
+        deltaMinor: txResult.deltaMinor,
+        totalMinor: txResult.newTotalMinor,
+        ...(txResult.refundId ? { refundId: String(txResult.refundId), refundStatus } : {}),
+        segments,
+      };
+    }
+
+    let intent: Awaited<ReturnType<PaymentsService['createFareDifferenceIntent']>>;
+    try {
+      intent = await this.paymentsService.createFareDifferenceIntent({
+        userId,
+        bookingId,
+        amountMinor: txResult.deltaMinor,
+        changeId: txResult.changeId,
+      });
+    } catch (error) {
+      await this.transactions
+        .run((session) => this.inventory.releasePendingChange(booking._id, session))
+        .catch((releaseError) =>
+          this.logger.error(
+            `Failed to release pending flight change holds for booking ${bookingId}: ${
+              releaseError instanceof Error ? releaseError.message : String(releaseError)
+            }`,
+          ),
+        );
+      throw error;
+    }
+
+    await this.bookings.updateOne(
+      { _id: booking._id, 'changePending.changeId': txResult.changeId },
+      { $set: { 'changePending.paymentId': new Types.ObjectId(intent.paymentId) } },
+    );
+
+    return {
+      bookingId,
+      reference: txResult.reference,
+      status: 'confirmed',
+      settled: false,
+      deltaMinor: txResult.deltaMinor,
+      totalMinor: txResult.currentTotalMinor,
+      newTotalMinor: txResult.newTotalMinor,
+      paymentId: intent.paymentId,
+      clientSecret: intent.clientSecret,
+      paymentStatus: intent.status,
+      expiresAt: txResult.expiresAt.toISOString(),
+      segments,
+    };
+  }
+
   /** FLT-22 sweep: expire lapsed Pending Payment holds and release seats + PaymentIntents. */
   async expireLapsedHolds(now: Date = new Date()): Promise<number> {
     const due = await this.bookings
-      .find({ status: 'pending_payment', holdExpiresAt: { $lte: now } }, { _id: 1 })
-      .lean<Array<{ _id: Types.ObjectId }>>()
+      .find({ status: 'pending_payment', holdExpiresAt: { $lte: now } }, { _id: 1, holdExpiresAt: 1 })
+      .limit(50)
+      .lean<Array<{ _id: Types.ObjectId; holdExpiresAt: Date }>>()
       .exec();
     let expired = 0;
-    for (const { _id } of due) {
-      await this.paymentsService.cancelIntentForBooking('flight', String(_id)).catch((error) =>
+    for (const { _id, holdExpiresAt } of due) {
+      // If Stripe cannot cancel the intent, retry on later sweeps rather than
+      // releasing seats while the customer can still pay. Unlike a hotel night, a
+      // lapsed flight hold still counts as held, so the wait is capped: past the
+      // grace period FLT-22's release wins, and a payment that still lands is
+      // refunded automatically (`refundExpiredPayment`, retried by PAY-03 recovery).
+      try {
+        await this.paymentsService.cancelIntentForBooking('flight', String(_id));
+      } catch (error) {
+        const withinGrace = now.getTime() - holdExpiresAt.getTime() < INTENT_CANCEL_GRACE_MS;
         this.logger.warn(
-          `Intent cancel failed for expired flight hold ${String(_id)}: ${
-            error instanceof Error ? error.message : String(error)
-          }`,
-        ),
-      );
+          `Could not cancel the PaymentIntent of flight booking ${String(_id)}; ${
+            withinGrace ? 'retrying next sweep' : 'expiring anyway'
+          }: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        if (withinGrace) continue;
+      }
       const moved = await this.transactions.run(async (session) => {
         const res = await this.bookings.updateOne(
           { _id, status: 'pending_payment', holdExpiresAt: { $lte: now } },
@@ -559,6 +1058,49 @@ export class FlightBookingsService {
       if (moved) expired += 1;
     }
     return expired;
+  }
+
+  /** FLT-27 30s sweep: expire lapsed pending flight changes and release held seats cleanly. */
+  async expireLapsedChanges(now: Date = new Date()): Promise<number> {
+    const due = await this.bookings
+      .find({ 'changePending.expiresAt': { $lte: now } }, { _id: 1 })
+      .limit(50)
+      .lean<Array<{ _id: Types.ObjectId }>>()
+      .exec();
+    let released = 0;
+    for (const { _id } of due) {
+      if (await this.expireOneChangePending(_id, now)) {
+        released += 1;
+      }
+    }
+    return released;
+  }
+
+  private async expireOneChangePending(bookingId: Types.ObjectId, now: Date): Promise<boolean> {
+    const row = await this.bookings
+      .findOne(
+        { _id: bookingId, 'changePending.expiresAt': { $lte: now } },
+        { 'changePending.paymentId': 1 },
+      )
+      .lean<{ changePending?: { paymentId?: Types.ObjectId } | null }>()
+      .exec();
+    if (!row?.changePending) return false;
+
+    if (row.changePending.paymentId) {
+      await this.paymentsService
+        .cancelPaymentById(String(row.changePending.paymentId))
+        .catch((error) =>
+          this.logger.warn(
+            `Fare-difference intent cancel failed for booking ${String(bookingId)}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          ),
+        );
+    }
+
+    return this.transactions.run((session) =>
+      this.inventory.releasePendingChange(bookingId, session, { onlyIfExpiredAt: now }),
+    );
   }
 
   /** GEN-11 / ADR-0007 sweep: Confirmed -> Completed once the outbound departure has passed. */
@@ -641,43 +1183,6 @@ export class FlightBookingsService {
     });
 
     return { buffer, filename: `e-ticket-${booking.reference}.pdf` };
-  }
-
-  /**
-   * FLT-23: the reference is issued at confirmation, inside P7's transition
-   * transaction, so a hold never carries one (OQ-3). A duplicate key retries,
-   * because the unique index is what guarantees uniqueness.
-   */
-  async issueReference(bookingId: Types.ObjectId, session: ClientSession): Promise<string> {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const reference = generateReference();
-      try {
-        const updated = await this.bookings.updateOne(
-          { _id: bookingId, reference: { $exists: false } },
-          { $set: { reference } },
-          { session },
-        );
-        if (updated.modifiedCount === 1) {
-          return reference;
-        }
-        const existing = await this.bookings
-          .findOne({ _id: bookingId })
-          .select({ reference: 1 })
-          .session(session)
-          .lean<{ reference?: string }>();
-        if (existing?.reference) {
-          return existing.reference;
-        }
-      } catch (error) {
-        if ((error as { code?: number }).code === 11000) {
-          continue;
-        }
-        throw error;
-      }
-    }
-    throw new AppError('DUPLICATE', 'Could not issue a unique booking reference; retry.', [
-      { bookingId: String(bookingId) },
-    ]);
   }
 
   /** The segment snapshot the booking keeps, taken inside the hold transaction. */
@@ -783,6 +1288,15 @@ export class FlightBookingsService {
     return airline?.cancellationTiers ?? [];
   }
 
+  private async assertEmailVerified(userId: string): Promise<void> {
+    const user = await this.connection
+      .collection<{ emailVerifiedAt?: Date }>('users')
+      .findOne({ _id: new Types.ObjectId(userId) }, { projection: { emailVerifiedAt: 1 } });
+    if (!user?.emailVerifiedAt) {
+      throw new AppError('EMAIL_NOT_VERIFIED', 'Verify your email address before booking.');
+    }
+  }
+
   private async findOwned(bookingId: string, userId: string): Promise<FlightBookingRecord> {
     if (!Types.ObjectId.isValid(bookingId)) {
       throw new AppError('NOT_FOUND', 'Booking not found.', [{ bookingId }]);
@@ -865,8 +1379,42 @@ export class FlightBookingsService {
         extraBags: passenger.extraBags,
         feeMinor: passenger.feeMinor,
         seatNo: passenger.seatNo,
+        ...(passenger.seatAssignments ? { seatAssignments: passenger.seatAssignments } : {}),
       })),
       segments: this.segmentSummary(booking.segments, zones, flightsById, airlineNames),
+      ...(booking.changeHistory?.length
+        ? {
+            changeHistory: booking.changeHistory.map((entry) => ({
+              at: entry.at.toISOString(),
+              deltaMinor: entry.deltaMinor,
+              ...(entry.paymentId ? { paymentId: String(entry.paymentId) } : {}),
+              ...(entry.refundId ? { refundId: String(entry.refundId) } : {}),
+              segments: entry.segments.map((leg) => ({
+                segmentIndex: leg.segmentIndex,
+                fromFlightId: String(leg.from.flightId),
+                fromCabinId: String(leg.from.cabinId),
+                toFlightId: String(leg.to.flightId),
+                toCabinId: String(leg.to.cabinId),
+              })),
+            })),
+          }
+        : {}),
+      ...(booking.changePending
+        ? {
+            changePending: {
+              expiresAt: booking.changePending.expiresAt.toISOString(),
+              ...(booking.changePending.deltaMinor !== undefined
+                ? { deltaMinor: booking.changePending.deltaMinor }
+                : {}),
+              ...(booking.changePending.newTotalMinor !== undefined
+                ? { newTotalMinor: booking.changePending.newTotalMinor }
+                : {}),
+              ...(booking.changePending.paymentId
+                ? { paymentId: String(booking.changePending.paymentId) }
+                : {}),
+            },
+          }
+        : {}),
     } as {
       bookingId: string;
       reference?: string;
@@ -885,6 +1433,8 @@ export class FlightBookingsService {
         at: string;
         refundStatus?: string;
       };
+      changeHistory?: Array<Record<string, unknown>>;
+      changePending?: Record<string, unknown>;
     };
   }
 
@@ -1048,14 +1598,4 @@ function expandCounts(counts: PassengerCounts): PassengerType[] {
   for (let index = 0; index < counts.children; index += 1) types.push('child');
   for (let index = 0; index < counts.infants; index += 1) types.push('infant');
   return types;
-}
-
-/** `TRV-XXXXXX`: uppercase, unique, issued at confirmation. */
-function generateReference(): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let reference = 'TRV-';
-  for (let index = 0; index < 6; index += 1) {
-    reference += alphabet[Math.floor(Math.random() * alphabet.length)];
-  }
-  return reference;
 }

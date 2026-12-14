@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -11,9 +12,13 @@ import {
 import { ApiCookieAuth, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 
-import { AuthContext, CurrentAuth } from '../../common/auth/auth.decorators';
+import { AuthContext, CurrentAuth, Roles } from '../../common/auth/auth.decorators';
 import { ParseObjectIdPipe } from '../../common/validation/parse-object-id.pipe';
-import { CancelFlightBookingDto, ListFlightBookingsQueryDto } from './dto/flight-booking-actions.dto';
+import {
+  CancelFlightBookingDto,
+  ChangeFlightBookingDto,
+  ListFlightBookingsQueryDto,
+} from './dto/flight-booking-actions.dto';
 import { CompleteFlightBookingDto } from './dto/complete-flight-booking.dto';
 import { HoldFlightBookingDto } from './dto/hold-flight-booking.dto';
 import { FlightBookingsService } from './flight-bookings.service';
@@ -27,6 +32,7 @@ import { FlightBookingsService } from './flight-bookings.service';
  */
 @ApiTags('Flights')
 @ApiCookieAuth('access')
+@Roles('user')
 @Controller('flight-bookings')
 export class FlightBookingsController {
   constructor(private readonly bookings: FlightBookingsService) {}
@@ -142,6 +148,37 @@ export class FlightBookingsController {
     @CurrentAuth() auth: AuthContext,
   ) {
     return this.bookings.cancel(id, auth.userId, dto.confirm);
+  }
+
+  @Patch(':id/change-flight')
+  @ApiOperation({
+    summary: 'Change a Confirmed flight booking to another flight on the same route and cabin (FLT-27)',
+  })
+  @ApiOkResponse({
+    description:
+      'Immediate swap for deltaMinor <= 0 (with refundId/refundStatus when lower fare), or a fare_difference PaymentIntent awaiting webhook settlement when deltaMinor > 0.',
+    schema: {
+      example: {
+        bookingId: '66f1a0c2b1d4e5f6a7b8c9e0',
+        reference: 'TRV-7KQ2M9',
+        status: 'confirmed',
+        settled: false,
+        deltaMinor: 5000,
+        totalMinor: 24500,
+        newTotalMinor: 29500,
+        paymentId: '66f1c0a1b2c3d4e5f6071829',
+        clientSecret: 'pi_3Q..._secret_...',
+        paymentStatus: 'pending',
+        expiresAt: '2027-12-01T08:40:00.000Z',
+      },
+    },
+  })
+  changeFlight(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: ChangeFlightBookingDto,
+    @CurrentAuth() auth: AuthContext,
+  ) {
+    return this.bookings.changeFlight(id, dto, auth.userId);
   }
 
   @Get(':id/e-ticket')

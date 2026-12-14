@@ -3,8 +3,11 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Collection, Connection, Model, Types } from 'mongoose';
 
 import { AppError } from '../../../common/errors/app-error';
+import type { ChangeHistoryEntry, FlightBookingSegment } from '../booking.types';
 import { DEPARTURE_GUARD_MS } from '../flight-validation';
+import { extraBagFeeMinor, type BaggageTerms } from '../pricing/flight-pricing';
 import { FLIGHT_BOOKING_MODEL, FlightBookingModel } from '../schemas/flight-booking.schema';
+import { isSeatWithinCapacity } from '../seat-map';
 
 /**
  * Flight inventory — `docs/design/modules.md` 3, owner P4. The seat arithmetic
@@ -49,11 +52,19 @@ export interface HeldSeatLine {
   count: number;
 }
 
+export interface ChangeTargetLine {
+  segmentIndex: number;
+  targetFlightId: Types.ObjectId;
+  targetCabinId: Types.ObjectId;
+  count: number;
+}
+
 /** The part of `flight_bookings` this module touches. */
 interface BookingHoldState {
   _id: Types.ObjectId;
   status: string;
   held: boolean;
+  holdExpiresAt?: Date;
   heldSeats: Array<{ flightId: Types.ObjectId; cabinId: Types.ObjectId; count: number }>;
 }
 
@@ -72,7 +83,13 @@ function toObjectId(value: Types.ObjectId | string, field: string): Types.Object
 @Injectable()
 export class FlightInventoryService {
   private readonly flights: Collection<FlightCounterDocument>;
-  private readonly seats: Collection<{ bookingId: Types.ObjectId }>;
+  private readonly seats: Collection<{
+    bookingId: Types.ObjectId;
+    flightId?: Types.ObjectId;
+    cabinId?: Types.ObjectId;
+    passengerIndex?: number;
+    seatNo?: string;
+  }>;
 
   constructor(
     @InjectConnection() connection: Connection,
@@ -82,7 +99,7 @@ export class FlightInventoryService {
     // the connection keeps one owner of the type and avoids a second model
     // registration that would collide the moment their module lands.
     this.flights = connection.collection<FlightCounterDocument>('flights');
-    this.seats = connection.collection<{ bookingId: Types.ObjectId }>('seats');
+    this.seats = connection.collection('seats');
   }
 
   /**
@@ -135,7 +152,7 @@ export class FlightInventoryService {
   async confirm(bookingId: Types.ObjectId, session: ClientSession): Promise<void> {
     const booking = (await this.bookings
       .findOne({ _id: bookingId })
-      .select({ held: 1, heldSeats: 1 })
+      .select({ held: 1, holdExpiresAt: 1, heldSeats: 1 })
       .session(session)
       .lean()) as BookingHoldState | null;
 
@@ -144,10 +161,27 @@ export class FlightInventoryService {
         { bookingId: String(bookingId) },
       ]);
     }
-    if (!booking.held) {
+    if (!booking.held || (booking.holdExpiresAt && booking.holdExpiresAt.getTime() <= Date.now())) {
       throw new AppError('HOLD_EXPIRED', 'That hold has expired.', [
         { bookingId: String(bookingId) },
       ]);
+    }
+
+    // Pre-verify every held segment cabin before decrementing any counter so a
+    // caller catching HOLD_EXPIRED in this session never observes partial moves.
+    for (const seat of booking.heldSeats) {
+      const matched = await this.flights.findOne(
+        {
+          _id: seat.flightId,
+          cabins: { $elemMatch: { _id: seat.cabinId, held: { $gte: seat.count } } },
+        },
+        { projection: { _id: 1 }, session },
+      );
+      if (!matched) {
+        throw new AppError('HOLD_EXPIRED', 'That hold no longer matches the seat counters.', [
+          { bookingId: String(bookingId), flightId: String(seat.flightId) },
+        ]);
+      }
     }
 
     for (const seat of booking.heldSeats) {
@@ -250,6 +284,316 @@ export class FlightInventoryService {
   }
 
   /**
+   * FLT-27 step 1: take holds (`available -n, held +n`) for every changed segment
+   * inside the caller's transaction so a full cabin aborts the whole change.
+   */
+  async takeChangeHolds(targets: readonly ChangeTargetLine[], session: ClientSession): Promise<void> {
+    for (const target of targets) {
+      await this.takeHold(target.targetFlightId, target.targetCabinId, target.count, session);
+    }
+  }
+
+  /**
+   * FLT-27 immediate settlement (deltaMinor <= 0): target held becomes booked
+   * (`held -n`), old booked seats return to `available (+n)`, and seat
+   * assignments on changed flights are cleared. Returns any remaining seat
+   * assignments keyed by `passengerIndex`.
+   */
+  async settleImmediateChange(
+    bookingId: Types.ObjectId,
+    oldLines: readonly HeldSeatLine[],
+    targets: readonly ChangeTargetLine[],
+    session: ClientSession,
+  ): Promise<Map<number, Record<string, string>>> {
+    for (const target of targets) {
+      const updated = await this.flights.updateOne(
+        {
+          _id: target.targetFlightId,
+          cabins: { $elemMatch: { _id: target.targetCabinId, held: { $gte: target.count } } },
+        },
+        { $inc: { 'cabins.$.held': -target.count } },
+        { session },
+      );
+      if (updated.modifiedCount !== 1) {
+        throw new AppError('HOLD_EXPIRED', 'The target flight change hold expired before settlement.', [
+          { bookingId: String(bookingId), flightId: String(target.targetFlightId) },
+        ]);
+      }
+    }
+
+    const oldFlightIds: Types.ObjectId[] = [];
+    for (const old of oldLines) {
+      const flightId = toObjectId(old.flightId, 'flightId');
+      const cabinId = toObjectId(old.cabinId, 'cabinId');
+      oldFlightIds.push(flightId);
+      const updated = await this.flights.updateOne(
+        {
+          _id: flightId,
+          cabins: { $elemMatch: { _id: cabinId } },
+        },
+        { $inc: { 'cabins.$.available': old.count } },
+        { session },
+      );
+      if (updated.modifiedCount !== 1) {
+        throw new AppError('INTERNAL', 'The original flight counters no longer match the booking.', [
+          { bookingId: String(bookingId), flightId: String(flightId) },
+        ]);
+      }
+    }
+
+    return this.clearChangedSeats(bookingId, oldFlightIds, session);
+  }
+
+  /**
+   * FLT-27 step 3 (webhook settlement for deltaMinor > 0): inside P7's transaction,
+   * confirm target holds, release changed old seats, swap segments/passengers/totals,
+   * record history and clear `changePending`. Returns `{ applied: false }` when the
+   * pending change already expired or moved so the webhook triggers auto-refund.
+   */
+  async settlePendingChange(
+    bookingId: Types.ObjectId,
+    paymentId: Types.ObjectId,
+    session: ClientSession,
+  ): Promise<{ applied: boolean; userId?: string; reference?: string }> {
+    const booking = await this.bookings
+      .findOne({ _id: bookingId, status: 'confirmed', 'changePending.paymentId': paymentId })
+      .session(session)
+      .lean<FlightBookingModel & { _id: Types.ObjectId }>()
+      .exec();
+
+    if (!booking?.changePending) {
+      return { applied: false };
+    }
+
+    const pending = booking.changePending;
+    if (
+      !pending.newSegments?.length ||
+      pending.newTotalMinor === undefined ||
+      pending.deltaMinor === undefined
+    ) {
+      return { applied: false };
+    }
+
+    const now = new Date();
+    if (pending.expiresAt.getTime() <= now.getTime()) {
+      await this.releasePendingChange(bookingId, session, { paymentId });
+      return { applied: false };
+    }
+
+    for (let index = 0; index < pending.targets.length; index += 1) {
+      const target = pending.targets[index];
+      const updated = await this.flights.updateOne(
+        {
+          _id: target.targetFlightId,
+          cabins: { $elemMatch: { _id: target.targetCabinId, held: { $gte: target.count } } },
+        },
+        { $inc: { 'cabins.$.held': -target.count } },
+        { session },
+      );
+      if (updated.modifiedCount !== 1) {
+        // Restore any targets decremented earlier in this loop and release remaining holds
+        // so the booking stays on its original segments with consistent seat counters.
+        for (const previous of pending.targets.slice(0, index)) {
+          await this.flights.updateOne(
+            {
+              _id: previous.targetFlightId,
+              cabins: { $elemMatch: { _id: previous.targetCabinId } },
+            },
+            { $inc: { 'cabins.$.available': previous.count } },
+            { session },
+          );
+        }
+        for (const remaining of pending.targets.slice(index + 1)) {
+          await this.flights.updateOne(
+            {
+              _id: remaining.targetFlightId,
+              cabins: { $elemMatch: { _id: remaining.targetCabinId, held: { $gte: remaining.count } } },
+            },
+            { $inc: { 'cabins.$.available': remaining.count, 'cabins.$.held': -remaining.count } },
+            { session },
+          );
+        }
+        await this.bookings.updateOne(
+          { _id: bookingId, 'changePending.paymentId': paymentId },
+          { $set: { changePending: null, updatedAt: now } },
+          { session },
+        );
+        return { applied: false };
+      }
+    }
+
+    const changedOldFlightIds: Types.ObjectId[] = [];
+    for (const target of pending.targets) {
+      const oldSegment = booking.segments[target.segmentIndex];
+      if (!oldSegment) {
+        throw new AppError('INTERNAL', 'Changed segment index is out of range.', [
+          { bookingId: String(bookingId), segmentIndex: target.segmentIndex },
+        ]);
+      }
+      changedOldFlightIds.push(oldSegment.flightId);
+      const updated = await this.flights.updateOne(
+        {
+          _id: oldSegment.flightId,
+          cabins: { $elemMatch: { _id: oldSegment.cabinId } },
+        },
+        { $inc: { 'cabins.$.available': target.count } },
+        { session },
+      );
+      if (updated.modifiedCount !== 1) {
+        throw new AppError('INTERNAL', 'The original flight counters no longer match the booking.', [
+          { bookingId: String(bookingId), flightId: String(oldSegment.flightId) },
+        ]);
+      }
+    }
+
+    const remainingSeats = await this.clearChangedSeats(bookingId, changedOldFlightIds, session);
+    const newSegments: FlightBookingSegment[] = pending.newSegments;
+    const seatCount = booking.heldSeats[0]?.count ?? pending.targets[0]?.count ?? 1;
+    const newHeldSeats = newSegments.map((segment) => ({
+      flightId: segment.flightId,
+      cabinId: segment.cabinId,
+      count: seatCount,
+    }));
+
+    const firstSegmentCabinId = newSegments[0]?.cabinId ? String(newSegments[0].cabinId) : undefined;
+    const updatedPassengers = booking.passengers.map((passenger, index) => {
+      const bags = (passenger.extraBags ?? []).map((bag) => ({ weightKg: bag.weightKg }));
+      const feeMinor = newSegments.reduce(
+        (total, segment) => total + extraBagFeeMinor(bags, segment.baggage as BaggageTerms),
+        0,
+      );
+      const seatAssignments = remainingSeats.get(index);
+      const keptSeat =
+        firstSegmentCabinId && seatAssignments ? seatAssignments[firstSegmentCabinId] : undefined;
+      return {
+        name: passenger.name,
+        dob: passenger.dob,
+        passengerType: passenger.passengerType,
+        passportNo: passenger.passportNo,
+        extraBags: bags,
+        feeMinor,
+        ...(keptSeat ? { seatNo: keptSeat } : {}),
+        ...(seatAssignments && Object.keys(seatAssignments).length > 0 ? { seatAssignments } : {}),
+      };
+    });
+
+    const historyEntry: ChangeHistoryEntry = {
+      at: now,
+      segments: pending.targets.map((target) => ({
+        segmentIndex: target.segmentIndex,
+        from: booking.segments[target.segmentIndex],
+        to: newSegments[target.segmentIndex],
+      })),
+      deltaMinor: pending.deltaMinor,
+      paymentId,
+    };
+
+    const swapped = await this.bookings.updateOne(
+      { _id: bookingId, status: 'confirmed', 'changePending.paymentId': paymentId },
+      {
+        $set: {
+          segments: newSegments,
+          heldSeats: newHeldSeats,
+          passengers: updatedPassengers,
+          totalMinor: pending.newTotalMinor,
+          changePending: null,
+          updatedAt: now,
+        },
+        $push: { changeHistory: historyEntry },
+      },
+      { session },
+    );
+
+    if (swapped.modifiedCount !== 1) {
+      throw new AppError('VERSION_CONFLICT', 'The booking changed while settling the flight change.', [
+        { bookingId: String(bookingId) },
+      ]);
+    }
+
+    return {
+      applied: true,
+      userId: String(booking.userId),
+      reference: booking.reference,
+    };
+  }
+
+  /**
+   * FLT-27 step 4: atomically claim and clear `changePending`, then release every
+   * target hold (`available +n, held -n`). Original confirmed booking stays intact.
+   */
+  async releasePendingChange(
+    bookingId: Types.ObjectId,
+    session: ClientSession,
+    filter?: { onlyIfExpiredAt?: Date; paymentId?: Types.ObjectId },
+  ): Promise<boolean> {
+    const query: Record<string, unknown> = {
+      _id: bookingId,
+      changePending: { $ne: null },
+    };
+    if (filter?.onlyIfExpiredAt) {
+      query['changePending.expiresAt'] = { $lte: filter.onlyIfExpiredAt };
+    }
+    if (filter?.paymentId) {
+      query['changePending.paymentId'] = filter.paymentId;
+    }
+
+    const before = await this.bookings
+      .findOneAndUpdate(
+        query,
+        { $set: { changePending: null, updatedAt: new Date() } },
+        { returnDocument: 'before', session },
+      )
+      .lean<FlightBookingModel | null>()
+      .exec();
+
+    const targets = before?.changePending?.targets;
+    if (!targets?.length) {
+      return false;
+    }
+
+    for (const target of targets) {
+      const updated = await this.flights.updateOne(
+        {
+          _id: target.targetFlightId,
+          cabins: { $elemMatch: { _id: target.targetCabinId, held: { $gte: target.count } } },
+        },
+        { $inc: { 'cabins.$.available': target.count, 'cabins.$.held': -target.count } },
+        { session },
+      );
+      if (updated.modifiedCount !== 1) {
+        throw new AppError('INTERNAL', 'The target change hold counters no longer match.', [
+          { bookingId: String(bookingId), flightId: String(target.targetFlightId) },
+        ]);
+      }
+    }
+
+    return true;
+  }
+
+  private async clearChangedSeats(
+    bookingId: Types.ObjectId,
+    changedOldFlightIds: readonly Types.ObjectId[],
+    session: ClientSession,
+  ): Promise<Map<number, Record<string, string>>> {
+    if (changedOldFlightIds.length > 0) {
+      await this.seats.deleteMany(
+        { bookingId, flightId: { $in: [...changedOldFlightIds] } },
+        { session },
+      );
+    }
+    const remaining = await this.seats.find({ bookingId }, { session }).toArray();
+    const byPassenger = new Map<number, Record<string, string>>();
+    for (const seat of remaining) {
+      if (typeof seat.passengerIndex === 'number' && typeof seat.seatNo === 'string' && seat.cabinId) {
+        const entry = byPassenger.get(seat.passengerIndex) ?? {};
+        entry[String(seat.cabinId)] = seat.seatNo;
+        byPassenger.set(seat.passengerIndex, entry);
+      }
+    }
+    return byPassenger;
+  }
+
+  /**
    * FLT-05 capacity edit, called by P3. The one read-then-write in the module, so
    * it is optimistic inside the transaction: the update matches the capacity that
    * was read, and a concurrent edit aborts. A reduction that would drive
@@ -302,6 +646,37 @@ export class FlightInventoryService {
       throw new AppError('CAPACITY_BELOW_BOOKED', 'That cabin changed while the edit was applied.', [
         { flightId: String(flightId), cabinId: String(cabinId) },
       ]);
+    }
+
+    if (delta < 0) {
+      const assigned = await this.seats
+        .find(
+          { flightId, cabinId },
+          { projection: { _id: 1, bookingId: 1, passengerIndex: 1, seatNo: 1 }, session },
+        )
+        .toArray();
+      const stale = assigned.filter((seat) => seat.seatNo && !isSeatWithinCapacity(seat.seatNo, newCapacity));
+      if (stale.length > 0) {
+        await this.seats.deleteMany({ _id: { $in: stale.map((seat) => seat._id) } }, { session });
+        const cabinKey = String(cabinId);
+        for (const seat of stale) {
+          if (typeof seat.passengerIndex !== 'number') continue;
+          await this.bookings.updateOne(
+            {
+              _id: seat.bookingId,
+              [`passengers.${seat.passengerIndex}.seatNo`]: seat.seatNo,
+              'segments.0.cabinId': cabinId,
+            },
+            { $unset: { [`passengers.${seat.passengerIndex}.seatNo`]: '' } },
+            { session },
+          );
+          await this.bookings.updateOne(
+            { _id: seat.bookingId },
+            { $unset: { [`passengers.${seat.passengerIndex}.seatAssignments.${cabinKey}`]: '' } },
+            { session },
+          );
+        }
+      }
     }
   }
 

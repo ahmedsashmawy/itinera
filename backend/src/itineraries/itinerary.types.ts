@@ -113,4 +113,6 @@ export interface ComputedItinerary extends ItineraryDoc {
   days: ComputedDay[];
   cityGroups: CityGroup[];
   totals: BudgetTotals;
+  author?: { id: string; name: string };
+  sourceAuthorName?: string;
 }

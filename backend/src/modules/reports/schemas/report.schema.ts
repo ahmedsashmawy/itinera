@@ -40,4 +40,5 @@ export type ReportDocument = HydratedDocument<Report>;
 export const ReportSchema = SchemaFactory.createForClass(Report);
 
 ReportSchema.index({ status: 1, createdAt: -1 });
+ReportSchema.index({ targetType: 1, targetId: 1, status: 1 });
 ReportSchema.index({ reporterId: 1, targetType: 1, targetId: 1 }, { unique: true });

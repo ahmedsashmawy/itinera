@@ -112,6 +112,11 @@ describe('Reports and moderation (P2: GEN-09, GEN-10)', () => {
     });
 
     await admin.patch(`/api/admin/content/review/${hiddenReviewId.toString()}/hide`).expect(200);
+    // GEN-07: a direct hide is auditable like a direct delete.
+    const hideAudit = await harness.connection
+      .collection('audit_logs')
+      .findOne({ action: 'content_hidden', targetId: hiddenReviewId });
+    expect(hideAudit).toMatchObject({ targetType: 'review', metadata: { contentType: 'review' } });
 
     const hotel = await harness.connection.collection('hotels').findOne({ _id: hotelId });
     expect(hotel).toMatchObject({ ratingAvg: 3, ratingCount: 1 });

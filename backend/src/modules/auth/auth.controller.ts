@@ -5,6 +5,7 @@ import {
   HttpCode,
   Patch,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -26,8 +27,11 @@ import {
   setAuthCookies,
 } from './cookies';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ResendVerificationDto, VerifyEmailQueryDto } from './dto/verify-email.dto';
 import { USER_PROFILE_EXAMPLE } from '../users/user-profile';
 
 @ApiTags('Auth')
@@ -110,5 +114,52 @@ export class AuthController {
     );
     refreshAccessCookie(response, result.accessToken);
     return { success: true };
+  }
+
+  @Public()
+  @Post('forgot-password')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Request a password reset link by email (ACC-07)' })
+  @ApiOkResponse({
+    description: 'Always returns 200 without revealing whether the email exists.',
+    schema: { example: { sent: true } },
+  })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.auth.forgotPassword(dto.email);
+  }
+
+  @Public()
+  @Post('reset-password')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Reset password using a single-use token and revoke all sessions (ACC-07)' })
+  @ApiOkResponse({
+    description: 'Password updated and all sessions revoked.',
+    schema: { example: { reset: true } },
+  })
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto.token, dto.newPassword);
+  }
+
+  @Public()
+  @Get('verify-email')
+  @ApiOperation({ summary: 'Verify email address from the 24-hour verification link (ACC-02)' })
+  @ApiOkResponse({
+    description: 'Email verified; user may now complete bookings.',
+    schema: { example: { verified: true } },
+  })
+  verifyEmail(@Query() query: VerifyEmailQueryDto) {
+    return this.auth.verifyEmail(query.token);
+  }
+
+  @Public()
+  @Post('resend-verification')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Resend the email verification link (ACC-02)' })
+  @ApiOkResponse({
+    description: 'Always returns 200 without revealing account state.',
+    schema: { example: { sent: true } },
+  })
+  resendVerification(@Body() dto: ResendVerificationDto) {
+    return this.auth.resendVerification(dto.email);
   }
 }

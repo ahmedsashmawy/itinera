@@ -1,6 +1,6 @@
 # Travel Planning & Booking Platform
 
-A backend for searching flights and hotels, holding and booking them, and planning itineraries around them. This glossary fixes the words the team would otherwise use differently. It defines concepts only; no schema, no endpoints.
+A full-stack travel planning and booking platform for searching flights and hotels, holding and booking them, and planning itineraries around them. This glossary fixes the words the team would otherwise use differently. It defines concepts only; no schema, no endpoints.
 
 ## Language
 

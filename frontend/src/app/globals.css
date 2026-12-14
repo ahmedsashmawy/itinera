@@ -1,0 +1,649 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  /* Itinera — navy + booking orange. Pairings verified WCAG 2.2 AA (see DESIGN.md §1). */
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --surface-subtle: #eef2f7;
+  --primary: #1e3a8a;
+  --primary-hover: #1e40af;
+  --primary-foreground: #ffffff;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #0f172a;
+  --muted: #eef2f7;
+  --muted-foreground: #475569;
+  --accent: #ea580c;
+  --accent-hover: #f97316;
+  --accent-foreground: #0f172a;
+  --accent-strong: #c2410c;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: #dce3ec;
+  --input: #64748b;
+  --ring: #1e3a8a;
+  --scrim: rgba(15, 23, 42, 0.5);
+
+  --hero: #1e3a8a;
+  --hero-deep: #172f70;
+  --hero-foreground: #ffffff;
+  --hero-muted: #bfdbfe;
+  --route: #ea580c;
+  --route-on-hero: #fb923c;
+  /* Backdrop of the generated hero artwork: keeps its contained image seamless. */
+  --hero-art-bg: #0d2144;
+  --nav-art-bg: #142769;
+  --brand-ink: #1e3a8a;
+  --brand-route: #ea580c;
+
+  --status-confirmed: #166534;
+  --status-confirmed-bg: #dcfce7;
+  --status-confirmed-border: #86efac;
+  --status-pending: #92400e;
+  --status-pending-bg: #fef3c7;
+  --status-pending-border: #fcd34d;
+  --status-danger: #b91c1c;
+  --status-danger-bg: #fee2e2;
+  --status-danger-border: #fca5a5;
+
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-dock: 0 16px 40px -24px rgba(15, 23, 42, 0.35);
+  --shadow-lift: 0 12px 28px -16px rgba(15, 23, 42, 0.28);
+  --shadow-pop: 0 18px 48px -20px rgba(15, 23, 42, 0.32), 0 2px 6px rgba(15, 23, 42, 0.06);
+
+  --radius: 0.75rem;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --card: #111827;
+  --card-foreground: #f8fafc;
+  --popover: #111827;
+  --popover-foreground: #f8fafc;
+  --surface-subtle: #1a2333;
+  --primary: #60a5fa;
+  --primary-hover: #93c5fd;
+  --primary-foreground: #0f172a;
+  --secondary: #1e293b;
+  --secondary-foreground: #f8fafc;
+  --muted: #1a2333;
+  --muted-foreground: #cbd5e1;
+  --accent: #fb923c;
+  --accent-hover: #fdba74;
+  --accent-foreground: #0f172a;
+  --accent-strong: #fb923c;
+  --destructive: #f87171;
+  --destructive-foreground: #0f172a;
+  --border: #2a3648;
+  --input: #64748b;
+  --ring: #60a5fa;
+  --scrim: rgba(2, 6, 23, 0.72);
+
+  --hero: #1e3a8a;
+  --hero-deep: #172f70;
+  --hero-foreground: #f8fafc;
+  --hero-muted: #bfdbfe;
+  --route: #fb923c;
+  --route-on-hero: #fb923c;
+  --hero-art-bg: #0d2144;
+  --nav-art-bg: #142769;
+  --brand-ink: #f8fafc;
+  --brand-route: #fb923c;
+
+  --status-confirmed: #4ade80;
+  --status-confirmed-bg: #0f2a1b;
+  --status-confirmed-border: #1f5133;
+  --status-pending: #fcd34d;
+  --status-pending-bg: #3b2a0b;
+  --status-pending-border: #78530f;
+  --status-danger: #f87171;
+  --status-danger-bg: #2e1215;
+  --status-danger-border: #6b2228;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-dock: 0 18px 42px -20px rgba(0, 0, 0, 0.7);
+  --shadow-lift: 0 12px 28px -12px rgba(0, 0, 0, 0.6);
+  --shadow-pop: 0 20px 50px -18px rgba(0, 0, 0, 0.75), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-hover: var(--accent-hover);
+  --color-primary-hover: var(--primary-hover);
+  --color-hero: var(--hero);
+  --color-hero-deep: var(--hero-deep);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-muted: var(--hero-muted);
+  --color-route: var(--route);
+  --color-route-on-hero: var(--route-on-hero);
+  --color-hero-art-bg: var(--hero-art-bg);
+  --color-nav-art-bg: var(--nav-art-bg);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-status-confirmed: var(--status-confirmed);
+  --color-status-confirmed-bg: var(--status-confirmed-bg);
+  --color-status-confirmed-border: var(--status-confirmed-border);
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-bg: var(--status-pending-bg);
+  --color-status-pending-border: var(--status-pending-border);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-danger-border: var(--status-danger-border);
+
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+  --shadow-dock: var(--shadow-dock);
+  --shadow-pop: var(--shadow-pop);
+
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--border) transparent;
+    scrollbar-width: thin;
+    /* Reserve the gutter permanently so opening a picker cannot shift layout,
+       even while Radix/vaul lock body scroll for an open dialog. */
+    scrollbar-gutter: stable;
+    overflow-y: scroll;
+  }
+
+  /* react-remove-scroll adds margin-right to <body> when a dialog opens. Our
+     html already reserves the gutter, so that compensation double-counts and
+     visibly shifts the page at phone widths. */
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+  }
+
+  button,
+  [role='button'] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--accent);
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+  }
+
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes itinera-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes itinera-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes itinera-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Popover travel is side-aware: Radix sets data-side on the animated content,
+   so the pop always moves away from its trigger. Defaults match the bottom
+   side for elements without a data-side attribute. */
+[data-side='top'] {
+  --pop-x: 0px;
+  --pop-y: 3px;
+}
+[data-side='bottom'] {
+  --pop-x: 0px;
+  --pop-y: -3px;
+}
+[data-side='left'] {
+  --pop-x: 3px;
+  --pop-y: 0px;
+}
+[data-side='right'] {
+  --pop-x: -3px;
+  --pop-y: 0px;
+}
+
+@keyframes itinera-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translate(var(--pop-x, 0px), var(--pop-y, -3px));
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate(0, 0);
+  }
+}
+
+@keyframes itinera-pop-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translate(0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translate(var(--pop-x, 0px), var(--pop-y, -3px));
+  }
+}
+
+@keyframes itinera-accordion-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes itinera-accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes itinera-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes itinera-dialog-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes itinera-sheet-right-in {
+  from {
+    opacity: 0.5;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes itinera-sheet-right-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0.4;
+    transform: translateX(100%);
+  }
+}
+
+@keyframes itinera-sheet-left-in {
+  from {
+    opacity: 0.5;
+    transform: translateX(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes itinera-sheet-left-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0.4;
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes itinera-sheet-bottom-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes itinera-sheet-bottom-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0.4;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes itinera-arc-draw {
+  from {
+    stroke-dashoffset: var(--arc-length, 320);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes itinera-pulse-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.65;
+  }
+  75%,
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+@keyframes itinera-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes itinera-progress-sweep {
+  0% {
+    transform: translateX(-100%) scaleX(0.3);
+  }
+  50% {
+    transform: translateX(35%) scaleX(0.55);
+  }
+  100% {
+    transform: translateX(220%) scaleX(0.25);
+  }
+}
+
+@keyframes itinera-compass-sweep {
+  from {
+    transform: rotate(-18deg);
+  }
+  to {
+    transform: rotate(22deg);
+  }
+}
+
+@keyframes itinera-delay-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-itinera-in {
+  animation: itinera-enter 320ms var(--ease-out) both;
+}
+
+.itinera-arc-path {
+  stroke-dasharray: var(--arc-length, 320);
+  stroke-dashoffset: 0;
+  animation: itinera-arc-draw 850ms var(--ease-out) both;
+}
+
+.itinera-hub-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: itinera-pulse-ring 2.8s var(--ease-out) infinite;
+}
+
+.itinera-skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--muted);
+}
+
+.itinera-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--card) 62%, transparent) 50%,
+    transparent 100%
+  );
+  animation: itinera-shimmer 1.6s var(--ease-in-out) infinite;
+  animation-delay: var(--skeleton-delay, 0ms);
+}
+
+.itinera-progress-track {
+  animation: itinera-delay-reveal 160ms var(--ease-out) 120ms both;
+}
+
+.itinera-progress-bar {
+  transform-origin: left center;
+  animation: itinera-progress-sweep 1.35s var(--ease-in-out) infinite;
+}
+
+.itinera-compass-needle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: itinera-compass-sweep 1.8s var(--ease-in-out) infinite alternate;
+}
+
+.itinera-link-pending {
+  animation: itinera-delay-reveal 140ms var(--ease-out) 120ms both;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift {
+    transition:
+      transform 180ms var(--ease-out),
+      border-color 180ms var(--ease-out),
+      box-shadow 180ms var(--ease-out);
+  }
+  .hover-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-itinera-in,
+  .itinera-arc-path,
+  .itinera-hub-pulse {
+    animation: none !important;
+    transform: none !important;
+  }
+  /* Accordion content opens/closes instantly; no height/opacity keyframes. */
+  .itinera-accordion-content {
+    animation: none !important;
+  }
+  /* Cards keep their hover feedback via border/shadow, but never move. */
+  .hover-lift,
+  .hover-lift:hover {
+    transition: none !important;
+    transform: none !important;
+  }
+  .itinera-arc-path {
+    stroke-dashoffset: 0 !important;
+  }
+  .itinera-hub-pulse {
+    opacity: 0 !important;
+  }
+  .itinera-skeleton::after {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .itinera-compass-needle {
+    animation: none !important;
+    transform: none !important;
+  }
+  .itinera-progress-bar {
+    animation: none !important;
+    transform: translateX(0) scaleX(0.35) !important;
+    opacity: 0.65;
+  }
+  .itinera-progress-track,
+  .itinera-link-pending {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  [data-itinera-overlay][data-state='open'],
+  [data-itinera-overlay][data-state='delayed-open'] {
+    animation: itinera-fade-in 140ms ease both !important;
+  }
+  [data-itinera-overlay][data-state='closed'] {
+    animation: itinera-fade-out 110ms ease both !important;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+html:active-view-transition-type(itinera-nav)::view-transition-old(root) {
+  animation: itinera-fade-out 150ms var(--ease-out) both;
+}
+
+html:active-view-transition-type(itinera-nav)::view-transition-new(root) {
+  animation: itinera-fade-in 200ms var(--ease-out) both;
+}
+
+/* ── Logo motion ───────────────────────────────────────────────────────────
+   Frame-driven by ItineraLogo (animated). CSS only sets pivots and hides the
+   route before the intro's first frame; reduced motion keeps it visible. */
+.itinera-logo .itinera-logo-pivot { transform-box: fill-box; transform-origin: center; }
+.itinera-logo .itinera-logo-pivot-base { transform-box: fill-box; transform-origin: 50% 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .itinera-logo-animated [data-logo='trail'] { stroke-dashoffset: 1; }
+}

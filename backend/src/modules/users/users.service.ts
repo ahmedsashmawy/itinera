@@ -4,6 +4,7 @@ import { hash as hashPassword } from '@node-rs/argon2';
 import { Connection, Model, Types } from 'mongoose';
 import { AppError } from '../../common/errors/app-error';
 import { generateTemporaryPassword } from '../../common/security/tokens';
+import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import { User, UserDocument } from '../../database/schemas/user.schema';
 import { AuditWriter } from '../audit/audit-writer.service';
 import { SessionsService } from '../auth/sessions.service';
@@ -19,6 +20,7 @@ export class UsersService {
     private readonly sessions: SessionsService,
     private readonly currencies: CurrencyService,
     private readonly audit: AuditWriter,
+    private readonly transactions: TransactionRunner,
   ) {}
 
   /** ACC-11: the profile of the caller, never another user's. */
@@ -92,15 +94,22 @@ export class UsersService {
       );
     }
 
-    await this.users.updateOne({ _id: user._id }, { $set: { status: 'deactivated' } }).exec();
-    await this.sessions.revokeAll(user._id);
-
+    // ACC-06: one transaction, so a failure part-way can never leave a
+    // deactivated account with live sessions or still-public posts and itineraries.
     // Posts and public itineraries are hidden; comments and reviews read
     // "Deleted user" from the user's status in P7's and P6's read paths.
-    await Promise.all([
-      this.connection.collection('posts').updateMany({ authorId: user._id }, { $set: { isHidden: true } }),
-      this.connection.collection('itineraries').updateMany({ userId: user._id }, { $set: { isHidden: true } }),
-    ]);
+    await this.transactions.run(async (session) => {
+      await this.users
+        .updateOne({ _id: user._id }, { $set: { status: 'deactivated' } }, { session })
+        .exec();
+      await this.sessions.revokeAll(user._id, undefined, session);
+      await this.connection
+        .collection('posts')
+        .updateMany({ authorId: user._id }, { $set: { isHidden: true } }, { session });
+      await this.connection
+        .collection('itineraries')
+        .updateMany({ userId: user._id }, { $set: { isHidden: true } }, { session });
+    });
   }
 
   /** ACC-07a: a temporary password, forced change, revoked sessions, one audit row. */

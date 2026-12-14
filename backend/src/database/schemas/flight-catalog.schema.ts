@@ -134,6 +134,16 @@ export class Flight {
   @Prop({ required: true })
   departureUtc: Date;
 
+  /**
+   * FLT-03: the departure's calendar date in the departure airport's zone
+   * (YYYY-MM-DD). It is the stored key of the "one flight number per airline
+   * per departure date" rule, so the unique index below enforces it even when
+   * two moderators create the same flight at once. Rows written before this
+   * field existed have none and are left out of the index.
+   */
+  @Prop()
+  departureLocalDate?: string;
+
   @Prop({ required: true })
   arrivalUtc: Date;
 
@@ -149,6 +159,10 @@ export class Flight {
 export type FlightDocument = HydratedDocument<Flight>;
 export const FlightSchema = SchemaFactory.createForClass(Flight);
 FlightSchema.index({ airlineId: 1, flightNumber: 1, departureUtc: 1 });
+FlightSchema.index(
+  { airlineId: 1, flightNumber: 1, departureLocalDate: 1 },
+  { unique: true, partialFilterExpression: { departureLocalDate: { $exists: true } } },
+);
 FlightSchema.index({ departureAirportId: 1, arrivalAirportId: 1, status: 1, departureUtc: 1 });
 FlightSchema.index({ status: 1, departureUtc: 1 });
 
@@ -173,4 +187,5 @@ export class Seat {
 export type SeatDocument = HydratedDocument<Seat>;
 export const SeatSchema = SchemaFactory.createForClass(Seat);
 SeatSchema.index({ flightId: 1, cabinId: 1, seatNo: 1 }, { unique: true });
+SeatSchema.index({ flightId: 1, cabinId: 1, bookingId: 1, passengerIndex: 1 }, { unique: true });
 SeatSchema.index({ bookingId: 1 });

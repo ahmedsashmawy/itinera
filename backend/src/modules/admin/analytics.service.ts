@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, Types } from 'mongoose';
 
@@ -19,7 +20,10 @@ interface ProviderNameRow {
 /** BON-01: bookings and revenue per provider over a selected period. */
 @Injectable()
 export class AdminAnalyticsService {
-  constructor(@InjectConnection() private readonly connection: Connection) {}
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    private readonly config: ConfigService,
+  ) {}
 
   async summary(query: AnalyticsQueryDto): Promise<AnalyticsView> {
     const match = this.matchStage(query);
@@ -86,6 +90,7 @@ export class AdminAnalyticsService {
     return {
       from: query.from ?? null,
       to: query.to ?? null,
+      currency: (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase(),
       totals: {
         bookings: flightBookings + hotelBookings,
         revenueMinor:

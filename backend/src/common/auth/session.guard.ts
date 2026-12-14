@@ -58,10 +58,10 @@ export class SessionGuard implements CanActivate {
     let claims: ReturnType<SessionTokensService['verifyAccess']>;
     try {
       claims = this.tokens.verifyAccess(rawAccess);
-    } catch (error) {
+    } catch {
       // A stale cookie on an optional route is a guest, not a failed read.
       if (optional) return true;
-      throw error;
+      throw authRequired(request);
     }
     const session = await this.sessions.findById(claims.sid).lean().exec();
 

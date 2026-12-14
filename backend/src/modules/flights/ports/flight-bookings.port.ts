@@ -16,6 +16,7 @@ export interface FlightBookingPassenger {
   /** Infants hold no seat (PLAN.md 8.2 / FLT-19); absent on P4 rows is treated as seat-holding. */
   passengerType?: PassengerType;
   seatNo?: string;
+  seatAssignments?: Record<string, string>;
 }
 
 /** One leg. A round trip has two, so a seat belongs to a segment, not a booking. */
@@ -45,6 +46,7 @@ export interface FlightBookingView {
   totalMinor: number;
   passengers: FlightBookingPassenger[];
   heldSeats: FlightBookingHeldLine[];
+  changePaymentId?: string;
   createdAt?: Date;
 }
 
@@ -56,6 +58,10 @@ export interface FlightBookingsPort {
     session?: ClientSession,
   ): Promise<FlightBookingView[]>;
   findById(bookingId: Types.ObjectId): Promise<FlightBookingView | null>;
+  listChangeTargetsForFlight?(
+    flightId: Types.ObjectId,
+    session?: ClientSession,
+  ): Promise<Array<{ id: string; changePaymentId?: string }>>;
   /** Whether the flight has any booking at all (airports become immutable). */
   countForFlight(flightId: Types.ObjectId, session?: ClientSession): Promise<number>;
   markCancelled(bookingId: Types.ObjectId, session: ClientSession): Promise<boolean>;
@@ -71,6 +77,7 @@ export interface FlightBookingsPort {
     passengerIndex: number,
     seatNo: string,
     session?: ClientSession,
+    cabinId?: string,
   ): Promise<void>;
   syncSchedule(
     flightId: Types.ObjectId,

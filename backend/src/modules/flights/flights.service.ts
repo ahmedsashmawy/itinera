@@ -5,6 +5,7 @@ import { Response } from 'express';
 import { Model, Types } from 'mongoose';
 import { AuthContext } from '../../common/auth/auth.decorators';
 import { AppError } from '../../common/errors/app-error';
+import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { buildMeta, PageQueryDto, pageQuery } from '../../common/pagination/pagination';
 import { TimezoneService } from '../../common/timezone/timezone.service';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
@@ -22,6 +23,7 @@ import { NotificationWriter } from '../notifications/notification-writer.service
 import {
   CreateCabinDto,
   CreateFlightDto,
+  ListOperatorFlightsQueryDto,
   UpdateCabinDto,
   UpdateFlightDto,
 } from './dto/flight.dto';
@@ -111,19 +113,79 @@ export class FlightsService {
       departureAirport.timeZone,
     );
 
-    const flight = await this.flights.create({
-      airlineId: parseObjectId(airlineId, 'airlineId'),
-      flightNumber: dto.flightNumber,
-      departureAirportId: dto.departureAirportId,
-      arrivalAirportId: dto.arrivalAirportId,
-      departureUtc,
-      arrivalUtc,
-      durationMin: durationMinutes(departureUtc, arrivalUtc),
-      status: 'scheduled',
-      cabins: [],
-    });
+    const flight = await this.flights
+      .create({
+        airlineId: parseObjectId(airlineId, 'airlineId'),
+        flightNumber: dto.flightNumber,
+        departureAirportId: dto.departureAirportId,
+        arrivalAirportId: dto.arrivalAirportId,
+        departureUtc,
+        departureLocalDate: departureDate,
+        arrivalUtc,
+        durationMin: durationMinutes(departureUtc, arrivalUtc),
+        status: 'scheduled',
+        cabins: [],
+      })
+      .catch(rethrowDuplicateFlight);
 
     return toFlightView(flight);
+  }
+
+  async listForOperator(query: ListOperatorFlightsQueryDto, auth: AuthContext) {
+    const filter: Record<string, unknown> = {};
+    if (auth.role === 'moderator') {
+      const ownedId = await this.airlines.ownedAirlineId(auth);
+      if (query.airlineId && query.airlineId !== ownedId) {
+        throw new AppError('FORBIDDEN', 'You may only view your own airline flights.');
+      }
+      filter.airlineId = parseObjectId(ownedId, 'airlineId');
+    } else if (auth.role === 'admin') {
+      if (query.airlineId) {
+        filter.airlineId = parseObjectId(query.airlineId, 'airlineId');
+      }
+    } else {
+      throw new AppError('FORBIDDEN', 'Only airline moderators or admins may list operator flights.');
+    }
+
+    if (query.status) {
+      filter.status = query.status;
+    }
+
+    const window = pageQuery(query);
+    const [total, rows] = await Promise.all([
+      this.flights.countDocuments(filter),
+      this.flights
+        .find(filter)
+        .sort({ departureUtc: -1, _id: -1 })
+        .skip(window.skip)
+        .limit(window.limit)
+        .exec(),
+    ]);
+
+    const airportCodes = [
+      ...new Set(rows.flatMap((flight) => [flight.departureAirportId, flight.arrivalAirportId])),
+    ];
+    const airportRows = airportCodes.length
+      ? await this.airports.find({ _id: { $in: airportCodes } }).lean<Airport[]>().exec()
+      : [];
+    const zoneByAirport = new Map(airportRows.map((airport) => [airport._id, airport.timeZone]));
+
+    const data = rows.map((flight) => {
+      const departureTimeZone = zoneByAirport.get(flight.departureAirportId) ?? 'UTC';
+      const arrivalTimeZone = zoneByAirport.get(flight.arrivalAirportId) ?? 'UTC';
+      return {
+        ...toFlightView(flight),
+        departureTimeZone,
+        arrivalTimeZone,
+        departure: this.timezone.localPartsAt(flight.departureUtc, departureTimeZone),
+        arrival: this.timezone.localPartsAt(flight.arrivalUtc, arrivalTimeZone),
+      };
+    });
+
+    return {
+      data,
+      meta: buildMeta(total, window.page),
+    };
   }
 
   /** FLT-17 / GEN-06: public detail with each airport's local time and zone. */
@@ -324,6 +386,7 @@ export class FlightsService {
               departureAirportId: nextDepartureAirportId,
               arrivalAirportId: nextArrivalAirportId,
               departureUtc,
+              departureLocalDate: this.timezone.dateInZone(departureUtc, departureAirport.timeZone),
               arrivalUtc,
               durationMin: durationMinutes(departureUtc, arrivalUtc),
               flightNumber: nextFlightNumber,
@@ -331,7 +394,8 @@ export class FlightsService {
           },
           { new: true, session },
         )
-        .exec();
+        .exec()
+        .catch(rethrowDuplicateFlight);
       if (!next) {
         throw new AppError('FLIGHT_NOT_BOOKABLE', 'Only Scheduled flights can be changed.');
       }
@@ -342,7 +406,7 @@ export class FlightsService {
     });
 
     if (timeChanged) {
-      await this.notifyScheduleChange(flightObjectId, departureUtc);
+      await this.notifyScheduleChange(flightObjectId, departureUtc, departureAirport.timeZone);
     }
 
     return toFlightView(saved);
@@ -384,38 +448,54 @@ export class FlightsService {
 
     // Status and inventory commit first; the Stripe calls run after commit
     // because external calls must not sit inside the session.
-    const { cancelled, releasedHolds } = await this.transactions.run(async (session) => {
-      const flipped = await this.flights.updateOne(
-        { _id: flightObjectId, status: 'scheduled' },
-        { $set: { status: 'cancelled' } },
-        { session },
-      );
-      if (flipped.modifiedCount !== 1) {
-        throw new AppError('FLIGHT_NOT_BOOKABLE', 'Only Scheduled flights can be cancelled.');
-      }
-
-      const txConfirmed = await this.bookings.listForFlight(flightObjectId, ['confirmed'], session);
-      const txHolds = (
-        await this.bookings.listForFlight(flightObjectId, ['pending_payment'], session)
-      ).filter((booking) => booking.held);
-
-      const marked: FlightBookingView[] = [];
-      for (const booking of txConfirmed) {
-        const bookingObjectId = new Types.ObjectId(booking.id);
-        if (await this.bookings.markCancelled(bookingObjectId, session)) {
-          await this.inventory.release(bookingObjectId, session);
-          marked.push(booking);
+    const { cancelled, releasedHolds, cancelledChangePaymentIds } = await this.transactions.run(
+      async (session) => {
+        const flipped = await this.flights.updateOne(
+          { _id: flightObjectId, status: 'scheduled' },
+          { $set: { status: 'cancelled' } },
+          { session },
+        );
+        if (flipped.modifiedCount !== 1) {
+          throw new AppError('FLIGHT_NOT_BOOKABLE', 'Only Scheduled flights can be cancelled.');
         }
-      }
 
-      for (const booking of txHolds) {
-        const bookingObjectId = new Types.ObjectId(booking.id);
-        await this.inventory.release(bookingObjectId, session);
-        await this.bookings.expireHold(bookingObjectId, session);
-      }
+        const txConfirmed = await this.bookings.listForFlight(flightObjectId, ['confirmed'], session);
+        const txHolds = (
+          await this.bookings.listForFlight(flightObjectId, ['pending_payment'], session)
+        ).filter((booking) => booking.held);
+        const txChangeTargets =
+          (await this.bookings.listChangeTargetsForFlight?.(flightObjectId, session)) ?? [];
 
-      return { cancelled: marked, releasedHolds: txHolds };
-    });
+        const changePaymentIds = new Set<string>();
+        const marked: FlightBookingView[] = [];
+        for (const booking of txConfirmed) {
+          const bookingObjectId = new Types.ObjectId(booking.id);
+          await this.inventory.releasePendingChange?.(bookingObjectId, session);
+          if (booking.changePaymentId) changePaymentIds.add(booking.changePaymentId);
+          if (await this.bookings.markCancelled(bookingObjectId, session)) {
+            await this.inventory.release(bookingObjectId, session);
+            marked.push(booking);
+          }
+        }
+
+        for (const target of txChangeTargets) {
+          await this.inventory.releasePendingChange?.(new Types.ObjectId(target.id), session);
+          if (target.changePaymentId) changePaymentIds.add(target.changePaymentId);
+        }
+
+        for (const booking of txHolds) {
+          const bookingObjectId = new Types.ObjectId(booking.id);
+          await this.inventory.release(bookingObjectId, session);
+          await this.bookings.expireHold(bookingObjectId, session);
+        }
+
+        return {
+          cancelled: marked,
+          releasedHolds: txHolds,
+          cancelledChangePaymentIds: [...changePaymentIds],
+        };
+      },
+    );
 
     for (const holdBooking of releasedHolds) {
       await this.refunds.cancelPaymentIntent?.(new Types.ObjectId(holdBooking.id)).catch((error) =>
@@ -427,7 +507,18 @@ export class FlightsService {
       );
     }
 
+    for (const paymentId of cancelledChangePaymentIds) {
+      await this.refunds.cancelPaymentById?.(new Types.ObjectId(paymentId)).catch((error) =>
+        this.logger.warn(
+          `Flight ${flightId} cancelled: fare_difference PaymentIntent cancel failed for payment ${paymentId}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        ),
+      );
+    }
+
     const refunds: Array<{ bookingId: string; id: string; stripeRefundId: string }> = [];
+    const failedRefundBookings = new Set<string>();
     for (const booking of cancelled) {
       const bookingObjectId = new Types.ObjectId(booking.id);
       try {
@@ -444,8 +535,15 @@ export class FlightsService {
         );
         refunds.push({ bookingId: booking.id, ...refund });
       } catch (error) {
-        // The cancellation stands; P7's reconcile can pick the refund up. Never
-        // fail the whole route after its transaction has already committed.
+        // The cancellation stands; attach any recorded failed refund row and notify
+        // the passenger so support/reconcile has visibility.
+        failedRefundBookings.add(booking.id);
+        const failedId = await this.refunds
+          .latestFailedRefundId?.(bookingObjectId, 'flight_cancelled')
+          .catch(() => null);
+        if (failedId) {
+          await this.bookings.attachCancellationRefund(bookingObjectId, failedId).catch(() => undefined);
+        }
         this.logger.error(
           `Flight ${flightId} cancelled but the refund for booking ${booking.id} failed: ${
             error instanceof Error ? error.message : String(error)
@@ -457,21 +555,28 @@ export class FlightsService {
     const refunded = new Set(refunds.map((refund) => refund.bookingId));
     for (const booking of cancelled) {
       await this.notifications
-        .notify(booking.userId, 'booking_cancelled', {
+        .tryNotify(booking.userId, 'booking_cancelled', {
           reference: booking.reference,
           bookingType: 'flight',
           bookingId: booking.id,
-        })
-        .catch(() => undefined);
+        });
       if (refunded.has(booking.id)) {
         await this.notifications
-          .notify(booking.userId, 'refund_issued', {
+          .tryNotify(booking.userId, 'refund_issued', {
             reference: booking.reference,
             bookingType: 'flight',
             bookingId: booking.id,
             amountMinor: booking.totalMinor,
-          })
-          .catch(() => undefined);
+          });
+      } else if (failedRefundBookings.has(booking.id)) {
+        await this.notifications
+          .tryNotify(booking.userId, 'refund_issued', {
+            reference: booking.reference,
+            bookingType: 'flight',
+            bookingId: booking.id,
+            amountMinor: booking.totalMinor,
+            status: 'failed',
+          });
       }
     }
 
@@ -548,17 +653,26 @@ export class FlightsService {
     response.send(lines.join('\r\n'));
   }
 
-  private async notifyScheduleChange(flightId: Types.ObjectId, departureUtc: Date): Promise<void> {
+  /**
+   * GEN-06: `effectiveDate` carries the new departure as the departure airport's
+   * wall clock with its UTC offset (`2026-12-20T14:30:00+02:00`), so the inbox
+   * and email show airport-local time and the value is still one ISO instant.
+   */
+  private async notifyScheduleChange(
+    flightId: Types.ObjectId,
+    departureUtc: Date,
+    departureZone: string,
+  ): Promise<void> {
+    const effectiveDate = this.timezone.format(departureUtc, departureZone);
     const confirmed = await this.bookings.listForFlight(flightId, ['confirmed']);
     for (const booking of confirmed) {
       await this.notifications
-        .notify(booking.userId, 'schedule_changed', {
+        .tryNotify(booking.userId, 'schedule_changed', {
           reference: booking.reference,
           bookingType: 'flight',
           bookingId: booking.id,
-          effectiveDate: departureUtc.toISOString(),
-        })
-        .catch(() => undefined);
+          effectiveDate,
+        });
     }
   }
 
@@ -576,11 +690,7 @@ export class FlightsService {
       departureUtc: { $gte: start, $lt: end },
       ...(excludeFlightId ? { _id: { $ne: excludeFlightId } } : {}),
     });
-    if (clash) {
-      throw new AppError('DUPLICATE', 'That flight number already exists on this departure date.', [
-        { field: 'flightNumber', issue: 'unique per airline per departure date' },
-      ]);
-    }
+    if (clash) throw duplicateFlightError();
   }
 
   private async requireAirport(code: string): Promise<Airport> {
@@ -653,4 +763,20 @@ function csv(value: string | number): string {
   const raw = String(value);
   const safe = /^[\s]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;
+}
+
+/** FLT-03: the one message for a repeated flight number on a departure date. */
+function duplicateFlightError(): AppError {
+  return new AppError('DUPLICATE', 'That flight number already exists on this departure date.', [
+    { field: 'flightNumber', issue: 'unique per airline per departure date' },
+  ]);
+}
+
+/**
+ * The read-then-write check above answers the common case with a clear message;
+ * the unique index catches the race where two requests pass it at once.
+ */
+function rethrowDuplicateFlight(error: unknown): never {
+  if (isDuplicateKeyError(error)) throw duplicateFlightError();
+  throw error;
 }

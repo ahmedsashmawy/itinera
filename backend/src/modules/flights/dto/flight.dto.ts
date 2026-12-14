@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsMongoId,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -11,7 +12,13 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { CABIN_CLASSES, CabinClass } from '../../../database/schemas/flight-catalog.schema';
+import { PageQueryDto } from '../../../common/pagination/pagination';
+import {
+  CABIN_CLASSES,
+  CabinClass,
+  FLIGHT_STATUSES,
+  FlightStatus,
+} from '../../../database/schemas/flight-catalog.schema';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
@@ -143,4 +150,19 @@ export class CancelFlightDto {
   @ApiProperty({ example: false })
   @IsBoolean()
   confirm: boolean;
+}
+
+export class ListOperatorFlightsQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ enum: FLIGHT_STATUSES, example: 'scheduled' })
+  @IsOptional()
+  @IsIn(FLIGHT_STATUSES as unknown as string[])
+  status?: FlightStatus;
+
+  @ApiPropertyOptional({
+    example: '674a1f0e8b3c2a0012ab34cd',
+    description: 'Admin only: filter flights by airline.',
+  })
+  @IsOptional()
+  @IsMongoId()
+  airlineId?: string;
 }

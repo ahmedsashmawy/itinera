@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, Min } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsMongoId,
+  IsOptional,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 import { BOOKING_GROUPS, type BookingGroup } from '../flight-vocabulary';
 
@@ -39,4 +50,33 @@ export class ListFlightBookingsQueryDto {
   @IsOptional()
   @IsIn(BOOKING_GROUPS)
   group?: BookingGroup;
+}
+
+/** One target segment for FLT-27 flight change (same route and cabin class). */
+export class ChangeFlightSegmentDto {
+  @ApiProperty({ example: '6708f1a1c2b3d4e5f6071829', description: 'Target flight id.' })
+  @IsMongoId()
+  flightId!: string;
+
+  @ApiProperty({ example: '6708f1a1c2b3d4e5f607182a', description: 'Target cabin id on that flight.' })
+  @IsMongoId()
+  cabinId!: string;
+}
+
+/**
+ * FLT-27 — `PATCH /api/flight-bookings/:id/change-flight`.
+ * Carries one target per segment (same count as the booking: 1 for one-way, 2 for round-trip).
+ */
+export class ChangeFlightBookingDto {
+  @ApiProperty({
+    type: [ChangeFlightSegmentDto],
+    example: [{ flightId: '6708f1a1c2b3d4e5f6071829', cabinId: '6708f1a1c2b3d4e5f607182a' }],
+    description: 'Target segments in the same order as the booking segments.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(2)
+  @ValidateNested({ each: true })
+  @Type(() => ChangeFlightSegmentDto)
+  segments!: ChangeFlightSegmentDto[];
 }

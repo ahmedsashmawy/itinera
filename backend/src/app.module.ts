@@ -4,6 +4,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { CommonModule } from './common/common.module';
+import { FavouritesModule } from './modules/favourites/favourites.module';
 import { ErrorFilter } from './common/filters/error.filter';
 import { AppValidationPipe } from './common/validation/app-validation.pipe';
 import { validateEnv } from './config/env';
@@ -17,6 +18,7 @@ import { BlogModule } from './modules/blog/blog.module';
 import { FlightsModule } from './modules/flights/flights.module';
 import { HotelsModule } from './modules/hotels/hotels.module';
 import { FxModule } from './modules/fx/fx.module';
+import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
 import { MediaModule } from './modules/media/media.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -55,7 +57,9 @@ import { ItinerariesModule } from './itineraries/itineraries.module';
     FlightsModule,
     PaymentsModule,
     BlogModule,
+    FavouritesModule,
     FxModule,
+    HealthModule,
     AuthModule,
     UsersModule,
     HotelBookingsModule,

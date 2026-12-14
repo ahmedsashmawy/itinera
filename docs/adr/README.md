@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Seven decisions, one page each. They are the ones that are hard to reverse, surprising without context, and a real trade-off — section 14 of the brief asks for exactly that justification.
+Nine decisions, one page each. They are the ones that are hard to reverse, surprising without context, and a real trade-off — section 14 of the brief asks for exactly that justification.
 
 | ADR | Decision | Requirements |
 |---|---|---|
@@ -11,5 +11,7 @@ Seven decisions, one page each. They are the ones that are hard to reverse, surp
 | [0005](0005-one-session-read-per-request.md) | One session read per request, throttled activity write | ACC-06, ACC-19 |
 | [0006](0006-two-httponly-cookies.md) | Two httpOnly cookies per ACC-19 | ACC-04, ACC-06, ACC-19 |
 | [0007](0007-flight-completion-trigger.md) | Flight completion on departure | GEN-11, FLT-23 |
+| [0008](0008-nextjs-bff-cookie-forwarding.md) | Next.js same-origin rewrites and SSR cookie forwarding | ACC-04, ACC-06, ACC-10, ACC-19 |
+| [0009](0009-rendering-strategy-matrix.md) | Next.js App Router per-route rendering strategy matrix | GEN-14, BLG-02, BLG-12, ITN-21 |
 
-Format: Context, Decision, Consequences, Alternatives rejected, References. Status is `Accepted` for all seven on 17/11/2026; changing one needs a new ADR, not an edit here.
+Format: Context, Decision, Consequences, Alternatives rejected, References. Status is `Accepted` for 0001–0007 on 17/11/2026 and 0008–0009 on 07/12/2026; changing one needs a new ADR, not an edit here.

@@ -153,6 +153,13 @@ export class RoomInventoryService {
     const booking = await this.loadBooking(bookingId, session);
     const { filter, expectedRows } = this.rowsOf(booking);
 
+    const heldRows = await this.roomNights
+      .countDocuments({ ...filter, state: 'held' })
+      .session(session);
+    if (heldRows !== expectedRows) {
+      throw HotelFailure.holdExpired(String(bookingId));
+    }
+
     const result = await this.roomNights.updateMany(
       { ...filter, state: 'held' },
       { $set: { state: 'booked' }, $unset: { expiresAt: 1 } },

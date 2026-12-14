@@ -40,7 +40,10 @@
                 "provider_deactivated",
                 "moderator_created",
                 "admin_password_reset",
-                "report_decided"
+                "report_decided",
+                "content_hidden",
+                "account_reactivated",
+                "provider_reactivated"
               ]
             }
           },
@@ -418,6 +421,28 @@
           }
         },
         "summary": "List supported currencies and their minor-unit exponent (GEN-12)",
+        "tags": [
+          "Reference"
+        ]
+      }
+    },
+    "/api/reference/config": {
+      "get": {
+        "operationId": "ReferenceController_config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Public platform configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceConfigDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Platform currency used for every price and amount (GEN-12)",
         "tags": [
           "Reference"
         ]
@@ -879,6 +904,17 @@
                 "departure"
               ]
             }
+          },
+          {
+            "name": "returnPage",
+            "required": false,
+            "in": "query",
+            "description": "Page number for round-trip returnData.",
+            "schema": {
+              "minimum": 1,
+              "example": 1,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -964,6 +1000,94 @@
           }
         ],
         "summary": "FLT-03: create a flight from each airport local time (owning moderator)",
+        "tags": [
+          "Flights"
+        ]
+      },
+      "get": {
+        "operationId": "FlightCatalogController_listForOperator",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Starts at 1. Page size is fixed at 10.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "scheduled",
+              "type": "string",
+              "enum": [
+                "scheduled",
+                "departed",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "airlineId",
+            "required": false,
+            "in": "query",
+            "description": "Admin only: filter flights by airline.",
+            "schema": {
+              "example": "674a1f0e8b3c2a0012ab34cd",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated flights (page size 10) with airport IANA zones and cabin inventories.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "data": [
+                      {
+                        "id": "674a1f0e8b3c2a0012ab34d0",
+                        "airlineId": "674a1f0e8b3c2a0012ab34cf",
+                        "flightNumber": "MS801",
+                        "departureAirportId": "CAI",
+                        "arrivalAirportId": "JFK",
+                        "departureUtc": "2027-12-01T08:00:00.000Z",
+                        "arrivalUtc": "2027-12-01T19:00:00.000Z",
+                        "departureTimeZone": "Africa/Cairo",
+                        "arrivalTimeZone": "America/New_York",
+                        "durationMin": 660,
+                        "status": "scheduled",
+                        "cabins": []
+                      }
+                    ],
+                    "meta": {
+                      "page": 1,
+                      "limit": 10,
+                      "total": 1,
+                      "totalPages": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN"
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "FLT-03, FLT-05, FLT-29: list flights for the owning airline moderator (or admin)",
         "tags": [
           "Flights"
         ]
@@ -1614,6 +1738,64 @@
         ]
       }
     },
+    "/api/flight-bookings/{id}/change-flight": {
+      "patch": {
+        "operationId": "FlightBookingsController_changeFlight",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeFlightBookingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Immediate swap for deltaMinor <= 0 (with refundId/refundStatus when lower fare), or a fare_difference PaymentIntent awaiting webhook settlement when deltaMinor > 0.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "bookingId": "66f1a0c2b1d4e5f6a7b8c9e0",
+                    "reference": "TRV-7KQ2M9",
+                    "status": "confirmed",
+                    "settled": false,
+                    "deltaMinor": 5000,
+                    "totalMinor": 24500,
+                    "newTotalMinor": 29500,
+                    "paymentId": "66f1c0a1b2c3d4e5f6071829",
+                    "clientSecret": "pi_3Q..._secret_...",
+                    "paymentStatus": "pending",
+                    "expiresAt": "2027-12-01T08:40:00.000Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "Change a Confirmed flight booking to another flight on the same route and cabin (FLT-27)",
+        "tags": [
+          "Flights"
+        ]
+      }
+    },
     "/api/flight-bookings/{id}/e-ticket": {
       "get": {
         "operationId": "FlightBookingsController_eTicket",
@@ -1735,7 +1917,7 @@
                     "bookingType": "flight",
                     "bookingId": "66f1c0a1b2c3d4e5f6071830",
                     "amountMinor": 25000,
-                    "currency": "USD",
+                    "currency": "EGP",
                     "status": "pending",
                     "purpose": "booking",
                     "createdAt": "2026-11-19T09:00:00.000Z"
@@ -1989,7 +2171,7 @@
                     "bookingId": "66f1c0a1b2c3d4e5f6071830",
                     "bookingType": "flight",
                     "amountMinor": 18750,
-                    "currency": "USD",
+                    "currency": "EGP",
                     "status": "refunded",
                     "reason": "customer_cancellation",
                     "createdAt": "2026-11-19T10:20:00.000Z"
@@ -2573,6 +2755,66 @@
           }
         ],
         "summary": "HTL-23: review my Completed reservation (one review per reservation, whatever its room count)",
+        "tags": [
+          "Hotels"
+        ]
+      },
+      "get": {
+        "description": "Returns the one review for a booking the caller owns, or null when it has not been reviewed. Hidden reviews stay visible to their author.",
+        "operationId": "HotelReviewsController_getForBooking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The review, or null: id, hotelId, bookingId, userId, author (\"Deleted user\" when deactivated), rating, comment, reply, createdAt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "id": "6740a1f2c3d4e5f6a7b8c9e1",
+                    "hotelId": "6740a1f2c3d4e5f6a7b8c9d0",
+                    "bookingId": "6740a1f2c3d4e5f6a7b8c9e0",
+                    "userId": "6740a1f2c3d4e5f6a7b8c9a1",
+                    "author": "Nour Hassan",
+                    "rating": 5,
+                    "comment": "Quiet room, friendly staff and a lovely view of the Nile.",
+                    "reply": {
+                      "body": "Thank you for staying with us.",
+                      "at": "2026-11-20T10:00:00.000Z"
+                    },
+                    "createdAt": "2026-11-19T18:30:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the id is not an ObjectId"
+          },
+          "401": {
+            "description": "AUTH_REQUIRED: no session; `details` carries the requested path (ACC-10)"
+          },
+          "403": {
+            "description": "FORBIDDEN: not a registered user"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or it is another user's"
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "HTL-23/24: read my review of one reservation (single lookup, not the hotel list)",
         "tags": [
           "Hotels"
         ]
@@ -3414,6 +3656,7 @@
                     "likeCount": 4,
                     "commentCount": 2,
                     "score": 6,
+                    "isHidden": false,
                     "author": {
                       "id": "66f1c0a1b2c3d4e5f6071801",
                       "name": "Omar Abd El Hady"
@@ -3498,6 +3741,7 @@
                         "likeCount": 4,
                         "commentCount": 2,
                         "score": 6,
+                        "isHidden": false,
                         "author": {
                           "id": "66f1c0a1b2c3d4e5f6071801",
                           "name": "Omar Abd El Hady"
@@ -3564,6 +3808,7 @@
                         "likeCount": 4,
                         "commentCount": 2,
                         "score": 6,
+                        "isHidden": false,
                         "author": {
                           "id": "66f1c0a1b2c3d4e5f6071801",
                           "name": "Omar Abd El Hady"
@@ -3706,6 +3951,70 @@
       }
     },
     "/api/posts/{id}/comments": {
+      "get": {
+        "description": "Public for a published, visible post; a draft or hidden post is readable by its author and an admin. Hidden comments stay visible only to their own author and admins.",
+        "operationId": "BlogController_listComments",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Starts at 1. Page size is fixed at 10.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "At most ten comments, oldest first, with the shared page meta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "data": [
+                      {
+                        "id": "66f1c0a1b2c3d4e5f6071850",
+                        "body": "I would add the Philosopher’s Path at dawn.",
+                        "author": {
+                          "id": "66f1c0a1b2c3d4e5f6071801",
+                          "name": "Omar Abd El Hady"
+                        },
+                        "createdAt": "2026-11-19T10:00:00.000Z",
+                        "updatedAt": "2026-11-19T10:00:00.000Z"
+                      }
+                    ],
+                    "meta": {
+                      "page": 1,
+                      "limit": 10,
+                      "total": 1,
+                      "totalPages": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND (absent, a draft or hidden post for other viewers, or a deactivated author)"
+          }
+        },
+        "summary": "BLG-05, GEN-05: read one page of a post’s comments, oldest first",
+        "tags": [
+          "Blog"
+        ]
+      },
       "post": {
         "operationId": "BlogController_comment",
         "parameters": [
@@ -3745,6 +4054,62 @@
           }
         ],
         "summary": "BLG-05: comment on a published post",
+        "tags": [
+          "Blog"
+        ]
+      }
+    },
+    "/api/posts/{id}/itinerary": {
+      "patch": {
+        "operationId": "BlogController_attachItinerary",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachItineraryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated post with itineraryId attached or null.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "id": "66f1c0a1b2c3d4e5f6071820",
+                    "title": "Three days in Kyoto",
+                    "itineraryId": "66f1c0a1b2c3d4e5f6071830"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED"
+          },
+          "404": {
+            "description": "NOT_FOUND (post or linkable itinerary not found)"
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "BLG-13: attach or detach an itinerary on your own post",
         "tags": [
           "Blog"
         ]
@@ -4151,6 +4516,7 @@
                         "likeCount": 4,
                         "commentCount": 2,
                         "score": 6,
+                        "isHidden": false,
                         "author": {
                           "id": "66f1c0a1b2c3d4e5f6071801",
                           "name": "Omar Abd El Hady"
@@ -4230,6 +4596,7 @@
                           "likeCount": 4,
                           "commentCount": 2,
                           "score": 6,
+                          "isHidden": false,
                           "author": {
                             "id": "66f1c0a1b2c3d4e5f6071801",
                             "name": "Omar Abd El Hady"
@@ -4276,6 +4643,210 @@
         "summary": "BLG-12: public author page with their published posts and public itineraries",
         "tags": [
           "Blog"
+        ]
+      }
+    },
+    "/api/favourites": {
+      "get": {
+        "operationId": "FavouritesController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Starts at 1. Page size is fixed at 10.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "hotel",
+              "type": "string",
+              "enum": [
+                "hotel",
+                "itinerary"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated saved favourites (page size 10).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "data": [
+                      {
+                        "id": "674a1f0e8b3c2a0012ab34e0",
+                        "targetType": "hotel",
+                        "targetId": "674a1f0e8b3c2a0012ab34cd",
+                        "target": {
+                          "name": "Nile View Hotel",
+                          "cityId": "cairo",
+                          "countryCode": "EG",
+                          "starClass": 5,
+                          "ratingAvg": 4.5,
+                          "photo": "/uploads/seed/hotel.png"
+                        },
+                        "createdAt": "2026-12-07T18:00:00.000Z"
+                      }
+                    ],
+                    "meta": {
+                      "page": 1,
+                      "limit": 10,
+                      "total": 1,
+                      "totalPages": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "BON-02: list saved hotels and public itineraries",
+        "tags": [
+          "Favourites"
+        ]
+      },
+      "post": {
+        "operationId": "FavouritesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFavouriteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The saved favourite with its hydrated summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "id": "674a1f0e8b3c2a0012ab34e0",
+                    "targetType": "hotel",
+                    "targetId": "674a1f0e8b3c2a0012ab34cd",
+                    "target": {
+                      "name": "Nile View Hotel",
+                      "cityId": "cairo",
+                      "countryCode": "EG",
+                      "starClass": 5,
+                      "ratingAvg": 4.5,
+                      "photo": "/uploads/seed/hotel.png"
+                    },
+                    "createdAt": "2026-12-07T18:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED"
+          },
+          "404": {
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "description": "DUPLICATE"
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "BON-02: save a hotel or public itinerary to favourites",
+        "tags": [
+          "Favourites"
+        ]
+      }
+    },
+    "/api/favourites/{id}": {
+      "delete": {
+        "operationId": "FavouritesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Favourite removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "id": "674a1f0e8b3c2a0012ab34e0",
+                    "deleted": true
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "NOT_FOUND"
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "BON-02: remove a saved favourite",
+        "tags": [
+          "Favourites"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "HealthController_check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Application and MongoDB connection are ready.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "status": "ok",
+                    "db": "connected",
+                    "timestamp": "2026-12-07T19:00:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "MongoDB is not connected."
+          }
+        },
+        "summary": "Health check for cloud deployment probes (GEN-12, §7.3)",
+        "tags": [
+          "Health"
         ]
       }
     },
@@ -4505,6 +5076,142 @@
           }
         ],
         "summary": "Change the password with the current one and revoke other sessions (ACC-08)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Always returns 200 without revealing whether the email exists.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "sent": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Request a password reset link by email (ACC-07)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Password updated and all sessions revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "reset": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reset password using a single-use token and revoke all sessions (ACC-07)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/verify-email": {
+      "get": {
+        "operationId": "AuthController_verifyEmail",
+        "parameters": [
+          {
+            "name": "token",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "example": "opaque-verification-token-from-email",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Email verified; user may now complete bookings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "verified": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Verify email address from the 24-hour verification link (ACC-02)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/resend-verification": {
+      "post": {
+        "operationId": "AuthController_resendVerification",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendVerificationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Always returns 200 without revealing account state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "sent": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Resend the email verification link (ACC-02)",
         "tags": [
           "Auth"
         ]
@@ -4748,6 +5455,12 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (invalid filter or page parameter)."
+          },
+          "403": {
+            "description": "FORBIDDEN (admin role required)."
           }
         },
         "security": [
@@ -4798,6 +5511,15 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (password or provider rules)."
+          },
+          "404": {
+            "description": "NOT_FOUND (missing airline or hotel provider)."
+          },
+          "409": {
+            "description": "DUPLICATE (email already registered)."
           }
         },
         "security": [
@@ -4845,6 +5567,12 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "FORBIDDEN (admin account cannot be suspended)."
+          },
+          "404": {
+            "description": "NOT_FOUND (account not found)."
           }
         },
         "security": [
@@ -4892,6 +5620,12 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "NOT_FOUND (account not found)."
+          },
+          "409": {
+            "description": "VERSION_CONFLICT (deactivated account cannot be reactivated)."
           }
         },
         "security": [
@@ -4907,7 +5641,7 @@
     },
     "/api/admin/bookings": {
       "get": {
-        "description": "Read-only. Each row carries reference, user, provider, dates, totalMinor, status and the booking date. Filter by `?type=flight|hotel`, `?status=` and an inclusive `?from=`/`?to=` range on the booking date. Uses $unionWith when type is omitted.",
+        "description": "Read-only. Each row carries reference, user, provider, dates, totalMinor, status and the booking date. Filter by `?type=flight|hotel`, `?status=` and an inclusive `?from=`/`?to=` range on the travel date (flight departure / hotel stay). Uses $unionWith when type is omitted.",
         "operationId": "AdminController_listBookings",
         "parameters": [
           {
@@ -4955,6 +5689,7 @@
             "name": "from",
             "required": false,
             "in": "query",
+            "description": "Travel date lower bound (flight departure / hotel stay); inclusive.",
             "schema": {
               "example": "2026-11-01T00:00:00.000Z",
               "type": "string"
@@ -4964,6 +5699,7 @@
             "name": "to",
             "required": false,
             "in": "query",
+            "description": "Travel date upper bound (flight departure / hotel stay); inclusive.",
             "schema": {
               "example": "2026-11-30T23:59:59.999Z",
               "type": "string"
@@ -4996,6 +5732,7 @@
                           "departureUtc": "2026-12-01T08:00:00.000Z"
                         },
                         "totalMinor": 24500,
+                        "currency": "EGP",
                         "status": "confirmed",
                         "createdAt": "2026-11-18T09:30:00.000Z"
                       }
@@ -5018,6 +5755,96 @@
           }
         ],
         "summary": "ACC-17 - Read every flight and hotel booking (page size 10)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/providers": {
+      "get": {
+        "description": "Page size 10. Filter by `?type=airline|hotel`, `?isActive=true|false`, or `?q=`.",
+        "operationId": "AdminController_listProviders",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Starts at 1. Page size is fixed at 10.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000000,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "airline",
+              "type": "string",
+              "enum": [
+                "airline",
+                "hotel"
+              ]
+            }
+          },
+          {
+            "name": "isActive",
+            "required": false,
+            "in": "query",
+            "description": "Filter by active status (true or false).",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Matches provider name or airline code.",
+            "schema": {
+              "example": "Egypt",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of airlines and hotels sorted by name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "data": [
+                      {
+                        "id": "674a1f0e8b3c2a0012ab34cd",
+                        "type": "airline",
+                        "name": "EgyptAir",
+                        "code": "MS",
+                        "isActive": true
+                      }
+                    ],
+                    "meta": {
+                      "page": 1,
+                      "limit": 10,
+                      "total": 1,
+                      "totalPages": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "ACC-13, ACC-15 - List airlines and hotels for moderator assignment and status management",
         "tags": [
           "Admin"
         ]
@@ -5063,6 +5890,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "NOT_FOUND (provider not found)."
           }
         },
         "security": [
@@ -5078,7 +5908,7 @@
     },
     "/api/admin/providers/{type}/{id}/reactivate": {
       "patch": {
-        "description": "Reverses the search and booking rules only. No notification or audit row: the closed vocabularies in modules.md 8 have no reactivation literal. Idempotent.",
+        "description": "Reverses the search and booking rules only and writes a `provider_reactivated` audit row when the state changes (GEN-07). No notification. Idempotent.",
         "operationId": "AdminController_reactivateProvider",
         "parameters": [
           {
@@ -5116,6 +5946,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "NOT_FOUND (provider not found)."
           }
         },
         "security": [
@@ -5160,6 +5993,7 @@
               "example": {
                 "from": null,
                 "to": null,
+                "currency": "EGP",
                 "totals": {
                   "bookings": 42,
                   "revenueMinor": 512000,
@@ -5184,6 +6018,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED (invalid from/to range)."
           }
         },
         "security": [
@@ -5403,7 +6240,7 @@
     },
     "/api/admin/content/{type}/{id}/hide": {
       "patch": {
-        "description": "Sets `isHidden` on the named item without a report. Hiding a review recalculates the parent hotel rating aggregates. Hidden content is visible only to its author and admins (P7/P8 reads).",
+        "description": "Sets `isHidden` on the named item without a report. Hiding a review recalculates the parent hotel rating aggregates. Hidden content is visible only to its author and admins (P7/P8 reads). Writes the `content_hidden` audit row (GEN-07).",
         "operationId": "AdminReportsController_hideContent",
         "parameters": [
           {
@@ -5802,6 +6639,62 @@
               "example": 1,
               "type": "number"
             }
+          },
+          {
+            "name": "adults",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "children",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "example": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "infants",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "example": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cabinClass",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "economy",
+              "type": "string",
+              "enum": [
+                "economy",
+                "premium_economy",
+                "business",
+                "first"
+              ]
+            }
+          },
+          {
+            "name": "returnPage",
+            "required": false,
+            "in": "query",
+            "description": "Page number for returnData.",
+            "schema": {
+              "minimum": 1,
+              "example": 1,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -5898,8 +6791,48 @@
         ]
       }
     },
+    "/api/itineraries/{id}/pdf": {
+      "get": {
+        "operationId": "ItinerariesController_exportPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "display",
+            "required": false,
+            "in": "query",
+            "description": "Defaults to the caller's preferredCurrency.",
+            "schema": {
+              "example": "EUR",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Binary PDF download with Content-Disposition: attachment."
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "ITN-28 - Export an itinerary as PDF",
+        "tags": [
+          "Itineraries"
+        ]
+      }
+    },
     "/api/itineraries/{id}": {
       "get": {
+        "description": "Owner only (ACC-11). An admin may open another user's itinerary only once it has been reported or hidden (GEN-10), and never sees its linked bookings. Otherwise 403.",
         "operationId": "ItinerariesController_get",
         "parameters": [
           {
@@ -6522,7 +7455,7 @@
     },
     "/api/activities/{id}/images/{imageId}": {
       "delete": {
-        "description": "The media row and its file go together; someone else's image is 404.",
+        "description": "`imageId` is the media id from the upload response or the filename of a URL in `activity.images`. The media row and its file go together; someone else's image is 404.",
         "operationId": "ActivitiesController_removeImage",
         "parameters": [
           {
@@ -6765,6 +7698,14 @@
     {
       "name": "Blog",
       "description": ""
+    },
+    {
+      "name": "Favourites",
+      "description": ""
+    },
+    {
+      "name": "Health",
+      "description": ""
     }
   ],
   "servers": [],
@@ -6841,6 +7782,19 @@
           "payload",
           "emailStatus",
           "createdAt"
+        ]
+      },
+      "ReferenceConfigDto": {
+        "type": "object",
+        "properties": {
+          "platformCurrency": {
+            "type": "string",
+            "example": "EGP",
+            "description": "Platform currency (uppercased)."
+          }
+        },
+        "required": [
+          "platformCurrency"
         ]
       },
       "BaggagePolicyDto": {
@@ -7323,6 +8277,46 @@
         },
         "required": [
           "confirm"
+        ]
+      },
+      "ChangeFlightSegmentDto": {
+        "type": "object",
+        "properties": {
+          "flightId": {
+            "type": "string",
+            "example": "6708f1a1c2b3d4e5f6071829",
+            "description": "Target flight id."
+          },
+          "cabinId": {
+            "type": "string",
+            "example": "6708f1a1c2b3d4e5f607182a",
+            "description": "Target cabin id on that flight."
+          }
+        },
+        "required": [
+          "flightId",
+          "cabinId"
+        ]
+      },
+      "ChangeFlightBookingDto": {
+        "type": "object",
+        "properties": {
+          "segments": {
+            "example": [
+              {
+                "flightId": "6708f1a1c2b3d4e5f6071829",
+                "cabinId": "6708f1a1c2b3d4e5f607182a"
+              }
+            ],
+            "description": "Target segments in the same order as the booking segments.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeFlightSegmentDto"
+            }
+          }
+        },
+        "required": [
+          "segments"
         ]
       },
       "CreatePaymentDto": {
@@ -7884,6 +8878,20 @@
           }
         }
       },
+      "AttachItineraryDto": {
+        "type": "object",
+        "properties": {
+          "itineraryId": {
+            "type": "object",
+            "example": "66f1c0a1b2c3d4e5f6071830",
+            "nullable": true,
+            "description": "Own or public itinerary id, or null to detach."
+          }
+        },
+        "required": [
+          "itineraryId"
+        ]
+      },
       "CreateCommentDto": {
         "type": "object",
         "properties": {
@@ -7895,6 +8903,27 @@
         },
         "required": [
           "body"
+        ]
+      },
+      "CreateFavouriteDto": {
+        "type": "object",
+        "properties": {
+          "targetType": {
+            "type": "string",
+            "enum": [
+              "hotel",
+              "itinerary"
+            ],
+            "example": "hotel"
+          },
+          "targetId": {
+            "type": "string",
+            "example": "674a1f0e8b3c2a0012ab34cd"
+          }
+        },
+        "required": [
+          "targetType",
+          "targetId"
         ]
       },
       "RegisterDto": {
@@ -7959,6 +8988,48 @@
         "required": [
           "currentPassword",
           "newPassword"
+        ]
+      },
+      "ForgotPasswordDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "nour@example.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "opaque-reset-token-from-email"
+          },
+          "newPassword": {
+            "type": "string",
+            "example": "Alexandria2027",
+            "description": "Password must be at least 8 characters and include a letter and a digit."
+          }
+        },
+        "required": [
+          "token",
+          "newPassword"
+        ]
+      },
+      "ResendVerificationDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "nour@example.com"
+          }
+        },
+        "required": [
+          "email"
         ]
       },
       "UpdateMeDto": {
@@ -8189,6 +9260,10 @@
             "example": "2026-11-30T23:59:59.999Z",
             "nullable": true
           },
+          "currency": {
+            "type": "string",
+            "example": "EGP"
+          },
           "totals": {
             "$ref": "#/components/schemas/AnalyticsTotalsView"
           },
@@ -8202,6 +9277,7 @@
         "required": [
           "from",
           "to",
+          "currency",
           "totals",
           "providers"
         ]
