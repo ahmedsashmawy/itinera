@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { ChevronLeft as CaretLeftIcon, ChevronRight as CaretRightIcon } from 'lucide-react';
 import type { ChevronProps, ClassNames } from 'react-day-picker';
 import { cn } from '@/lib/utils';
 
@@ -84,7 +84,7 @@ export function calendarClassNames({ single = false }: CalendarClassNamesOptions
 }
 
 /**
- * Phosphor chevrons for the month navigation (and the dropdown caret), never
+ * Lucide chevrons for the month navigation (and the dropdown caret), never
  * the library's default SVG.
  */
 export function CalendarChevron({ orientation = 'right', className }: ChevronProps) {

@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRightIcon, TicketIcon } from '@phosphor-icons/react';
+import { ArrowRight as ArrowRightIcon, Ticket as TicketIcon } from 'lucide-react';
 import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -274,7 +274,7 @@ export function FlightResults({
         className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)]"
       >
         <div className="flex items-center gap-2">
-          <TicketIcon aria-hidden="true" weight="duotone" className="size-4 text-primary" />
+          <TicketIcon aria-hidden="true" className="size-4 text-primary" />
           <h2 className="font-display text-base font-semibold tracking-tight text-foreground">
             Your selection
           </h2>

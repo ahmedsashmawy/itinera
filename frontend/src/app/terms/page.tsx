@@ -18,7 +18,7 @@ export default function TermsPage() {
         <CardHeader>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Terms of Service</h1>
           <CardDescription>
-            Demo terms for the Itinera course submission. These explain how this workspace behaves; they are not a commercial contract.
+            Demo terms for the Itinera course submission; they are not a commercial contract.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5 text-sm leading-relaxed text-muted-foreground">
@@ -43,7 +43,7 @@ export default function TermsPage() {
           <section className="flex flex-col gap-1.5">
             <h2 className="font-display text-base font-semibold text-foreground">Content</h2>
             <p>
-              You keep responsibility for the itineraries, stories, comments and reviews you publish. Public itineraries are read-only for other travellers; moderators and administrators may hide content that breaches the project rules.
+              You keep responsibility for the itineraries, stories, comments and reviews you publish. Public itineraries are read-only for other travelers; moderators and administrators may hide content that breaches the project rules.
             </p>
           </section>
           <div className="flex flex-wrap gap-3 pt-2">

@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { HeartIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { HeartIcon } from "@/components/icons/heart-icon";
+import { useIconTrigger } from "@/components/icons/use-icon-trigger";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { CopyButton } from "@/components/shared/copy-button";
 import { PaginationBar } from "@/components/shared/pagination-bar";
@@ -14,6 +16,7 @@ import { apiFetch } from "@/lib/api/client";
 import { ApiRequestError, type PagedResponse } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth/auth-context";
 import { formatInTimeZone } from "@/lib/format/dates";
+import { cn } from "@/lib/utils";
 import { CommentForm } from "./comment-form";
 import { deletePublishedComment, deletePublishedPost } from "./public-deletion-actions";
 import type { PostComment, PostDetail } from "./detail-types";
@@ -30,6 +33,7 @@ export function PostInteractions({ post }: { post: PostDetail }) {
 
 function InteractionPanel({ post }: { post: PostDetail }) {
   const { user, isLoading, redirectToLogin } = useAuth();
+  const shouldReduceMotion = useReducedMotion();
   const router = useRouter();
   const cache = useQueryClient();
   const key = ["blog-interactions", post.id, user?.id ?? null] as const;
@@ -53,6 +57,16 @@ function InteractionPanel({ post }: { post: PostDetail }) {
   });
   const data = detail.data;
   const liked = likedOverride ?? data.likedByViewer ?? null;
+
+  const { ref, start, triggerProps } = useIconTrigger();
+  const wasLiked = useRef(liked);
+  useEffect(() => {
+    if (!wasLiked.current && liked) {
+      start();
+    }
+    wasLiked.current = liked;
+  }, [liked, start]);
+
   // GEN-05/BLG-05: page 1 is inlined in the detail; later pages load on demand.
   const commentPages = useQuery({
     queryKey: [...commentsKey, commentPage],
@@ -205,8 +219,15 @@ function InteractionPanel({ post }: { post: PostDetail }) {
             setNotice("");
             like.mutate(liked === true);
           }}
+          {...triggerProps}
         >
-          <HeartIcon aria-hidden="true" weight={liked ? "fill" : "regular"} />
+          <HeartIcon
+            ref={ref}
+            duration={0.75}
+            size={16}
+            aria-hidden="true"
+            className={cn(liked && "[&_svg]:fill-current")}
+          />
           {liked ? "Liked" : "Like"} <span aria-hidden="true">·</span>{" "}
           {data.likeCount}
         </Button>
@@ -264,74 +285,84 @@ function InteractionPanel({ post }: { post: PostDetail }) {
           <p className="text-sm text-muted-foreground">No comments yet.</p>
         ) : (
           <ol className="divide-y divide-border">
-            {comments.map((comment) => (
-              <li key={comment.id} className="min-w-0 space-y-2 py-4">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="break-words font-semibold [overflow-wrap:anywhere]">
-                    {comment.author.id ? (
-                      <Link
-                        href={`/authors/${encodeURIComponent(comment.author.id)}`}
-                        className="hover:underline"
-                      >
-                        {comment.author.name}
-                      </Link>
-                    ) : (
-                      comment.author.name
-                    )}
-                  </span>
-                  <time
-                    dateTime={comment.createdAt}
-                    className="text-xs text-muted-foreground"
-                  >
-                    {formatInTimeZone(comment.createdAt, "UTC", "date")}
-                  </time>
-                </div>
-                {editing === comment.id ? (
-                  <CommentForm
-                    postId={post.id}
-                    comment={comment}
-                    onSaved={saved}
-                    onCancel={() => setEditing(null)}
-                  />
-                ) : (
-                  <>
-                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                      {comment.body}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-1">
-                      <ReportContentButton
-                        targetType="comment"
-                        targetId={comment.id}
-                        size="icon"
-                      />
-                      {user && user.id === comment.author.id && (
-                        <>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setEditing(comment.id)}
-                          >
-                            Edit comment
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => {
-                              setNotice("");
-                              setRemoval({ type: "comment", id: comment.id });
-                            }}
-                          >
-                            Delete comment
-                          </Button>
-                        </>
+            <AnimatePresence mode="popLayout" initial={false}>
+              {comments.map((comment) => (
+                <m.li
+                  key={comment.id}
+                  layout
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                  animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.98 }}
+                  transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                  className="min-w-0 space-y-2 py-4"
+                >
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="break-words font-semibold [overflow-wrap:anywhere]">
+                      {comment.author.id ? (
+                        <Link
+                          href={`/authors/${encodeURIComponent(comment.author.id)}`}
+                          className="hover:underline"
+                        >
+                          {comment.author.name}
+                        </Link>
+                      ) : (
+                        comment.author.name
                       )}
-                    </div>
-                  </>
-                )}
-              </li>
-            ))}
+                    </span>
+                    <time
+                      dateTime={comment.createdAt}
+                      className="text-xs text-muted-foreground"
+                    >
+                      {formatInTimeZone(comment.createdAt, "UTC", "date")}
+                    </time>
+                  </div>
+                  {editing === comment.id ? (
+                    <CommentForm
+                      postId={post.id}
+                      comment={comment}
+                      onSaved={saved}
+                      onCancel={() => setEditing(null)}
+                    />
+                  ) : (
+                    <>
+                      <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                        {comment.body}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <ReportContentButton
+                          targetType="comment"
+                          targetId={comment.id}
+                          size="icon"
+                        />
+                        {user && user.id === comment.author.id && (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditing(comment.id)}
+                            >
+                              Edit comment
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => {
+                                setNotice("");
+                                setRemoval({ type: "comment", id: comment.id });
+                              }}
+                            >
+                              Delete comment
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </m.li>
+              ))}
+            </AnimatePresence>
           </ol>
         )}
         <PaginationBar meta={commentsMeta} onPageChange={setCommentPage} />

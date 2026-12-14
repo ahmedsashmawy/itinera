@@ -10,6 +10,7 @@ import type { ComputedDay, ItineraryDoc } from '../../src/itineraries/itinerary.
 
 const USD: RateQuote = {
   displayCurrency: 'USD',
+  platformCurrency: 'USD',
   rates: { USD: 1 },
   available: true,
   rateDate: '2026-11-17',
@@ -108,6 +109,7 @@ describe('recalculate', () => {
   it('keeps a city group subtotal per currency, unconverted', () => {
     const quote: RateQuote = {
       displayCurrency: 'USD',
+      platformCurrency: 'USD',
       rates: { USD: 1, JPY: 149.25 },
       available: true,
       rateDate: '2026-11-17',
@@ -212,6 +214,7 @@ describe('per-currency exponent (ITN-18, the JPY x100 bug)', () => {
   it('converts a JPY budget entry in the aggregate view', () => {
     const quote: RateQuote = {
       displayCurrency: 'USD',
+      platformCurrency: 'USD',
       rates: { USD: 1, JPY: 149.25 }, // units per 1 USD
       available: true,
       rateDate: '2026-11-17',
@@ -229,9 +232,10 @@ describe('per-currency exponent (ITN-18, the JPY x100 bug)', () => {
     expect(result.totals.conversionAvailable).toBe(true);
   });
 
-  it('never converts a linked booking price (PAY-04)', () => {
+  it('keeps the stored booking actual in platform currency but converts only the grand total (PAY-04)', () => {
     const quote: RateQuote = {
       displayCurrency: 'JPY',
+      platformCurrency: 'USD',
       rates: { USD: 1, JPY: 149.25 },
       available: true,
       rateDate: '2026-11-17',
@@ -252,14 +256,20 @@ describe('per-currency exponent (ITN-18, the JPY x100 bug)', () => {
       ]),
       quote,
     );
-    // A JPY display would multiply by 149.25 if the booking were converted.
+    // The stored/bucketed actual is never converted or mutated.
     expect(result.totals.byCategory.find((c) => c.category === 'activities')!.actualMinor).toBe(60000);
-    expect(result.totals.grandTotalMinor).toBe(60000);
+    expect(result.totals.byDay[0].actualMinor).toBe(60000);
+    expect(result.days[0].linkedBookings[0].amountMinor).toBe(60000);
+    // Only the mixed-currency grand total converts that actual to display currency:
+    // 60000 minor USD = 600 USD * 149.25 = 89550 minor JPY (0 decimals).
+    expect(result.totals.grandTotalMinor).toBe(89550);
+    expect(result.totals.displayCurrency).toBe('JPY');
   });
 
   it('passes the amount through and flags unavailable when there is no rate', () => {
     const quote: RateQuote = {
       displayCurrency: 'EUR',
+      platformCurrency: 'USD',
       rates: {},
       available: false,
     };

@@ -5,8 +5,9 @@ import { useReducedMotion } from 'motion/react';
 import type { AnimatedIconHandle } from './types';
 
 /**
- * Parent-delegated trigger for Snapicon icons (`trigger="manual"`).
- * Spreading `triggerProps` onto a parent Button, Link, Tab, or card ensures
+ * Parent-delegated trigger for AnimateIcons (Lucide) components.
+ * Passing `ref` puts an AnimateIcons component into controlled mode, so
+ * spreading `triggerProps` onto a parent Button, Link, Tab, or card ensures
  * hover and keyboard focus reliably animate the icon even when `[&_svg]:pointer-events-none`
  * is set on the parent.
  */

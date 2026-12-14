@@ -2,7 +2,11 @@
 
 import * as React from 'react';
 import Image from 'next/image';
-import { ArrowsOutSimpleIcon, CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import {
+  Maximize2 as ArrowsOutSimpleIcon,
+  ChevronLeft as CaretLeftIcon,
+  ChevronRight as CaretRightIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import {

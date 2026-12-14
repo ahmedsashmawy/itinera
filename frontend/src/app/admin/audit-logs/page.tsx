@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ListIcon } from '@phosphor-icons/react/dist/ssr';
+import { List as ListIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { EmptyState } from '@/components/shared/empty-state';
 import {
@@ -14,6 +14,7 @@ import { serverApiFetch } from '@/lib/api/server';
 import type { PagedResponse } from '@/lib/api/types';
 import { formatInTimeZone } from '@/lib/format/dates';
 import { requireAdmin } from '@/features/admin/server-auth';
+import { AuditLogDetailSheet } from '@/features/admin/audit-log-detail-sheet';
 import { ServerFilterForm } from '@/features/admin/server-filter-form';
 import { ServerPagination } from '@/features/admin/server-pagination';
 import { buildQuery, firstParam, oneOf, pageNumber } from '@/features/admin/query';
@@ -53,6 +54,27 @@ const FILTER_FIELDS = [
   { key: 'to', label: 'To', type: 'date' as const },
 ];
 
+/** Metadata is untrusted JSON — never let a nested value render as `[object Object]`. */
+function formatMetadataValue(value: unknown): string {
+  if (value === null || value === undefined) return '—';
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return '—';
+    }
+  }
+  return String(value);
+}
+
+function formatMetadataSummary(metadata: AuditLogRow['metadata'] | null | undefined): string {
+  const entries = Object.entries(metadata ?? {});
+  if (entries.length === 0) return '—';
+  return entries
+    .map(([key, value]) => `${key}: ${formatMetadataValue(value)}`)
+    .join(' · ');
+}
+
 export default async function AdminAuditLogsPage({
   searchParams,
 }: {
@@ -89,7 +111,7 @@ export default async function AdminAuditLogsPage({
       <div className="flex flex-col gap-1.5">
         <h2 className="font-display text-xl font-semibold text-foreground">Audit log</h2>
         <p className="text-sm text-muted-foreground">
-          Append-only record of administrative decisions, newest first.
+          Append-only record of administrative decisions.
         </p>
       </div>
 
@@ -111,7 +133,7 @@ export default async function AdminAuditLogsPage({
         <EmptyState
           title="No audit entries found"
           description="Try a different action, actor or date range."
-          icon={<ListIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          icon={<ListIcon aria-hidden="true" className="size-5" />}
           actionLabel={hasFilters ? 'Clear filters' : undefined}
           actionHref={hasFilters ? '/admin/audit-logs' : undefined}
         />
@@ -122,8 +144,9 @@ export default async function AdminAuditLogsPage({
               <TableHead>Action</TableHead>
               <TableHead>Actor</TableHead>
               <TableHead>Target</TableHead>
-              <TableHead>Details</TableHead>
+              <TableHead>Metadata</TableHead>
               <TableHead>When</TableHead>
+              <TableHead><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -142,12 +165,13 @@ export default async function AdminAuditLogsPage({
                   </span>
                 </TableCell>
                 <TableCell className="max-w-64 truncate text-xs text-muted-foreground">
-                  {Object.entries(row.metadata ?? {})
-                    .map(([key, value]) => `${key}: ${String(value)}`)
-                    .join(' · ') || '—'}
+                  {formatMetadataSummary(row.metadata)}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-xs tabular-nums">
                   {formatInTimeZone(row.createdAt, 'UTC', 'datetime')}
+                </TableCell>
+                <TableCell>
+                  <AuditLogDetailSheet row={row} />
                 </TableCell>
               </TableRow>
             ))}

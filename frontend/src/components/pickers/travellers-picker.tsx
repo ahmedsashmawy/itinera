@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { CheckIcon, InfoIcon, UsersIcon } from '@phosphor-icons/react';
+import { Check as CheckIcon, Info as InfoIcon, Users as UsersIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { PickerField } from './picker-field';
@@ -83,7 +83,7 @@ export function TravellersPicker({
   hideInfants = false,
   maxTotal = 9,
   capacityNoun = 'seats',
-  label = 'Travellers',
+  label = 'Travelers',
   appearance = 'field',
   open,
   onOpenChange,
@@ -119,7 +119,7 @@ export function TravellersPicker({
   ].join(', ');
   const hint = showCabin ? `${cabinOption.label} · ${ages}` : ages;
 
-  const valueText = pluralize(travellerCount, 'traveller', 'travellers');
+  const valueText = pluralize(travellerCount, 'traveler', 'travelers');
 
   const handleAdults = (adults: number) => {
     update({ adults, infants: Math.min(value.infants, adults) });
@@ -224,14 +224,14 @@ export function TravellersPicker({
                 min={0}
                 max={value.adults}
                 onChange={(infants) => update({ infants })}
-                incrementDisabledReason="One infant per adult — add another adult for more"
+                incrementDisabledReason="One infant per adult. Add another adult for more."
               />
             </TravellerRow>
           )}
         </div>
         {!hideInfants && value.infants > 0 && value.infants >= value.adults ? (
           <p className="text-xs leading-5 text-muted-foreground">
-            One infant per adult — add another adult for more infants.
+            One infant per adult. Add another adult for more infants.
           </p>
         ) : null}
 

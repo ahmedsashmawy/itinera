@@ -1,8 +1,11 @@
 'use client';
 
 import * as React from 'react';
+import { useReducedMotion } from 'motion/react';
 import { useDropzone, type FileRejection } from 'react-dropzone';
-import { CloudArrowUpIcon, ImageIcon, XIcon } from '@phosphor-icons/react';
+import { Image as ImageIcon, X as XIcon } from 'lucide-react';
+import { CloudUploadIcon } from '@/components/icons/cloud-upload-icon';
+import type { AnimatedIconHandle } from '@/components/icons/types';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
@@ -92,6 +95,17 @@ export function KiboDropzone({
     disabled,
   });
 
+  const cloudUploadRef = React.useRef<AnimatedIconHandle>(null);
+  const shouldReduceMotion = useReducedMotion();
+
+  React.useEffect(() => {
+    if (isDragActive) {
+      if (!shouldReduceMotion) cloudUploadRef.current?.startAnimation();
+    } else {
+      cloudUploadRef.current?.stopAnimation();
+    }
+  }, [isDragActive, shouldReduceMotion]);
+
   const removeFile = (index: number) => {
     const next = selectedFiles.filter((_, idx) => idx !== index);
     setSelectedFiles(next);
@@ -111,14 +125,15 @@ export function KiboDropzone({
           'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-input bg-card p-6 text-center transition-colors duration-150 hover:border-primary hover:bg-surface-subtle/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           isDragActive && 'border-primary bg-surface-subtle',
           isDragReject && 'border-destructive bg-status-danger-bg/40',
+          !disabled && 'active:scale-[0.99] motion-reduce:active:scale-100',
           disabled && 'cursor-not-allowed opacity-50',
         )}
       >
         <div className="flex size-10 items-center justify-center rounded-full bg-surface-subtle text-primary">
           {isDragActive ? (
-            <CloudArrowUpIcon aria-hidden="true" weight="duotone" className="size-5" />
+            <CloudUploadIcon ref={cloudUploadRef} size={20} aria-hidden="true" className="size-5" />
           ) : (
-            <ImageIcon aria-hidden="true" weight="duotone" className="size-5" />
+            <ImageIcon aria-hidden="true" className="size-5" />
           )}
         </div>
         <p className="text-sm font-medium text-foreground">{label}</p>

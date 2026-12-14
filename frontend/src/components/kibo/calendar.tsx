@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { DayPicker, type DayPickerProps } from 'react-day-picker';
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { ChevronLeft as CaretLeftIcon, ChevronRight as CaretRightIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { buttonVariants } from '@/components/ui/button';
 

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr';
+import { ArrowLeft as ArrowLeftIcon } from 'lucide-react';
 import { KiboImageZoom, type KiboGalleryImage } from '@/components/kibo/image-zoom';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { publicIsrFetch } from '@/lib/api/server';

@@ -1,6 +1,6 @@
 'use client';
 
-import { ImageIcon } from '@phosphor-icons/react';
+import { Image as ImageIcon } from 'lucide-react';
 import {
   Carousel,
   CarouselContent,
@@ -52,7 +52,7 @@ export function HotelGallery({ hotelName, images }: HotelGalleryProps) {
   if (images.length === 0) {
     return (
       <div className="flex aspect-[16/10] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-surface-subtle text-center sm:aspect-[21/9]">
-        <ImageIcon aria-hidden="true" weight="duotone" className="size-8 text-muted-foreground" />
+        <ImageIcon aria-hidden="true" className="size-8 text-muted-foreground" />
         <p className="text-sm font-medium text-foreground">No photos yet</p>
         <p className="max-w-xs text-xs text-muted-foreground">
           {hotelName} has not published any photos.

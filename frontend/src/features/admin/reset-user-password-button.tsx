@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { KeyIcon, ShieldWarningIcon } from '@phosphor-icons/react';
+import { KeyRound as KeyIcon, ShieldAlert as ShieldWarningIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { CopyButton } from '@/components/shared/copy-button';
@@ -126,7 +126,7 @@ export function ResetUserPasswordButton({
           </DialogHeader>
 
           <Alert variant="warning">
-            <ShieldWarningIcon aria-hidden="true" weight="duotone" />
+            <ShieldWarningIcon aria-hidden="true" />
             <AlertTitle>Shown once only</AlertTitle>
             <AlertDescription>
               All active sessions were revoked and any login lockout was cleared.

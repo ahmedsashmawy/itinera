@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Elements,
@@ -10,15 +10,17 @@ import {
 } from '@stripe/react-stripe-js';
 import type { Stripe } from '@stripe/stripe-js';
 import {
-  ArrowsClockwiseIcon,
-  CheckCircleIcon,
-  MagnifyingGlassIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react';
+  RotateCw as ArrowsClockwiseIcon,
+  CircleCheck as CheckCircleIcon,
+  Search as MagnifyingGlassIcon,
+  CircleAlert as WarningCircleIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/pickers/date-picker';
+import { AnimatedCountdown, AnimatedMoney } from '@/components/shared/motion-primitives';
 import {
   Sheet,
   SheetContent,
@@ -29,6 +31,7 @@ import {
 } from '@/components/ui/sheet';
 import { FlightTimelineMeta } from '@/features/flights/flight-timeline-meta';
 import { getStripePromise } from '@/features/payments/stripe-client';
+import { paymentAppearance } from '@/features/payments/stripe-payment-form';
 import type {
   FlightSearchResponse,
   SearchCabin,
@@ -66,8 +69,27 @@ function errorInfo(caught: unknown) {
   return { message: caught instanceof Error ? caught.message : '' };
 }
 
-function formatSignedMoney(amountMinor: number): string {
-  return `${amountMinor < 0 ? '−' : '+'}${formatMoney(Math.abs(amountMinor), PLATFORM_CURRENCY)}`;
+function subscribeEverySecond(onTick: () => void) {
+  const timer = window.setInterval(onTick, 1000);
+  return () => window.clearInterval(timer);
+}
+function subscribeNever() {
+  return () => {};
+}
+const wholeSecondNow = () => Math.floor(Date.now() / 1000) * 1000;
+const noServerClock = () => null;
+
+/** Whole seconds left on the fare hold; null until the browser clock is live. */
+function useFareHoldSeconds(expiresAt: string | undefined): number | null {
+  const now = useSyncExternalStore(
+    expiresAt ? subscribeEverySecond : subscribeNever,
+    wholeSecondNow,
+    noServerClock,
+  );
+  if (!expiresAt || now === null) return null;
+  const expires = new Date(expiresAt).getTime();
+  if (Number.isNaN(expires)) return null;
+  return Math.max(0, Math.ceil((expires - now) / 1000));
 }
 
 function InlinePaymentForm({
@@ -120,7 +142,7 @@ function InlinePaymentForm({
       stripe={stripe}
       options={{
         clientSecret: intent.clientSecret,
-        appearance: { theme: resolvedTheme === 'dark' ? 'night' : 'stripe' },
+        appearance: paymentAppearance(resolvedTheme),
       }}
     >
       <FareDifferenceForm intent={intent} onSucceeded={onSucceeded} busyRef={busyRef} />
@@ -235,6 +257,7 @@ function LegOptions({
             <label
               className={cn(
                 'block cursor-pointer rounded-xl border bg-card p-4 shadow-[var(--shadow-card)] transition-colors',
+                'focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
                 active ? 'border-primary ring-1 ring-primary/40' : 'border-border hover:border-primary/40',
               )}
             >
@@ -324,6 +347,8 @@ export function FlightChangeDrawer({
   const [error, setError] = useState('');
   const [intent, setIntent] = useState<PaymentOutcome | null>(null);
   const [settled, setSettled] = useState<SettledOutcome | null>(null);
+  const shouldReduceMotion = useReducedMotion();
+  const fareHoldSeconds = useFareHoldSeconds(intent?.expiresAt);
 
   const selections = [outbound, ...(roundTrip ? [inbound] : [])].filter(
     (item): item is ChangeSelection => item !== null,
@@ -503,31 +528,44 @@ export function FlightChangeDrawer({
               </section>
             )}
 
-            {fare && (
-              <div className="rounded-xl border border-border bg-surface-subtle/60 p-4 text-sm">
-                <p className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-muted-foreground">Estimated new total</span>
-                  <span className="font-mono font-semibold tabular-nums text-foreground">
-                    {formatMoney(fare.estimatedTotalMinor, PLATFORM_CURRENCY)}
-                  </span>
-                </p>
-                <p className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="text-muted-foreground">Fare difference</span>
-                  <span
-                    className={cn(
-                      'font-mono font-semibold tabular-nums',
-                      fare.deltaMinor > 0 ? 'text-status-pending' : 'text-status-confirmed',
-                    )}
-                  >
-                    {formatSignedMoney(fare.deltaMinor)}
-                  </span>
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Current total {formatMoney(booking.totalMinor, PLATFORM_CURRENCY)}. The final amount is
-                  calculated by the booking service when you submit.
-                </p>
-              </div>
-            )}
+            <AnimatePresence initial={false}>
+              {fare && (
+                <m.div
+                  key="fare"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                  animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  transition={{ duration: shouldReduceMotion ? 0.14 : 0.22, ease: [0.23, 1, 0.32, 1] }}
+                  className="rounded-xl border border-border bg-surface-subtle/60 p-4 text-sm"
+                >
+                  <p className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">Estimated new total</span>
+                    <span className="font-mono font-semibold tabular-nums text-foreground">
+                      <AnimatedMoney
+                        amountMinor={fare.estimatedTotalMinor}
+                        currency={PLATFORM_CURRENCY}
+                      />
+                    </span>
+                  </p>
+                  <p className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-muted-foreground">Fare difference</span>
+                    <span
+                      className={cn(
+                        'font-mono font-semibold tabular-nums',
+                        fare.deltaMinor > 0 ? 'text-status-pending' : 'text-status-confirmed',
+                      )}
+                    >
+                      {fare.deltaMinor > 0 ? '+' : ''}
+                      <AnimatedMoney amountMinor={fare.deltaMinor} currency={PLATFORM_CURRENCY} />
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Current total {formatMoney(booking.totalMinor, PLATFORM_CURRENCY)}. The final amount is
+                    calculated by the booking service when you submit.
+                  </p>
+                </m.div>
+              )}
+            </AnimatePresence>
 
             {!intent && !settled && (
               <Button type="button" variant="accent" onClick={submitChange} disabled={!canSubmit}>
@@ -535,46 +573,78 @@ export function FlightChangeDrawer({
               </Button>
             )}
 
-            {settled && (
-              <div className="flex flex-col gap-2 rounded-xl border border-status-confirmed-border bg-status-confirmed-bg p-4 text-sm">
-                <p className="flex items-center gap-2 font-semibold text-status-confirmed">
-                  <CheckCircleIcon aria-hidden="true" className="size-4" />
-                  Flight changed
-                </p>
-                <p>New total {formatMoney(settled.totalMinor, PLATFORM_CURRENCY)}.</p>
-                {settled.kind === 'refund' && settled.refundId && (
-                  <p>
-                    {refundStatusLabel(settled.refundStatus)} · reference{' '}
-                    <span className="font-mono text-xs">{settled.refundId}</span>
+            <AnimatePresence initial={false}>
+              {settled && (
+                <m.div
+                  key="settled"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                  animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  transition={{ duration: shouldReduceMotion ? 0.14 : 0.22, ease: [0.23, 1, 0.32, 1] }}
+                  className="flex flex-col gap-2 rounded-xl border border-status-confirmed-border bg-status-confirmed-bg p-4 text-sm"
+                >
+                  <p className="flex items-center gap-2 font-semibold text-status-confirmed">
+                    <CheckCircleIcon aria-hidden="true" className="size-4" />
+                    Flight changed
                   </p>
-                )}
-                <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
-                  Done
-                </Button>
-              </div>
-            )}
+                  <p>New total {formatMoney(settled.totalMinor, PLATFORM_CURRENCY)}.</p>
+                  {settled.kind === 'refund' && settled.refundId && (
+                    <p>
+                      {refundStatusLabel(settled.refundStatus)} · reference{' '}
+                      <span className="font-mono text-xs">{settled.refundId}</span>
+                    </p>
+                  )}
+                  <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
+                    Done
+                  </Button>
+                </m.div>
+              )}
+            </AnimatePresence>
 
-            {intent && (
-              <section
-                aria-label="Fare difference payment"
-                className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
-              >
-                <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <WarningCircleIcon aria-hidden="true" className="size-4 text-status-pending" />
-                  Pay the fare difference to confirm
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {formatMoney(intent.deltaMinor, PLATFORM_CURRENCY)} due · new total{' '}
-                  {formatMoney(intent.newTotalMinor ?? booking.totalMinor, PLATFORM_CURRENCY)}. Seats are held
-                  until {formatBookingTimestamp(intent.expiresAt)}.
-                </p>
-                <InlinePaymentForm
-                  intent={intent}
-                  onSucceeded={paymentSucceeded}
-                  busyRef={paymentBusyRef}
-                />
-              </section>
-            )}
+            <AnimatePresence initial={false}>
+              {intent && (
+                <m.section
+                  key="intent"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                  animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  transition={{ duration: shouldReduceMotion ? 0.14 : 0.22, ease: [0.23, 1, 0.32, 1] }}
+                  aria-label="Fare difference payment"
+                  className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4"
+                >
+                  <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <WarningCircleIcon aria-hidden="true" className="size-4 text-status-pending" />
+                    Pay the fare difference to confirm
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {formatMoney(intent.deltaMinor, PLATFORM_CURRENCY)} due · new total{' '}
+                    {formatMoney(intent.newTotalMinor ?? booking.totalMinor, PLATFORM_CURRENCY)}. Seats are held{' '}
+                    {fareHoldSeconds === null ? (
+                      <>
+                        until <time dateTime={intent.expiresAt}>{formatBookingTimestamp(intent.expiresAt)}</time>.
+                      </>
+                    ) : (
+                      <>
+                        for{' '}
+                        <span
+                          role="timer"
+                          aria-label={`until ${formatBookingTimestamp(intent.expiresAt)}`}
+                          className="font-semibold text-status-pending"
+                        >
+                          <AnimatedCountdown secondsRemaining={fareHoldSeconds} />
+                        </span>
+                        .
+                      </>
+                    )}
+                  </p>
+                  <InlinePaymentForm
+                    intent={intent}
+                    onSucceeded={paymentSucceeded}
+                    busyRef={paymentBusyRef}
+                  />
+                </m.section>
+              )}
+            </AnimatePresence>
           </div>
         )}
       </SheetContent>

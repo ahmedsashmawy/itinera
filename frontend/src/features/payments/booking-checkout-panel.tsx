@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -83,6 +84,7 @@ function Checkout({
   const pendingAction = useRef(false);
   const [message, setMessage] = useState('');
   const [serverExpired, setServerExpired] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
 
   const bookingQuery = useQuery({
     queryKey: ['checkout-booking', user?.id, bookingType, bookingId],
@@ -293,58 +295,75 @@ function Checkout({
             )}
           </section>
         )}
-        {message && (
-          <p
-            role="alert"
-            className="rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-sm text-status-danger"
-          >
-            {message}
-          </p>
-        )}
+        <AnimatePresence initial={false}>
+          {message && (
+            <m.p
+              key="message"
+              role="alert"
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+              className="rounded-md border border-status-danger-border bg-status-danger-bg p-3 text-sm text-status-danger"
+            >
+              {message}
+            </m.p>
+          )}
+        </AnimatePresence>
         {(payable || paymentId) && (
           <section aria-label="Payment" className="space-y-3 border-t border-border pt-5">
             <h2 className="font-display text-2xl">Payment</h2>
-            {paymentId ? (
-              <PaymentMonitor
-                key={paymentId}
-                bookingType={bookingType}
-                bookingId={bookingId}
-                paymentId={paymentId}
-                canRetry={canPay}
-                busy={busy}
-                recovered={stage.kind === 'review'}
-                onRetry={() => startPayment(paymentId)}
-                onDismiss={() => {
-                  clearPaymentReference();
-                  setStage({ kind: 'review' });
-                }}
-              />
-            ) : stage.kind === 'declined' ? (
-              <>
-                <p role="alert" className="text-status-danger">
-                  {stage.message}
-                </p>
-                <Button variant="accent" disabled={busy || !canPay} onClick={() => startPayment(stage.id)}>
-                  Try another card
-                </Button>
-              </>
-            ) : stage.kind === 'card' && canPay ? (
-              <StripePaymentForm
-                clientSecret={stage.intent.clientSecret}
-                paymentId={stage.intent.paymentId}
-                bookingType={bookingType}
-                bookingId={bookingId}
-                onSubmitted={() => setStage({ kind: 'confirming', id: stage.intent.paymentId })}
-                onDeclined={(reason) => {
-                  clearPaymentReference();
-                  setStage({ kind: 'declined', id: stage.intent.paymentId, message: reason });
-                }}
-              />
-            ) : (
-              <Button variant="accent" disabled={!canPay || busy} onClick={() => startPayment()}>
-                Continue to card payment
-              </Button>
-            )}
+            <AnimatePresence mode="wait" initial={false}>
+              <m.div
+                key={paymentId ? `monitor-${paymentId}` : stage.kind}
+                initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                transition={{ duration: shouldReduceMotion ? 0.14 : 0.22, ease: [0.23, 1, 0.32, 1] }}
+              >
+                {paymentId ? (
+                  <PaymentMonitor
+                    key={paymentId}
+                    bookingType={bookingType}
+                    bookingId={bookingId}
+                    paymentId={paymentId}
+                    canRetry={canPay}
+                    busy={busy}
+                    recovered={stage.kind === 'review'}
+                    onRetry={() => startPayment(paymentId)}
+                    onDismiss={() => {
+                      clearPaymentReference();
+                      setStage({ kind: 'review' });
+                    }}
+                  />
+                ) : stage.kind === 'declined' ? (
+                  <>
+                    <p role="alert" className="text-status-danger">
+                      {stage.message}
+                    </p>
+                    <Button variant="accent" disabled={busy || !canPay} onClick={() => startPayment(stage.id)}>
+                      Try another card
+                    </Button>
+                  </>
+                ) : stage.kind === 'card' && canPay ? (
+                  <StripePaymentForm
+                    clientSecret={stage.intent.clientSecret}
+                    paymentId={stage.intent.paymentId}
+                    bookingType={bookingType}
+                    bookingId={bookingId}
+                    onSubmitted={() => setStage({ kind: 'confirming', id: stage.intent.paymentId })}
+                    onDeclined={(reason) => {
+                      clearPaymentReference();
+                      setStage({ kind: 'declined', id: stage.intent.paymentId, message: reason });
+                    }}
+                  />
+                ) : (
+                  <Button variant="accent" disabled={!canPay || busy} onClick={() => startPayment()}>
+                    Continue to card payment
+                  </Button>
+                )}
+              </m.div>
+            </AnimatePresence>
           </section>
         )}
         {booking.cancellation && <RefundSummary cancellation={booking.cancellation} />}

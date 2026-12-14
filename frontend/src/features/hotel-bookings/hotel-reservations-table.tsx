@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useQueryStates } from 'nuqs';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { DateRange } from 'react-day-picker';
-import { CalendarBlankIcon, FunnelSimpleIcon, XIcon } from '@phosphor-icons/react';
+import { Calendar as CalendarBlankIcon, ListFilter as FunnelSimpleIcon, X as XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -202,7 +202,7 @@ export function HotelReservationsTable({ filters, page }: HotelReservationsTable
                   !filters.from && !filters.to && 'text-muted-foreground',
                 )}
               >
-                <CalendarBlankIcon aria-hidden="true" weight="duotone" className="size-4 shrink-0 text-primary" />
+                <CalendarBlankIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
                 <span className="truncate">{rangeLabel(filters.from, filters.to)}</span>
               </Button>
             </PopoverTrigger>

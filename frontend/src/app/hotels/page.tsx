@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { SearchParams } from 'nuqs/server';
-import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { EmptyState } from '@/components/shared/empty-state';
 import { StaggerItem, StaggerList } from '@/components/shared/motion-primitives';
@@ -102,13 +102,13 @@ export default async function HotelsPage({ searchParams }: { searchParams: Promi
   const formKey = toBackendSearchQuery(criteria);
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-8 px-4 py-10 sm:px-6 lg:px-8">
       <header className="flex max-w-2xl flex-col gap-2">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground text-balance sm:text-4xl">
           Find a place to stay
         </h1>
         <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-          Every hotel listed has enough rooms free for each night of your stay to fit your whole group.
+          Every hotel listed has enough rooms available for your whole group on every night of your stay.
         </p>
       </header>
 

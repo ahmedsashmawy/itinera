@@ -1,292 +1,153 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import type { Variants } from "motion/react";
 import {
-  forwardRef,
-  useImperativeHandle,
-  useCallback,
-  useEffect,
-  useId,
-  useState,
+ LazyMotion,
+ domMin,
+ m,
+ useAnimation,
+ useReducedMotion,
+} from "motion/react";
+import {
+ forwardRef,
+ useCallback,
+ useImperativeHandle,
+ useRef,
+ type HTMLAttributes,
 } from "react";
-import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { m, useAnimate } from "motion/react";
+export interface TrashIconHandle {
+ startAnimation: () => void;
+ stopAnimation: () => void;
+}
 
-const CAN_BODY_PATH =
-  "M 19 6 L 19 20 C 19 21.1 18.1 22 17 22 L 7 22 C 5.9 22 5 21.1 5 20 L 5 6 Z";
+interface TrashIconProps extends Omit<
+ HTMLAttributes<HTMLDivElement>,
+ | "color"
+ | "onDrag"
+ | "onDragStart"
+ | "onDragEnd"
+ | "onAnimationStart"
+ | "onAnimationEnd"
+ | "onAnimationIteration"
+> {
+ size?: number;
+ duration?: number;
+ isAnimated?: boolean;
+ color?: string;
+}
 
-export type TrashIconProps = AnimatedIconProps;
-
-export const TrashIcon = forwardRef<AnimatedIconHandle, TrashIconProps>(
-  (
-    {
-      size = 24,
-      color = "currentColor",
-      strokeWidth = 1.25,
-      className = "",
-      trigger = "hover",
-      filled: filledProp = false,
-      originalColor = false,
-      cutoutColor,
-      onClick,
-      ...props
-    },
-    ref,
-  ) => {
-    // Light is the solid artwork in one soft tone, with no outline.
-    const isLightTone = filledProp === "light";
-    const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
-    // Solid and Light fill fully; Colour keeps the artwork's own tones.
-    const isFullFill = (filled === "dark" || filled === true) && !originalColor;
-    const [scope, animate] = useAnimate();
-    const clipId = useId();
-    const [isHoverFilled, setIsHoverFilled] = useState(false);
-
-    const isOutline = !filled && !originalColor;
-    const isLight = filled === "light" && !originalColor;
-    const isDark = (filled === "dark" || filled === true) && !originalColor;
-    const useRed = color === "currentColor" || originalColor;
-    const activeCutout =
-      cutoutColor ?? "var(--snapicon-cutout, var(--card))";
-
-    const lidStroke = originalColor
-      ? "var(--destructive)"
-      : isDark
-        ? useRed
-          ? "var(--destructive)"
-          : color
-        : isLight
-          ? useRed
-            ? "var(--destructive)"
-            : color
-          : color;
-    const canStroke = lidStroke;
-    const canFill = originalColor
-      ? "var(--destructive)"
-      : isDark
-        ? useRed
-          ? "var(--destructive)"
-          : color
-        : isLight
-          ? useRed
-            ? "var(--destructive)"
-            : color
-          : "none";
-    const canFillOpacity = originalColor ? 0.96 : isDark ? 1 : isLight ? 0.24 : 0;
-    const ribStroke = originalColor
-      ? "var(--destructive-foreground)"
-      : isDark
-        ? useRed
-          ? "var(--destructive-foreground)"
-          : activeCutout
-        : isLight
-          ? useRed
-            ? "var(--destructive)"
-            : color
-          : color;
-
-    const activeLidStroke =
-      isOutline && isHoverFilled ? (useRed ? "var(--destructive)" : color) : lidStroke;
-    const activeCanStroke =
-      isOutline && isHoverFilled ? (useRed ? "var(--destructive)" : color) : canStroke;
-    const activeRibStroke =
-      isOutline && isHoverFilled ? "var(--destructive-foreground)" : ribStroke;
-
-    useEffect(() => {
-      setIsHoverFilled(false);
-      if (!scope.current) return;
-      if (isOutline) {
-        animate(".trash-water", { y: 24, x: 0 }, { duration: 0 });
-      }
-    }, [isOutline, animate, scope]);
-
-    const start = useCallback(async () => {
-      if (!scope.current) return;
-      if (isOutline) {
-        setIsHoverFilled(true);
-      }
-
-      // 1. Subtle hinged lid lift
-      const lidAnim = animate(
-        ".trash-lid",
-        {
-          y: [0, -1.6, -1.1, 0],
-          rotate: [0, -10, -7, 0],
-        },
-        {
-          duration: 0.6,
-          ease: [0.22, 1, 0.36, 1],
-        },
-      );
-
-      // 2. Gentle micro-wobble of the bin body
-      const canAnim = animate(
-        ".trash-can",
-        {
-          rotate: [0, -1.8, 1.4, 0],
-        },
-        {
-          duration: 0.6,
-          ease: "easeInOut",
-        },
-      );
-
-      if (isOutline) {
-        const waterAnim = animate(
-          ".trash-water",
-          { y: [24, -0.5, 0], x: [0, -10, -5, -8] },
-          { duration: 0.62, ease: [0.22, 1, 0.36, 1] },
-        );
-        await Promise.all([lidAnim, canAnim, waterAnim]);
-      } else {
-        await Promise.all([lidAnim, canAnim]);
-      }
-    }, [animate, scope, isOutline]);
-
-    const stop = useCallback(() => {
-      setIsHoverFilled(false);
-      if (!scope.current) return;
-      try {
-       animate(
-        ".trash-lid",
-        { y: 0, rotate: 0 },
-        { type: "spring", stiffness: 360, damping: 24, mass: 0.5 },
-      );
-      animate(
-        ".trash-can",
-        { rotate: 0 },
-        { type: "spring", stiffness: 360, damping: 24, mass: 0.5 },
-      );
-      if (isOutline) {
-        animate(
-          ".trash-water",
-          { y: 24, x: 0 },
-          { duration: 0.32, ease: [0.4, 0, 0.2, 1] },
-        );
-      }
-      } catch {}
-    }, [animate, scope, isOutline]);
-
-    useImperativeHandle(ref, () => ({
-      startAnimation: start,
-      stopAnimation: stop,
-    }));
-
-    // trigger="loop": replay continuously until unmounted or trigger changes
-    useEffect(() => {
-      if (trigger !== "loop") return;
-      start();
-      const id = setInterval(() => start(), 2000);
-      return () => {
-        clearInterval(id);
-        stop();
-      };
-    }, [trigger, start, stop]);
-
-    const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
-      if (trigger === "click") {
-        start();
-      }
-      onClick?.(e);
-    };
-
-    return (
-      <m.svg
-        ref={scope}
-        xmlns="http://www.w3.org/2000/svg"
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`inline-block select-none cursor-pointer ${className}`}
-        onHoverStart={trigger === "hover" ? start : undefined}
-        onHoverEnd={trigger === "hover" ? stop : undefined}
-        onClick={handleClick}
-        style={{ overflow: "visible" }}
-        {...props}
-      >
-        <g opacity={isLightTone ? 0.28 : undefined}>
-        <defs>
-          <clipPath id={clipId}>
-            <path d={CAN_BODY_PATH} />
-          </clipPath>
-        </defs>
-
-        {/* Lid group: handle + top bar */}
-        <m.g
-          className="trash-lid"
-          stroke={activeLidStroke}
-          style={{
-            transformBox: "view-box",
-            originX: 4 / 24,
-            originY: 6 / 24,
-            transition: "stroke 260ms ease",
-            willChange: "transform",
-          }}
-        >
-          <path d="M3 6h18" />
-          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-        </m.g>
-
-        {/* Can body */}
-        <m.g
-          className="trash-can"
-          style={{
-            transformBox: "view-box",
-            originX: 0.5,
-            originY: 21 / 24,
-            willChange: "transform",
-          }}
-        >
-          {isOutline && (
-            <g clipPath={`url(#${clipId})`}>
-              <m.path
-                className="trash-water"
-                d="M 0 3 C 4 0.5, 8 5.5, 12 3 C 16 0.5, 20 5.5, 24 3 C 28 0.5, 32 5.5, 36 3 C 40 0.5, 44 5.5, 48 3 L 48 32 L 0 32 Z"
-                fill={useRed ? "var(--destructive)" : color}
-                stroke="none"
-                initial={{ y: 24, x: 0 }}
-                style={{ willChange: "transform" }}
-              />
-            </g>
-          )}
-          <path
-            className="trash-outline"
-            d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"
-            stroke={activeCanStroke}
-            fill={canFill}
-            fillOpacity={isFullFill ? 1 : canFillOpacity}
-            style={{ transition: "stroke 260ms ease" }}
-          />
-          <line
-            className="trash-rib"
-            x1="10"
-            x2="10"
-            y1="11"
-            y2="17"
-            stroke={activeRibStroke}
-            data-cutout={isDark && !useRed ? "stroke" : undefined}
-            style={{ transition: "stroke 260ms ease" }}
-          />
-          <line
-            className="trash-rib"
-            x1="14"
-            x2="14"
-            y1="11"
-            y2="17"
-            stroke={activeRibStroke}
-            data-cutout={isDark && !useRed ? "stroke" : undefined}
-            style={{ transition: "stroke 260ms ease" }}
-          />
-        </m.g>
-        </g>
-      </m.svg>
-    );
+const TrashIcon = forwardRef<TrashIconHandle, TrashIconProps>(
+ (
+  {
+   onMouseEnter,
+   onMouseLeave,
+   className,
+   size = 24,
+   duration = 1,
+   isAnimated = true,
+   color,
+   ...props
   },
+  ref,
+ ) => {
+  const controls = useAnimation();
+  const reduced = useReducedMotion();
+  const isControlled = useRef(false);
+
+  useImperativeHandle(ref, () => {
+   isControlled.current = true;
+   return {
+    startAnimation: () =>
+     reduced ? controls.start("normal") : controls.start("animate"),
+    stopAnimation: () => controls.start("normal"),
+   };
+  });
+
+  const handleEnter = useCallback(
+   (e?: React.MouseEvent<HTMLDivElement>) => {
+    if (!isAnimated || reduced) return;
+    if (!isControlled.current) controls.start("animate");
+    else if (e) onMouseEnter?.(e);
+   },
+   [controls, reduced, isAnimated, onMouseEnter],
+  );
+
+  const handleLeave = useCallback(
+   (e?: React.MouseEvent<HTMLDivElement>) => {
+    if (!isControlled.current) controls.start("normal");
+    else if (e) onMouseLeave?.(e);
+   },
+   [controls, onMouseLeave],
+  );
+
+  const binVariants: Variants = {
+   normal: { scaleY: 1, y: 0 },
+   animate: {
+    y: [0, 0, 1, 0],
+    scaleY: [1, 1, 0.94, 1],
+    transition: {
+     duration: 0.9 * duration,
+     times: [0, 0.55, 0.75, 1],
+     ease: "easeOut",
+    },
+   },
+  };
+
+  const lidVariants: Variants = {
+   normal: { rotate: 0 },
+   animate: {
+    rotate: [0, -24, -24, 0],
+    transition: {
+     duration: 0.9 * duration,
+     times: [0, 0.2, 0.55, 1],
+     ease: "easeInOut",
+    },
+   },
+  };
+
+  return (
+   <LazyMotion features={domMin} strict>
+    <m.div
+     className={cn("inline-flex items-center justify-center", className)}
+     onMouseEnter={handleEnter}
+     onMouseLeave={handleLeave}
+     {...props}
+     style={{ color, ...props.style }}
+    >
+     <m.svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+     >
+      <m.path
+       d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"
+       variants={binVariants}
+       initial="normal"
+       animate={controls}
+       style={{ transformBox: "view-box", originX: "12px", originY: "22px" }}
+      />
+      <m.g
+       animate={controls}
+       initial="normal"
+       variants={lidVariants}
+       style={{ transformBox: "view-box", originX: "3px", originY: "6px" }}
+      >
+       <m.path d="M3 6h18" />
+       <m.path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      </m.g>
+     </m.svg>
+    </m.div>
+   </LazyMotion>
+  );
+ },
 );
 
 TrashIcon.displayName = "TrashIcon";
-export default TrashIcon;
+export { TrashIcon };

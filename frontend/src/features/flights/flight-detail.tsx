@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import {
-  ArrowRightIcon,
-  BriefcaseIcon,
-  CurrencyCircleDollarIcon,
-  LockIcon,
-  ShieldCheckIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  ArrowRight as ArrowRightIcon,
+  Briefcase as BriefcaseIcon,
+  CircleDollarSign as CurrencyCircleDollarIcon,
+  Lock as LockIcon,
+  ShieldCheck as ShieldCheckIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import {
@@ -106,6 +106,28 @@ const STATUS_META: Record<FlightStatus, { label: string; variant: BadgeProps['va
   cancelled: { label: 'Cancelled', variant: 'destructive' },
 };
 
+/** Passenger/session params carried from flight search into the booking wizard. */
+export interface FlightBookingParams {
+  adults?: string | string[];
+  children?: string | string[];
+  infants?: string | string[];
+  returnTo?: string | string[];
+}
+
+const FORWARDED_BOOKING_PARAMS = ['adults', 'children', 'infants', 'returnTo'] as const;
+
+function bookingHref(flightId: string, cabinId: string, params?: FlightBookingParams): string {
+  const query = new URLSearchParams({ flightId, cabinId });
+  if (params) {
+    for (const key of FORWARDED_BOOKING_PARAMS) {
+      const raw = params[key];
+      const value = Array.isArray(raw) ? raw[0] : raw;
+      if (value) query.set(key, value);
+    }
+  }
+  return `/flights/book?${query.toString()}`;
+}
+
 function cabinSortIndex(cabinClass: CabinClass): number {
   const index = CABIN_ORDER.indexOf(cabinClass);
   return index === -1 ? CABIN_ORDER.length : index;
@@ -115,10 +137,11 @@ interface CabinRowProps {
   flightId: string;
   cabin: FlightDetailCabin;
   bookable: boolean;
+  bookingParams?: FlightBookingParams;
 }
 
 /** FLT-17 / FLT-30: one cabin with fare, allowance, seats left and a CTA link. */
-function CabinRow({ flightId, cabin, bookable }: CabinRowProps) {
+function CabinRow({ flightId, cabin, bookable, bookingParams }: CabinRowProps) {
   const label = CABIN_LABELS[cabin.cabinClass] ?? cabin.cabinClass;
   const capacity = Math.max(cabin.capacity, 1);
   const seatsLeft = Math.max(0, cabin.available);
@@ -136,7 +159,7 @@ function CabinRow({ flightId, cabin, bookable }: CabinRowProps) {
           </div>
 
           <p className="flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
-            <BriefcaseIcon aria-hidden="true" weight="duotone" className="size-4 shrink-0" />
+            <BriefcaseIcon aria-hidden="true" className="size-4 shrink-0" />
             {cabin.freeBags} free {cabin.freeBags === 1 ? 'bag' : 'bags'} · up to{' '}
             <span className="font-mono tabular-nums">{cabin.maxBagKg}</span> kg each
           </p>
@@ -162,7 +185,7 @@ function CabinRow({ flightId, cabin, bookable }: CabinRowProps) {
           {canBook ? (
             <Button asChild>
               <Link
-                href={`/flights/book?flightId=${flightId}&cabinId=${cabin.id}`}
+                href={bookingHref(flightId, cabin.id, bookingParams)}
                 aria-label={`Select cabin: ${label}`}
               >
                 Select cabin
@@ -182,6 +205,7 @@ function CabinRow({ flightId, cabin, bookable }: CabinRowProps) {
 
 export interface FlightDetailViewProps {
   flight: FlightDetail;
+  bookingParams?: FlightBookingParams;
 }
 
 /**
@@ -190,7 +214,7 @@ export interface FlightDetailViewProps {
  * and the airline cancellation tiers. The booking CTA only exists for a
  * `scheduled` flight on an active airline with seats available.
  */
-export function FlightDetailView({ flight }: FlightDetailViewProps) {
+export function FlightDetailView({ flight, bookingParams }: FlightDetailViewProps) {
   const { airline, departureAirport, arrivalAirport } = flight;
   const status = STATUS_META[flight.status] ?? STATUS_META.scheduled;
   const isScheduled = flight.status === 'scheduled';
@@ -266,7 +290,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
             <CardHeader>
               <CardTitle as="h2">Route timeline</CardTitle>
               <CardDescription>
-                Local airport clocks, each shown in its own IANA time zone.
+                {'Departure and arrival in each airport\'s local time.'}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -292,7 +316,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
                   Cabins
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Fares are per traveler, in USD. Each cabin includes its own baggage allowance.
+                  Fares are per traveler, in {PLATFORM_CURRENCY}. Each cabin includes its own baggage allowance.
                 </p>
               </div>
               {!isScheduled && <Badge variant="secondary">Booking closed</Badge>}
@@ -313,6 +337,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
                     flightId={flight.id}
                     cabin={cabin}
                     bookable={bookable}
+                    bookingParams={bookingParams}
                   />
                 ))}
               </div>
@@ -332,7 +357,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
                   Cabin allowance
                 </span>
                 <p className="text-sm leading-relaxed text-foreground">
-                  Listed per cabin above, configured per fare.
+                  Each cabin sets its own allowance.
                 </p>
               </div>
               <Separator />
@@ -341,7 +366,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
                   <dl className="flex flex-col gap-3 text-sm">
                     <div className="flex items-start justify-between gap-3">
                       <dt className="flex items-center gap-1.5 text-muted-foreground">
-                        <BriefcaseIcon aria-hidden="true" weight="duotone" className="size-4" />
+                        <BriefcaseIcon aria-hidden="true" className="size-4" />
                         Extra bag
                       </dt>
                       <dd className="text-right font-mono font-semibold tabular-nums text-foreground">
@@ -362,8 +387,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
                     </div>
                   </dl>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    Extra bags follow the weight limit of the cabin you book, shown with each
-                    fare above.
+                    Extra bags follow the weight limit of the cabin you book.
                   </p>
                 </>
               ) : (
@@ -384,7 +408,7 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
                 <p className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
                   <ShieldCheckIcon
                     aria-hidden="true"
-                    weight="duotone"
+
                     className="mt-0.5 size-4 shrink-0"
                   />
                   This airline has not published cancellation tiers yet.
@@ -422,12 +446,12 @@ export function FlightDetailView({ flight }: FlightDetailViewProps) {
 
           <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border bg-surface-subtle/40 p-4">
             <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-              <CurrencyCircleDollarIcon aria-hidden="true" weight="duotone" className="size-4" />
+              <CurrencyCircleDollarIcon aria-hidden="true" className="size-4" />
               Fare rules
             </p>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              Fares are charged in USD. Seat holds last ten minutes while you enter traveler
-              details, and refunds follow the tier that applies on the cancellation date.
+              Fares are in {PLATFORM_CURRENCY}. Seat holds last ten minutes while you enter traveler details.
+              Refunds follow the tier for your cancellation date.
             </p>
             <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
               <LockIcon aria-hidden="true" className="size-3.5" />

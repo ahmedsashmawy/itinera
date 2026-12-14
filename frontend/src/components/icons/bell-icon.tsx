@@ -1,179 +1,137 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useCallback, useId, useEffect } from "react";
-import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { m, useAnimate } from "motion/react";
+import { cn } from "@/lib/utils";
+import type { Variants } from "motion/react";
+import {
+ LazyMotion,
+ domMin,
+ m,
+ useAnimation,
+ useReducedMotion,
+} from "motion/react";
+import {
+ forwardRef,
+ useCallback,
+ useImperativeHandle,
+ useRef,
+ type HTMLAttributes,
+} from "react";
+export interface BellIconHandle {
+ startAnimation: () => void;
+ stopAnimation: () => void;
+}
 
-const BELL_BODY = "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 Z";
+interface BellIconProps extends Omit<
+ HTMLAttributes<HTMLDivElement>,
+ | "color"
+ | "onDrag"
+ | "onDragStart"
+ | "onDragEnd"
+ | "onAnimationStart"
+ | "onAnimationEnd"
+ | "onAnimationIteration"
+> {
+ size?: number;
+ duration?: number;
+ isAnimated?: boolean;
+ color?: string;
+}
 
-export type BellIconProps = AnimatedIconProps;
-
-export const BellIcon = forwardRef<AnimatedIconHandle, BellIconProps>(
-  (
-    {
-      size = 24,
-      color = "currentColor",
-      strokeWidth = 1.25,
-      className = "",
-      trigger = "hover",
-      filled: filledProp = false,
-      originalColor = false,
-      cutoutColor,
-      onClick,
-      ...props
-    },
-    ref,
-  ) => {
-    // Accepted for API parity and stripped from `...props`; it has no visual role here.
-    void cutoutColor;
-    // Light is the solid artwork in one soft tone, with no outline.
-    const isLightTone = filledProp === "light";
-    const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
-    const [scope, animate] = useAnimate();
-    const rawId = useId();
-    const clipId = `bell-clip-${rawId.replace(/:/g, "")}`;
-
-    const isFilledActive = Boolean(filled || originalColor);
-    const bellStroke = originalColor ? "#D97706" : color;
-    const liquidColor = originalColor ? "#F59E0B" : color;
-    const clapperColor = originalColor ? "#B45309" : color;
-
-    const start = useCallback(async () => {
-      if (!scope.current) return;
-      // 1. Fluid slosh only if toggled to fill
-      if (isFilledActive) {
-        animate(
-          ".bell-water",
-          {
-            y: [0, -1, 0.5, 0],
-            x: [0, -14, -6, -10],
-          },
-          {
-            duration: 0.65,
-            ease: [0.22, 1, 0.36, 1],
-          },
-        );
-      }
-
-      // 2. Bell body swings back and forth
-      const bodyAnim = animate(
-        ".bell-body",
-        {
-          rotate: [0, -18, 14, -10, 6, -2, 0],
-        },
-        {
-          duration: 0.65,
-          ease: "easeInOut",
-        },
-      );
-
-      // 3. Clapper wiggles with slight delay
-      const clapperAnim = animate(
-        ".bell-clapper",
-        {
-          x: [0, -3, 3, -2, 1, 0],
-        },
-        {
-          duration: 0.65,
-          delay: 0.05,
-          ease: "easeInOut",
-        },
-      );
-
-      await Promise.all([bodyAnim, clapperAnim]);
-    }, [animate, isFilledActive, scope]);
-
-    const stop = useCallback(() => {
-      if (!scope.current) return;
-      try {
-       animate(
-        ".bell-body",
-        { rotate: 0 },
-        { type: "spring", stiffness: 300, damping: 20 },
-      );
-      animate(
-        ".bell-clapper",
-        { x: 0 },
-        { type: "spring", stiffness: 350, damping: 25 },
-      );
-      } catch {}
-    }, [animate, scope]);
-
-    useImperativeHandle(ref, () => ({
-      startAnimation: start,
-      stopAnimation: stop,
-    }));
-
-    // trigger="loop": replay continuously until unmounted or trigger changes
-    useEffect(() => {
-      if (trigger !== "loop") return;
-      start();
-      const id = setInterval(() => start(), 1800);
-      return () => {
-        clearInterval(id);
-        stop();
-      };
-    }, [trigger, start, stop]);
-
-    const handleClick = (e: React.MouseEvent<SVGSVGElement>) => {
-      if (trigger === "click") {
-        start();
-      }
-      onClick?.(e);
-    };
-
-    return (
-      <m.svg
-        ref={scope}
-        xmlns="http://www.w3.org/2000/svg"
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`inline-block select-none cursor-pointer transition-colors ${className}`}
-        onHoverStart={trigger === "hover" ? start : undefined}
-        onHoverEnd={trigger === "hover" ? stop : undefined}
-        onClick={handleClick}
-        style={{ overflow: "visible" }}
-        {...props}
-      >
-        <g opacity={isLightTone ? 0.28 : undefined}>
-        <defs>
-          <clipPath id={clipId}>
-            <path d={BELL_BODY} />
-          </clipPath>
-        </defs>
-
-        <m.g
-          className="bell-body"
-          style={{ transformBox: "view-box", originX: "12px", originY: "3px", willChange: "transform" }}
-        >
-          {/* Hydrodynamic Liquid Wave Fill: visible only when toggled to fill */}
-          {isFilledActive && (
-            <g clipPath={`url(#${clipId})`}>
-              <m.path
-                className="bell-water"
-                d="M 0 3 C 4 0.5, 8 5.5, 12 3 C 16 0.5, 20 5.5, 24 3 C 28 0.5, 32 5.5, 36 3 C 40 0.5, 44 5.5, 48 3 L 48 32 L 0 32 Z"
-                fill={liquidColor}
-                stroke="none"
-                initial={{ y: 0, x: 0 }}
-              />
-            </g>
-          )}
-
-          {/* Crisp Vector Bell Contour */}
-          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" stroke={bellStroke} />
-          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" className="bell-clapper" stroke={clapperColor} />
-        </m.g>
-        </g>
-      </m.svg>
-    );
+const BellIcon = forwardRef<BellIconHandle, BellIconProps>(
+ (
+  {
+   onMouseEnter,
+   onMouseLeave,
+   className,
+   size = 24,
+   duration = 1,
+   isAnimated = true,
+   color,
+   ...props
   },
+  ref,
+ ) => {
+  const controls = useAnimation();
+  const reduced = useReducedMotion();
+  const isControlled = useRef(false);
+
+  useImperativeHandle(ref, () => {
+   isControlled.current = true;
+   return {
+    startAnimation: () =>
+     reduced ? controls.start("normal") : controls.start("animate"),
+    stopAnimation: () => controls.start("normal"),
+   };
+  });
+
+  const handleEnter = useCallback(
+   (e?: React.MouseEvent<HTMLDivElement>) => {
+    if (!isAnimated || reduced) return;
+    if (!isControlled.current) controls.start("animate");
+    else if (e) onMouseEnter?.(e);
+   },
+   [controls, reduced, isAnimated, onMouseEnter],
+  );
+
+  const handleLeave = useCallback(
+   (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isControlled.current) {
+     controls.start("normal");
+    } else {
+     onMouseLeave?.(e);
+    }
+   },
+   [controls, onMouseLeave],
+  );
+
+  const bellVariants: Variants = {
+   normal: { rotate: 0 },
+   animate: {
+    rotate: [0, -12, 10.2, -6, 3, 0],
+    transition: { duration: 1.1 * duration, ease: "easeInOut" },
+   },
+  };
+
+  const clapperVariants: Variants = {
+   normal: { x: 0 },
+   animate: {
+    x: [0, 1.7, -1.4, 0.8, -0.4, 0],
+    transition: { duration: 1.1 * duration, ease: "easeInOut" },
+   },
+  };
+
+  return (
+   <LazyMotion features={domMin} strict>
+    <m.div
+     className={cn("relative inline-flex", className)}
+     onMouseEnter={handleEnter}
+     onMouseLeave={handleLeave}
+     {...props}
+     style={{ color, ...props.style }}
+    >
+     <m.svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      animate={controls}
+      initial="normal"
+      variants={bellVariants}
+      style={{ transformOrigin: "top center" }}
+     >
+      <m.path d="M10.268 21a2 2 0 0 0 3.464 0" variants={clapperVariants} />
+      <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+     </m.svg>
+    </m.div>
+   </LazyMotion>
+  );
+ },
 );
 
 BellIcon.displayName = "BellIcon";
-export default BellIcon;
+export { BellIcon };

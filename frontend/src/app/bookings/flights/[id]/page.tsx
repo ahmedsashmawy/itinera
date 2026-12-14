@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { WarningIcon } from '@phosphor-icons/react/dist/ssr';
+import { TriangleAlert as WarningIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FlightBookingDetailView } from '@/features/flight-bookings/flight-booking-detail';
 import { loadFlightBookingDetail, requireBookingsUser } from '@/features/flight-bookings/server-data';

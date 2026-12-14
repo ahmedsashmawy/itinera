@@ -84,7 +84,7 @@ export class PaymentsController {
         bookingType: 'flight',
         bookingId: '66f1c0a1b2c3d4e5f6071830',
         amountMinor: 25000,
-        currency: 'USD',
+        currency: 'EGP',
         status: 'pending',
         purpose: 'booking',
         createdAt: '2026-11-19T09:00:00.000Z',

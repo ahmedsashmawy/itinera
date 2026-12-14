@@ -2,33 +2,30 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import type { ColumnDef } from '@tanstack/react-table';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import {
-  ArrowLeftIcon,
-  DownloadSimpleIcon,
-  UsersThreeIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react';
+  ArrowLeft as ArrowLeftIcon,
+  Download as DownloadSimpleIcon,
+  UsersRound as UsersThreeIcon,
+  CircleAlert as WarningCircleIcon,
+  Search as MagnifyingGlassIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api/client';
 import { formatDuration, formatInTimeZone } from '@/lib/format/dates';
+import { KiboDataTable } from '@/components/kibo/data-table';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
 import type { FlightDetail } from '@/features/flights/flight-detail';
-import { CABIN_LABELS, type FlightBookingsResponse } from './types';
+import { CABIN_LABELS, type FlightBookingRow, type FlightBookingsResponse } from './types';
 
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -57,6 +54,7 @@ export interface BookingsManifestProps {
 /** FLT-29 / GEN-06: per-flight manifest, per-cabin seats remaining and CSV export. */
 export function BookingsManifest({ flight, initialBookings }: BookingsManifestProps) {
   const [page, setPage] = React.useState(1);
+  const [search, setSearch] = React.useState('');
   const [exporting, setExporting] = React.useState(false);
 
   const query = useQuery({
@@ -70,6 +68,75 @@ export function BookingsManifest({ flight, initialBookings }: BookingsManifestPr
   const rows = query.data?.data ?? [];
   const meta = query.data?.meta;
   const seatsRemaining = meta?.seatsRemaining ?? [];
+
+  /** Client-side only: paging and the server-backed CSV export stay untouched. */
+  const searchTerm = search.trim().toLowerCase();
+  const filteredRows = searchTerm
+    ? rows.filter((booking) =>
+        [
+          booking.reference,
+          booking.status,
+          CABIN_LABELS[booking.cabinClass] ?? booking.cabinClass,
+          ...booking.passengers.map((passenger) => passenger.name),
+        ].some((value) => value.toLowerCase().includes(searchTerm)),
+      )
+    : rows;
+
+  const columns: ColumnDef<FlightBookingRow>[] = [
+    {
+      accessorKey: 'reference',
+      header: 'Reference',
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap font-mono text-sm font-semibold">
+          {row.original.reference}
+        </span>
+      ),
+    },
+    {
+      id: 'passengers',
+      accessorFn: (row) => row.passengers.map((passenger) => passenger.name).join(', '),
+      header: 'Passengers',
+      cell: ({ row }) =>
+        row.original.passengers.length === 0 ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <ul className="flex flex-col gap-0.5">
+            {row.original.passengers.map((passenger, index) => (
+              <li
+                key={`${row.original.id}-${index}`}
+                className="break-words text-sm text-foreground"
+              >
+                {passenger.name}
+              </li>
+            ))}
+          </ul>
+        ),
+    },
+    {
+      accessorKey: 'cabinClass',
+      header: 'Cabin',
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap text-sm">
+          {CABIN_LABELS[row.original.cabinClass] ?? row.original.cabinClass}
+        </span>
+      ),
+    },
+    {
+      id: 'seats',
+      accessorFn: (row) => row.seats.join(', '),
+      header: 'Seats',
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap font-mono text-sm tabular-nums">
+          {row.original.seats.length > 0 ? row.original.seats.join(', ') : '—'}
+        </span>
+      ),
+    },
+    {
+      accessorKey: 'status',
+      header: 'Status',
+      cell: ({ row }) => <BookingStatusBadge status={row.original.status} />,
+    },
+  ];
 
   const fallbackFilename = `flight-${flight.flightNumber.replace(/[^A-Za-z0-9_-]/g, '_')}-passengers.csv`;
 
@@ -230,16 +297,37 @@ export function BookingsManifest({ flight, initialBookings }: BookingsManifestPr
 
       <Card>
         <CardHeader>
-          <CardTitle as="h3">Bookings</CardTitle>
-          <CardDescription>
-            Confirmed, completed and cancelled bookings on this flight.
-          </CardDescription>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <CardTitle as="h3">Bookings</CardTitle>
+              <CardDescription>
+                Confirmed, completed and cancelled bookings on this flight.
+              </CardDescription>
+            </div>
+            <div className="flex w-full flex-col gap-1.5 sm:w-72">
+              <Label htmlFor="manifest-search">Search bookings</Label>
+              <div className="relative">
+                <MagnifyingGlassIcon
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  id="manifest-search"
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Passenger, reference, cabin or status…"
+                  className="pl-9"
+                />
+              </div>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
           {query.isError ? (
             <div className="p-4">
               <Alert variant="destructive">
-                <WarningCircleIcon aria-hidden="true" weight="duotone" />
+                <WarningCircleIcon aria-hidden="true" />
                 <AlertTitle>Bookings could not be loaded</AlertTitle>
                 <AlertDescription>
                   {query.error instanceof Error
@@ -253,56 +341,19 @@ export function BookingsManifest({ flight, initialBookings }: BookingsManifestPr
               <EmptyState
                 title="No bookings on this flight"
                 description="Confirmed, completed and cancelled bookings will appear here."
-                icon={<UsersThreeIcon aria-hidden="true" weight="duotone" className="size-8" />}
+                icon={<UsersThreeIcon aria-hidden="true" className="size-8" />}
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table className="min-w-[44rem]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Passengers</TableHead>
-                    <TableHead>Cabin</TableHead>
-                    <TableHead>Seats</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((booking) => (
-                    <TableRow key={booking.id}>
-                      <TableCell className="align-top font-mono text-sm font-semibold">
-                        {booking.reference}
-                      </TableCell>
-                      <TableCell className="align-top">
-                        {booking.passengers.length === 0 ? (
-                          <span className="text-muted-foreground">—</span>
-                        ) : (
-                          <ul className="flex flex-col gap-0.5">
-                            {booking.passengers.map((passenger, index) => (
-                              <li
-                                key={`${booking.id}-${index}`}
-                                className="break-words text-sm text-foreground"
-                              >
-                                {passenger.name}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </TableCell>
-                      <TableCell className="align-top text-sm">
-                        {CABIN_LABELS[booking.cabinClass] ?? booking.cabinClass}
-                      </TableCell>
-                      <TableCell className="align-top font-mono text-sm tabular-nums">
-                        {booking.seats.length > 0 ? booking.seats.join(', ') : '—'}
-                      </TableCell>
-                      <TableCell className="align-top">
-                        <BookingStatusBadge status={booking.status} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <div className="overflow-x-auto p-4">
+              <KiboDataTable
+                columns={columns}
+                data={filteredRows}
+                emptyTitle="No bookings match your search"
+                emptyDescription="Try a different passenger, reference, cabin or status."
+                enableColumnVisibility
+                sortable={false}
+              />
             </div>
           )}
         </CardContent>

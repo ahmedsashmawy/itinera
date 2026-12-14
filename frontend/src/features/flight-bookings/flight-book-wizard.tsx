@@ -1,12 +1,13 @@
 'use client';
 
 import * as React from 'react';
+import { AnimatePresence, m, useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import {
-  ArrowLeftIcon,
-  LockKeyIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react';
+  ArrowLeft as ArrowLeftIcon,
+  LockKeyhole as LockKeyIcon,
+  CircleAlert as WarningCircleIcon,
+} from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { cn } from '@/lib/utils';
@@ -120,6 +121,7 @@ export function FlightBookWizard({
   className,
 }: FlightBookWizardProps) {
   const { user, isLoading, redirectToLogin } = useAuth();
+  const shouldReduceMotion = useReducedMotion();
 
   const counts = React.useMemo<PassengerCounts>(
     () => ({ adults: input.adults, children: input.children, infants: input.infants }),
@@ -281,153 +283,163 @@ export function FlightBookWizard({
         </ol>
       </nav>
 
-      {phase === 'review' && (
-        <div className="flex min-w-0 flex-col gap-5">
-          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-            <FlightReviewCard
-              flight={outbound}
-              legLabel={returnFlight ? 'Outbound' : 'Flight'}
-              cabinId={outboundCabinId}
-              seatsNeeded={seatsNeeded}
-              onSelectCabin={setOutboundCabinId}
-              disabled={isHolding}
-              className="min-w-0"
-            />
-            {returnFlight && (
-              <FlightReviewCard
-                flight={returnFlight}
-                legLabel="Return"
-                cabinId={returnCabinId}
-                seatsNeeded={seatsNeeded}
-                onSelectCabin={setReturnCabinId}
-                disabled={isHolding}
-                className="min-w-0"
-              />
-            )}
-          </div>
-
-          {!seatsFit && (
-            <Alert variant="warning">
-              <WarningCircleIcon aria-hidden="true" />
-              <AlertTitle>Not enough seats in that cabin</AlertTitle>
-              <AlertDescription>
-                Choose a cabin with at least {seatsNeeded} seat
-                {seatsNeeded === 1 ? '' : 's'} for your party, or search another flight.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {holdError && (
-            <Alert variant="destructive">
-              <WarningCircleIcon aria-hidden="true" />
-              <AlertTitle>We could not hold the seats</AlertTitle>
-              <AlertDescription className="flex flex-col gap-3">
-                <span>{holdError.message}</span>
-                {holdError.verify && <ResendVerificationButton email={user.email} />}
-                {holdError.recover && (
-                  <Button asChild variant="outline" size="sm" className="w-fit">
-                    <Link href={recoveryHref}>Back to the results</Link>
-                  </Button>
+      <AnimatePresence mode="wait" initial={false}>
+        <m.div
+          key={phase}
+          initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: 10 }}
+          animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
+          exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, x: -10 }}
+          transition={{ duration: shouldReduceMotion ? 0.14 : 0.22, ease: [0.23, 1, 0.32, 1] }}
+        >
+          {phase === 'review' && (
+            <div className="flex min-w-0 flex-col gap-5">
+              <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+                <FlightReviewCard
+                  flight={outbound}
+                  legLabel={returnFlight ? 'Outbound' : 'Flight'}
+                  cabinId={outboundCabinId}
+                  seatsNeeded={seatsNeeded}
+                  onSelectCabin={setOutboundCabinId}
+                  disabled={isHolding}
+                  className="min-w-0"
+                />
+                {returnFlight && (
+                  <FlightReviewCard
+                    flight={returnFlight}
+                    legLabel="Return"
+                    cabinId={returnCabinId}
+                    seatsNeeded={seatsNeeded}
+                    onSelectCabin={setReturnCabinId}
+                    disabled={isHolding}
+                    className="min-w-0"
+                  />
                 )}
-              </AlertDescription>
-            </Alert>
-          )}
+              </div>
 
-          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-col">
-              <span className="text-xs text-muted-foreground">Estimated fare total</span>
-              <span className="font-mono text-2xl font-semibold tabular-nums text-foreground">
-                <AnimatedMoney amountMinor={estimatedTotalMinor} currency={PLATFORM_CURRENCY} />
-              </span>
-              <span className="text-xs text-muted-foreground">
-                Extra baggage is added with the passenger details.
-              </span>
+              {!seatsFit && (
+                <Alert variant="warning">
+                  <WarningCircleIcon aria-hidden="true" />
+                  <AlertTitle>Not enough seats in that cabin</AlertTitle>
+                  <AlertDescription>
+                    Choose a cabin with at least {seatsNeeded} seat
+                    {seatsNeeded === 1 ? '' : 's'} for your party, or search another flight.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {holdError && (
+                <Alert variant="destructive">
+                  <WarningCircleIcon aria-hidden="true" />
+                  <AlertTitle>We could not hold the seats</AlertTitle>
+                  <AlertDescription className="flex flex-col gap-3">
+                    <span>{holdError.message}</span>
+                    {holdError.verify && <ResendVerificationButton email={user.email} />}
+                    {holdError.recover && (
+                      <Button asChild variant="outline" size="sm" className="w-fit">
+                        <Link href={recoveryHref}>Back to the results</Link>
+                      </Button>
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col">
+                  <span className="text-xs text-muted-foreground">Estimated fare total</span>
+                  <span className="font-mono text-2xl font-semibold tabular-nums text-foreground">
+                    <AnimatedMoney amountMinor={estimatedTotalMinor} currency={PLATFORM_CURRENCY} />
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    Extra baggage is added with the passenger details.
+                  </span>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Button asChild variant="ghost" className="w-full sm:w-auto">
+                    <Link href={recoveryHref}>
+                      <ArrowLeftIcon aria-hidden="true" data-icon="inline-start" />
+                      Change search
+                    </Link>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="accent"
+                    onClick={() => void startHold()}
+                    disabled={!seatsFit || isHolding}
+                    className="w-full sm:w-auto"
+                  >
+                    <LockKeyIcon aria-hidden="true" data-icon="inline-start" />
+                    {isHolding ? 'Holding seats…' : 'Hold seats for 10 minutes'}
+                  </Button>
+                </div>
+              </div>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Button asChild variant="ghost" className="w-full sm:w-auto">
-                <Link href={recoveryHref}>
-                  <ArrowLeftIcon aria-hidden="true" data-icon="inline-start" />
-                  Change search
-                </Link>
-              </Button>
-              <Button
-                type="button"
-                variant="accent"
-                onClick={() => void startHold()}
-                disabled={!seatsFit || isHolding}
-                className="w-full sm:w-auto"
-              >
-                <LockKeyIcon aria-hidden="true" data-icon="inline-start" />
-                {isHolding ? 'Holding seats…' : 'Hold seats for 10 minutes'}
-              </Button>
+          )}
+
+          {phase === 'passengers' && hold && (
+            <div className="flex min-w-0 flex-col gap-5">
+              <HoldCountdownBanner
+                holdExpiresAt={hold.holdExpiresAt}
+                totalMinor={hold.totalMinor}
+                recoveryHref={recoveryHref}
+                onExpired={() => setHoldExpired(true)}
+              />
+              {holdExpired && (
+                <Alert variant="destructive">
+                  <WarningCircleIcon aria-hidden="true" />
+                  <AlertTitle>The hold expired</AlertTitle>
+                  <AlertDescription className="flex flex-col gap-3">
+                    <span>
+                      The seats were released before the passengers were saved. Start a new search to
+                      hold them again.
+                    </span>
+                    <Button asChild variant="outline" size="sm" className="w-fit">
+                      <Link href={recoveryHref}>Search again</Link>
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
+              <PassengerForm
+                hold={hold}
+                counts={hold.passengerCounts}
+                localDepartureDate={localDepartureDate}
+                email={user.email}
+                expired={holdExpired}
+                onCompleted={(booking) => {
+                  setCompleted(booking);
+                  setPhase('summary');
+                }}
+                onHoldExpired={() => setHoldExpired(true)}
+              />
             </div>
-          </div>
-        </div>
-      )}
-
-      {phase === 'passengers' && hold && (
-        <div className="flex min-w-0 flex-col gap-5">
-          <HoldCountdownBanner
-            holdExpiresAt={hold.holdExpiresAt}
-            totalMinor={hold.totalMinor}
-            recoveryHref={recoveryHref}
-            onExpired={() => setHoldExpired(true)}
-          />
-          {holdExpired && (
-            <Alert variant="destructive">
-              <WarningCircleIcon aria-hidden="true" />
-              <AlertTitle>The hold expired</AlertTitle>
-              <AlertDescription className="flex flex-col gap-3">
-                <span>
-                  The seats were released before the passengers were saved. Start a new search to
-                  hold them again.
-                </span>
-                <Button asChild variant="outline" size="sm" className="w-fit">
-                  <Link href={recoveryHref}>Search again</Link>
-                </Button>
-              </AlertDescription>
-            </Alert>
           )}
-          <PassengerForm
-            hold={hold}
-            counts={hold.passengerCounts}
-            localDepartureDate={localDepartureDate}
-            email={user.email}
-            expired={holdExpired}
-            onCompleted={(booking) => {
-              setCompleted(booking);
-              setPhase('summary');
-            }}
-            onHoldExpired={() => setHoldExpired(true)}
-          />
-        </div>
-      )}
 
-      {phase === 'summary' && completed && (
-        <div className="flex min-w-0 flex-col gap-5">
-          <HoldCountdownBanner
-            holdExpiresAt={completed.holdExpiresAt}
-            totalMinor={completed.totalMinor}
-            recoveryHref={recoveryHref}
-            onExpired={() => setHoldExpired(true)}
-          />
-          {holdExpired && (
-            <Alert variant="destructive">
-              <WarningCircleIcon aria-hidden="true" />
-              <AlertTitle>Payment window closed</AlertTitle>
-              <AlertDescription className="flex flex-col gap-3">
-                <span>
-                  The hold ran out before payment. Start a new search to book these seats again.
-                </span>
-                <Button asChild variant="outline" size="sm" className="w-fit">
-                  <Link href={recoveryHref}>Search again</Link>
-                </Button>
-              </AlertDescription>
-            </Alert>
+          {phase === 'summary' && completed && (
+            <div className="flex min-w-0 flex-col gap-5">
+              <HoldCountdownBanner
+                holdExpiresAt={completed.holdExpiresAt}
+                totalMinor={completed.totalMinor}
+                recoveryHref={recoveryHref}
+                onExpired={() => setHoldExpired(true)}
+              />
+              {holdExpired && (
+                <Alert variant="destructive">
+                  <WarningCircleIcon aria-hidden="true" />
+                  <AlertTitle>Payment window closed</AlertTitle>
+                  <AlertDescription className="flex flex-col gap-3">
+                    <span>
+                      The hold ran out before payment. Start a new search to book these seats again.
+                    </span>
+                    <Button asChild variant="outline" size="sm" className="w-fit">
+                      <Link href={recoveryHref}>Search again</Link>
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
+              <BookingSummary booking={completed} expired={holdExpired} />
+            </div>
           )}
-          <BookingSummary booking={completed} expired={holdExpired} />
-        </div>
-      )}
+        </m.div>
+      </AnimatePresence>
     </div>
   );
 }

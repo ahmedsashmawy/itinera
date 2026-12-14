@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr';
+import { ArrowLeft as ArrowLeftIcon } from 'lucide-react';
 import { AuthorPublications } from '@/features/blog/author-publications';
 import type { AuthorShowcase } from '@/features/blog/detail-types';
 import { publicIsrFetch } from '@/lib/api/server';

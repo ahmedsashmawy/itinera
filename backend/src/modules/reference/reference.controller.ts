@@ -2,6 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/auth/auth.decorators';
 import { PageQueryDto } from '../../common/pagination/pagination';
+import { ReferenceConfigDto } from './dto/reference-config.dto';
 import { ReferenceService } from './reference.service';
 
 @ApiTags('Reference')
@@ -61,5 +62,13 @@ export class ReferenceController {
   })
   currencies(@Query() query: PageQueryDto) {
     return this.reference.listCurrencies(query.page);
+  }
+
+  @Public()
+  @Get('config')
+  @ApiOperation({ summary: 'Platform currency used for every price and amount (GEN-12)' })
+  @ApiOkResponse({ type: ReferenceConfigDto, description: 'Public platform configuration.' })
+  config(): ReferenceConfigDto {
+    return this.reference.getConfig();
   }
 }

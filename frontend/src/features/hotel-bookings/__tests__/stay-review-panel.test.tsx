@@ -20,10 +20,6 @@ const MY_REVIEW: HotelReview = {
   createdAt: '2099-04-01T10:00:00.000Z',
 };
 
-function reviewsPage(rows: HotelReview[]) {
-  return { data: rows, meta: { page: 1, limit: 10, total: rows.length, totalPages: 1, ratingAvg: 4, ratingCount: rows.length } };
-}
-
 type Call = [RequestInfo | URL, RequestInit | undefined];
 
 function renderPanel() {
@@ -43,9 +39,10 @@ describe('StayReviewPanel (HTL-23)', () => {
   it('requires a rating, then posts { rating } without an empty comment', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.startsWith('/api/hotels/hotel-1/reviews')) return json(reviewsPage([]));
-      if (url === '/api/hotel-bookings/bk1/review' && init?.method === 'POST') {
-        return json({ ...MY_REVIEW, rating: 5, comment: undefined }, 201);
+      if (url === '/api/hotel-bookings/bk1/review') {
+        return init?.method === 'POST'
+          ? json({ ...MY_REVIEW, rating: 5, comment: undefined }, 201)
+          : json(null);
       }
       return json({}, 404);
     });
@@ -67,7 +64,7 @@ describe('StayReviewPanel (HTL-23)', () => {
   it('edits with a PATCH of only the cleared comment (null), then deletes after confirming', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.startsWith('/api/hotels/hotel-1/reviews')) return json(reviewsPage([MY_REVIEW]));
+      if (url === '/api/hotel-bookings/bk1/review') return json(MY_REVIEW);
       if (url === '/api/reviews/rev-1' && init?.method === 'PATCH') return json({ ...MY_REVIEW, comment: undefined });
       if (url === '/api/reviews/rev-1' && init?.method === 'DELETE') return json({ id: 'rev-1', deleted: true });
       return json({}, 404);
@@ -99,11 +96,12 @@ describe('StayReviewPanel (HTL-23)', () => {
     toastMock.error.mockReset();
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
-        init?.method === 'PATCH'
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) === '/api/hotel-bookings/bk1/review') return json(MY_REVIEW);
+        return init?.method === 'PATCH'
           ? json({ statusCode: 404, error: 'NOT_FOUND', message: 'No such review', details: [] }, 404)
-          : json(reviewsPage([MY_REVIEW])),
-      ),
+          : json({}, 404);
+      }),
     );
 
     renderPanel();
@@ -116,7 +114,7 @@ describe('StayReviewPanel (HTL-23)', () => {
   });
 
   it('saving an unchanged review sends nothing (PATCH rejects {})', async () => {
-    const fetchMock = vi.fn(async () => json(reviewsPage([MY_REVIEW])));
+    const fetchMock = vi.fn(async () => json(MY_REVIEW));
     vi.stubGlobal('fetch', fetchMock);
 
     renderPanel();

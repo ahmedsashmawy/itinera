@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { BookOpenIcon, ChatCircleIcon, HeartIcon } from '@phosphor-icons/react/dist/ssr';
+import { BookOpen as BookOpenIcon, MessageCircle as ChatCircleIcon, Heart as HeartIcon } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { StaggerItem, StaggerList } from '@/components/shared/motion-primitives';
 import { formatInTimeZone } from '@/lib/format/dates';
 import { normalizeUpload, type PostSummary } from './post-summary';
 
@@ -14,14 +15,14 @@ function initialsOf(name: string): string {
 
 export function PostList({ posts }: { posts: PostSummary[] }) {
   return (
-    <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <StaggerList className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {posts.map((post) => {
         const photo = post.images.map(normalizeUpload).find(Boolean);
         const href = `/blog/${encodeURIComponent(post.id)}`;
         const [tag] = post.tags;
         const linkedAuthor = post.author.id && post.author.name !== 'Deleted user';
         return (
-          <li key={post.id} className="min-w-0">
+          <StaggerItem key={post.id} className="min-w-0">
             <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-200 [transition-timing-function:var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:border-input [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-[var(--shadow-lift)]">
               <div className="relative aspect-[3/2] w-full overflow-hidden bg-surface-subtle">
                 {photo ? (
@@ -34,7 +35,7 @@ export function PostList({ posts }: { posts: PostSummary[] }) {
                   />
                 ) : (
                   <div className="flex size-full items-center justify-center text-primary" aria-hidden="true">
-                    <BookOpenIcon weight="duotone" className="size-10 opacity-70" />
+                    <BookOpenIcon className="size-10 opacity-70" />
                   </div>
                 )}
                 {tag && (
@@ -94,9 +95,9 @@ export function PostList({ posts }: { posts: PostSummary[] }) {
                 </div>
               </div>
             </article>
-          </li>
+          </StaggerItem>
         );
       })}
-    </ul>
+    </StaggerList>
   );
 }

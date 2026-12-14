@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
-import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr';
+import { ArrowLeft as ArrowLeftIcon } from 'lucide-react';
 import { serverApiFetch } from '@/lib/api/server';
 import type { UserProfile } from '@/lib/api/types';
 import { AccessNotice } from '@/features/hotel-bookings/access-notice';

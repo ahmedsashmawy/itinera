@@ -2,8 +2,10 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { GlobeHemisphereWestIcon, LockIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
+import { GlobeIcon } from '@/components/icons/globe-icon';
+import { LockIcon } from '@/components/icons/lock-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { ApiRequestError } from '@/lib/api/types';
@@ -27,6 +29,7 @@ export function VisibilityToggle({
   const { redirectToLogin } = useAuth();
   const [open, setOpen] = React.useState(false);
   const [pending, setPending] = React.useState(false);
+  const { ref: iconRef, triggerProps } = useIconTrigger();
   const isPublic = visibility === 'public';
 
   const setVisibility = async (next: ItineraryVisibility) => {
@@ -36,8 +39,8 @@ export function VisibilityToggle({
       if (next === 'private') await revalidatePublicItinerary(itineraryId).catch(() => false);
       toast.success(
         next === 'public'
-          ? 'Now public — listed in shared search and open to clones'
-          : 'Now private — only you can open it',
+          ? 'Now public. Listed in shared search and open to clones.'
+          : 'Now private. Only you can open it.',
       );
       setOpen(false);
       router.refresh();
@@ -62,11 +65,12 @@ export function VisibilityToggle({
         size="sm"
         disabled={pending}
         onClick={() => (isPublic ? void setVisibility('private') : setOpen(true))}
+        {...triggerProps}
       >
         {isPublic ? (
-          <LockIcon data-icon="inline-start" aria-hidden="true" />
+          <LockIcon ref={iconRef} size={16} aria-hidden="true" data-icon="inline-start" />
         ) : (
-          <GlobeHemisphereWestIcon data-icon="inline-start" aria-hidden="true" />
+          <GlobeIcon ref={iconRef} size={16} aria-hidden="true" data-icon="inline-start" />
         )}
         {pending ? 'Saving…' : isPublic ? 'Make private' : 'Make public'}
       </Button>
@@ -78,7 +82,7 @@ export function VisibilityToggle({
         description={
           <span>
             Anyone with the link can read it, and it appears in shared search where other
-            travellers can clone their own copy. You can make it private again at any time.
+            travelers can clone their own copy. You can make it private again at any time.
           </span>
         }
         confirmLabel="Make public"

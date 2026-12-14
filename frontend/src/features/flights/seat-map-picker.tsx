@@ -3,13 +3,21 @@
 import * as React from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { WarningCircleIcon } from '@phosphor-icons/react';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 interface SeatRow {
   seatNo: string;
@@ -183,7 +191,7 @@ export function SeatMapPicker({
           return;
         }
         if (error.status === 409 && error.code === 'DUPLICATE') {
-          setMessage('That seat was just taken. The map was refreshed — choose another seat.');
+          setMessage('That seat was just taken. The map was refreshed; choose another seat.');
           toast.error('That seat is already taken.');
           void seatMap.refetch();
           return;
@@ -215,52 +223,61 @@ export function SeatMapPicker({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {segments.length > 1 ? (
-        <div role="tablist" aria-label="Flight segment" className="flex flex-wrap gap-1.5">
-          {segments.map((row, index) => (
-            <button
-              key={`${row.flightId}-${row.cabinId}-${index}`}
-              type="button"
-              role="tab"
-              aria-selected={index === activeSegment}
-              onClick={() => changeSegment(index)}
-              className={cn(
-                'min-w-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring',
-                index === activeSegment
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border bg-card text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {segmentLabel(row, index)}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          value={String(activeSegment)}
+          onValueChange={(value) => changeSegment(Number(value))}
+        >
+          <TabsList
+            aria-label="Flight segment"
+            className="flex h-auto w-full flex-wrap gap-1.5 border-0 bg-transparent p-0"
+          >
+            {segments.map((row, index) => (
+              <TabsTrigger
+                key={`${row.flightId}-${row.cabinId}-${index}`}
+                value={String(index)}
+                // Radix activates on mousedown/focus; keep plain click working
+                // for pointer and test interactions as well.
+                onClick={() => changeSegment(index)}
+                className={cn(
+                  'min-h-0 min-w-0 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 hover:text-foreground active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring',
+                  'data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none',
+                )}
+              >
+                {segmentLabel(row, index)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       ) : null}
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-64">
           <Label htmlFor="seat-passenger">Assign seat for</Label>
-          <select
-            id="seat-passenger"
-            value={chosenIndex}
-            onChange={(event) => {
-              setPassengerIndex(Number(event.target.value));
+          <Select
+            value={String(chosenIndex)}
+            onValueChange={(value) => {
+              setPassengerIndex(Number(value));
               setSelectedSeat(null);
               setMessage(null);
             }}
             disabled={eligible.length === 0 || assign.isPending}
-            className="h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {eligible.map(({ passenger, index }) => (
-              <option key={`${passenger.name}-${index}`} value={index}>
-                {passenger.name} · {passenger.passengerType}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id="seat-passenger" className="h-10 min-h-0 w-full min-w-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {eligible.map(({ passenger, index }) => (
+                <SelectItem key={`${passenger.name}-${index}`} value={String(index)}>
+                  {passenger.name} · {passenger.passengerType}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
           {infantNames.length > 0
-            ? `${infantNames.join(', ')} ${infantNames.length === 1 ? 'travels' : 'travel'} on an adult's lap — infants do not occupy a seat and cannot be assigned one.`
-            : 'Every traveller shown here occupies their own seat.'}
+            ? `${infantNames.join(', ')} ${infantNames.length === 1 ? 'travels' : 'travel'} on an adult's lap. Infants do not occupy a seat and cannot be assigned one.`
+            : 'Every traveler listed occupies their own seat.'}
         </p>
       </div>
 
@@ -285,7 +302,7 @@ export function SeatMapPicker({
 
       {message ? (
         <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
+          <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>Seat not assigned</AlertTitle>
           <AlertDescription>{message}</AlertDescription>
         </Alert>
@@ -295,7 +312,7 @@ export function SeatMapPicker({
 
       {seatMap.isError ? (
         <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
+          <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>Seat map could not be loaded</AlertTitle>
           <AlertDescription>{errorMessage(seatMap.error)}</AlertDescription>
         </Alert>
@@ -303,7 +320,7 @@ export function SeatMapPicker({
 
       {seatMap.data && !cabin ? (
         <Alert>
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
+          <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>No seat map for this cabin</AlertTitle>
           <AlertDescription>
             The airline has not published a seat map for this segment yet.
@@ -345,7 +362,7 @@ export function SeatMapPicker({
                     aria-pressed={isSelected}
                     onClick={() => assign.mutate(seat.seatNo)}
                     className={cn(
-                      'flex h-9 min-w-0 items-center justify-center rounded-md border font-mono text-xs tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none',
+                      'flex h-9 min-w-0 items-center justify-center rounded-md border font-mono text-xs tabular-nums transition-[colors,transform] duration-150 [transition-timing-function:var(--ease-out)] enabled:active:scale-[0.94] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none',
                       isOccupied
                         ? SEAT_STYLES.occupied
                         : isSelected

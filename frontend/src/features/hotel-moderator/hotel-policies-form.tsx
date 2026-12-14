@@ -6,7 +6,7 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { FloppyDiskIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { Save as FloppyDiskIcon, Plus as PlusIcon, Trash2 as TrashIcon } from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FormErrorSummary, type FormErrorSummaryItem } from '@/components/shared/form-error-summary';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';

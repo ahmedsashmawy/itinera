@@ -55,7 +55,7 @@ export function DeletePostButton({
         open={open}
         onOpenChange={setOpen}
         title="Delete this post?"
-        description={`“${title}” and its comments, likes, and photos will be removed.`}
+        description={`"${title}" and its comments, likes, and photos will be removed.`}
         confirmLabel="Delete post"
         cancelLabel="Keep post"
         isPending={pending}

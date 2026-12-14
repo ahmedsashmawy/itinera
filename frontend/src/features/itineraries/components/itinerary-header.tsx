@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import {
-  CalendarDotsIcon,
-  CaretLeftIcon,
-  GlobeHemisphereWestIcon,
-  LockIcon,
-  PencilSimpleIcon,
-  UserCircleIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  CalendarDays as CalendarDotsIcon,
+  ChevronLeft as CaretLeftIcon,
+  Globe as GlobeHemisphereWestIcon,
+  Lock as LockIcon,
+  Pencil as PencilSimpleIcon,
+  CircleUserRound as UserCircleIcon,
+} from 'lucide-react';
 import type { CountryRow } from '@/lib/api/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

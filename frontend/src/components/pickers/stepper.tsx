@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { MinusIcon, PlusIcon } from '@phosphor-icons/react';
+import { Minus as MinusIcon, Plus as PlusIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface StepperProps {

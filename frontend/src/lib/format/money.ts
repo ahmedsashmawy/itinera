@@ -1,5 +1,7 @@
 /** Single currency used by platform prices, payments and refunds (PAY-04). */
-export const PLATFORM_CURRENCY = 'USD';
+export const PLATFORM_CURRENCY = (
+  process.env.NEXT_PUBLIC_PLATFORM_CURRENCY || 'EGP'
+).toUpperCase();
 
 /**
  * PAY-04 / ITN-18: Integer minor-unit currency formatting.

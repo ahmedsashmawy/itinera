@@ -3,11 +3,11 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  CheckIcon,
-  GlobeHemisphereEastIcon,
-  MagnifyingGlassIcon,
-  MapPinIcon,
-} from '@phosphor-icons/react';
+  Check as CheckIcon,
+  Globe as GlobeHemisphereEastIcon,
+  Search as MagnifyingGlassIcon,
+  MapPin as MapPinIcon,
+} from 'lucide-react';
 import { fetchAllPages } from '@/components/shared/reference-selects';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -365,7 +365,6 @@ export function CountryPicker({
               {isChosen ? (
                 <CheckIcon
                   aria-hidden="true"
-                  weight="bold"
                   className="size-4 shrink-0 text-primary"
                 />
               ) : null}
@@ -501,7 +500,6 @@ export function CityPicker({
               {isChosen ? (
                 <CheckIcon
                   aria-hidden="true"
-                  weight="bold"
                   className="size-4 shrink-0 text-primary"
                 />
               ) : null}

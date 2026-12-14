@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import useEmblaCarousel, { type UseEmblaCarouselType } from 'embla-carousel-react';
-import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { ChevronLeft as CaretLeftIcon, ChevronRight as CaretRightIcon } from 'lucide-react';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -283,7 +283,7 @@ export function CarouselDots({ className }: { className?: string }) {
             <span
               aria-hidden="true"
               className={cn(
-                'h-1.5 rounded-full transition-all duration-200',
+                'h-1.5 rounded-full transition-[width,background-color] duration-200',
                 active ? 'w-5 bg-primary' : 'w-1.5 bg-border group-hover:bg-muted-foreground/60',
               )}
             />

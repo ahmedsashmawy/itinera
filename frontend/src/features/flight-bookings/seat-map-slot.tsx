@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ArmchairIcon } from '@phosphor-icons/react';
+import { Armchair as ArmchairIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SeatMapPicker } from '@/features/flights/seat-map-picker';
 import type { SeatMapPickerProps } from '@/features/flights/seat-map-picker';
@@ -22,7 +22,7 @@ export function SeatMapSlot({
     <Card>
       <CardHeader className="p-5 pb-2">
         <CardTitle as="h2" className="flex items-center gap-2 text-base">
-          <ArmchairIcon aria-hidden="true" weight="duotone" className="size-4.5 text-primary" />
+          <ArmchairIcon aria-hidden="true" className="size-4.5 text-primary" />
           Seat selection
         </CardTitle>
       </CardHeader>

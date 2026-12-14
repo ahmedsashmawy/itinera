@@ -899,3 +899,33 @@ How should I build a shared set of accessible picker components in React and Rad
 
 How the output was used:
 Implemented the shared picker components and unit tests under frontend/src/components/pickers/. Fixed Enter-to-select behavior, country-name grouping, fixed-height mobile sheets, and an always-visible passenger limit note after reviewing each component in the browser, then verified typecheck, lint, Vitest tests, and the production build.
+
+Date: 2026-12-12
+Student: Sayed
+Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17
+
+Prompt:
+How should I lay the Itinera UI foundation for the M2 frontend: an accessible navy/orange design-token system and brand identity (wordmark, symbol, favicons), a cookie-backed theme, shared airport/date/traveller/country/city/phone pickers, and a responsive navigation shell with keyboard-first behavior?
+
+How the output was used:
+Landed commit 07a9dc2: built the Itinera SVG brand assets and scripts, updated globals.css/DESIGN.md with WCAG AA tokens and Schibsted Grotesk/Onest/JetBrains Mono typography, added the itinera-theme cookie theme and desktop/mobile site navigation, and shipped the shared pickers with Enter-to-select, country-name grouping and fixed-height mobile sheets. Verified typecheck, lint, Vitest and production build.
+
+Date: 2026-12-13
+Student: Sayed
+Related Requirement: GEN-14, GEN-15, GEN-16, GEN-17, ACC-19
+
+Prompt:
+How should I resolve the UI critique and Impeccable run-5 findings across the Itinera frontend - contrast and touch-target failures, focus visibility, reduced-motion behavior, search/picker edge cases and inconsistent component state - without regressing the foundation?
+
+How the output was used:
+Landed commits 637c07d and 3f34ef8: applied the checkpoint craft fixes and the run-5 critique remediation across the shared UI, pickers and navigation, tightening focus rings, WCAG 2.2 AA contrast and target sizes, motion handling and responsive behavior, then re-ran typecheck, lint, unit tests, build and browser checks.
+
+Date: 2026-12-14
+Student: Sayed
+Related Requirement: GEN-14, GEN-17, PAY-04, BLG-07, ITN-18, ITN-21, §9
+
+Prompt:
+An ultra-deep repository audit and an evaluation/requirements compliance audit flagged currency wiring, rendering, seeding and deliverable gaps. Which config, documentation and hygiene fixes can I apply cleanly now, and how should I record the work for section 11.1 without pasting any secrets?
+
+How the output was used:
+Completed the config/docs remediation: set PLATFORM_CURRENCY=EGP in .env.example and render.yaml, added NEXT_PUBLIC_PLATFORM_CURRENCY=EGP and documented PLAYWRIGHT_BASE_URL in frontend/.env.example, documented E2E_MONGODB_URI and clarified the frontend Stripe publishable key, ignored .openchamber/ and the submission archive, added the missing /help, /privacy, /terms and /admin/reports/itinerary/[id] rows to routes.csv (46 to 50), documented the date-driven seed:eval/seed:reset commands, and appended these three chronological log entries. Findings stay tracked in docs/audit/ultra-deep-audit-2026-12-14.md and docs/audit/eval-compliance-audit-2026-12-14.md; no secrets or tokens were recorded.

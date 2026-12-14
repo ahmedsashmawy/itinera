@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { StarIcon } from '@phosphor-icons/react';
+import { Star as StarIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface KiboRatingProps {
@@ -46,7 +46,7 @@ export function KiboRating({
             <StarIcon
               key={star}
               aria-hidden="true"
-              weight={filled ? 'fill' : 'regular'}
+              fill={filled ? "currentColor" : "none"}
               className={cn(
                 'size-4 transition-colors',
                 filled ? 'text-accent' : 'text-muted-foreground/40',
@@ -87,7 +87,7 @@ export function KiboRating({
           >
             <StarIcon
               aria-hidden="true"
-              weight={filled ? 'fill' : 'regular'}
+              fill={filled ? "currentColor" : "none"}
               className={cn(
                 'size-5 transition-colors',
                 filled ? 'text-accent' : 'text-muted-foreground/45 hover:text-accent/70',

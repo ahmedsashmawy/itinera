@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ClockCountdownIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { Timer as ClockCountdownIcon, CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PLATFORM_CURRENCY } from '@/lib/format/money';
 import { Button } from '@/components/ui/button';
@@ -81,9 +81,9 @@ export function HoldCountdownBanner({
       </p>
       <div className="flex items-start gap-3">
         {expired ? (
-          <WarningCircleIcon aria-hidden="true" weight="fill" className="mt-0.5 size-5 shrink-0 text-status-danger" />
+          <WarningCircleIcon aria-hidden="true" fill="currentColor" className="mt-0.5 size-5 shrink-0 text-status-danger" />
         ) : (
-          <ClockCountdownIcon aria-hidden="true" weight="duotone" className="mt-0.5 size-5 shrink-0 text-status-pending" />
+          <ClockCountdownIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-status-pending" />
         )}
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">

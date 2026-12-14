@@ -4,12 +4,12 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  BedIcon,
-  AirplaneIcon,
-  LinkIcon,
-  TrashIcon,
-  WarningIcon,
-} from '@phosphor-icons/react';
+  Bed as BedIcon,
+  Plane as AirplaneIcon,
+  Link as LinkIcon,
+  Trash2 as TrashIcon,
+  TriangleAlert as WarningIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,7 @@ import type { Itinerary } from '../types';
 /**
  * ITN-27 (bonus). The booking list is private, so it is fetched in the browser
  * over `/api`; every link/unlink response is the fully recomputed itinerary and
- * replaces the island's state, including `totals` (PAY-04 actuals stay USD).
+ * replaces the island's state, including `totals` (PAY-04 actuals stay in the platform currency).
  */
 export function LinkedBookingsPanel({
   itinerary,
@@ -194,7 +194,7 @@ export function LinkedBookingsPanel({
           </p>
         </div>
         <div className="flex flex-col items-end">
-          <span className="text-xs text-muted-foreground">Bookings · USD</span>
+          <span className="text-xs text-muted-foreground">Bookings · {PLATFORM_CURRENCY}</span>
           <span className="font-mono text-sm font-medium tabular-nums text-foreground">
             {formatMoney(subtotal, PLATFORM_CURRENCY)}
           </span>
@@ -296,7 +296,7 @@ export function LinkedBookingsPanel({
         )}
         {itinerary.days.length > 0 && candidates.length === 0 && !loading && (
           <p id="link-booking-needs-confirmed" className="text-sm text-muted-foreground">
-            No confirmed bookings to link yet — book a flight or stay first.{' '}
+            No confirmed bookings to link yet. Book a flight or stay first.{' '}
             <Link href="/help#linked-bookings" className="text-primary underline-offset-4 hover:underline">
               Why link a booking?
             </Link>
@@ -309,7 +309,8 @@ export function LinkedBookingsPanel({
           <DialogHeader>
             <DialogTitle>Link a confirmed booking</DialogTitle>
             <DialogDescription>
-              Its confirmed cost is added to the itinerary budget as actual spend, in USD.
+              Its confirmed cost is added to the itinerary budget as actual spend, in{' '}
+              {PLATFORM_CURRENCY}.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-4">

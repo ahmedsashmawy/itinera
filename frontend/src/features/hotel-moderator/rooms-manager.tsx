@@ -4,14 +4,14 @@ import * as React from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-  BedIcon,
-  CalendarBlankIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  PowerIcon,
-  TrashIcon,
-  UsersIcon,
-} from '@phosphor-icons/react';
+  Bed as BedIcon,
+  Calendar as CalendarBlankIcon,
+  Pencil as PencilSimpleIcon,
+  Plus as PlusIcon,
+  Power as PowerIcon,
+  Trash2 as TrashIcon,
+  Users as UsersIcon,
+} from 'lucide-react';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
@@ -166,7 +166,7 @@ export function RoomsManager({ hotelId, page }: RoomsManagerProps) {
             setFormRoom(null);
             setFormOpen(true);
           }}
-          icon={<BedIcon aria-hidden="true" weight="duotone" className="size-6" />}
+          icon={<BedIcon aria-hidden="true" className="size-6" />}
         />
       ) : (
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

@@ -71,7 +71,7 @@ const COLUMNS: ColumnDef<AdminBookingView>[] = [
     header: 'Amount',
     cell: ({ row }) => (
       <span className="whitespace-nowrap font-mono tabular-nums">
-        {formatMoney(row.original.totalMinor, PLATFORM_CURRENCY)}
+        {formatMoney(row.original.totalMinor, row.original.currency ?? PLATFORM_CURRENCY)}
       </span>
     ),
   },
@@ -84,7 +84,7 @@ const COLUMNS: ColumnDef<AdminBookingView>[] = [
   },
 ];
 
-/** F46: the same sortable KiboDataTable the other admin desks use. */
+/** F46: server-paginated data — client sorting would only reorder the current page. */
 export function BookingsTable({ rows }: { rows: AdminBookingView[] }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
@@ -93,6 +93,8 @@ export function BookingsTable({ rows }: { rows: AdminBookingView[] }) {
         data={rows}
         emptyTitle="No bookings found"
         emptyDescription="Try a different type, status or date range."
+        sortable={false}
+        exportCsv={{ filename: 'admin-bookings.csv' }}
       />
     </div>
   );

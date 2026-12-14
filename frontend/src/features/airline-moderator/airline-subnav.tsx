@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AirplaneTiltIcon, BuildingsIcon } from '@phosphor-icons/react';
+import { Plane as AirplaneTiltIcon, Building2 as BuildingsIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const AIRLINE_LINKS = [
@@ -36,7 +36,7 @@ export function AirlineSubnav() {
               >
                 <Icon
                   aria-hidden="true"
-                  weight={active ? 'fill' : 'regular'}
+                  fill={active ? "currentColor" : "none"}
                   className="size-4 shrink-0"
                 />
                 {label}

@@ -3,7 +3,11 @@
 import * as React from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
-import { PauseCircleIcon, PlayCircleIcon, ShieldIcon } from '@phosphor-icons/react';
+import {
+  CirclePause as PauseCircleIcon,
+  CirclePlay as PlayCircleIcon,
+  Shield as ShieldIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';
@@ -285,7 +289,7 @@ export function AccountsTable({ rows, meta, filters }: AccountsTableProps) {
                   <ShieldIcon aria-hidden="true" className="size-3.5" />
                   <span>Protected</span>
                   <span className="text-[11px] text-muted-foreground">
-                    admins can’t be suspended
+                    admins can&apos;t be suspended
                   </span>
                 </span>
               ) : account.status === 'suspended' ? (

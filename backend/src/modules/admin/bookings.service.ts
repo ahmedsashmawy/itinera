@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, PipelineStage, Types } from 'mongoose';
 
@@ -31,7 +32,14 @@ interface NamedRow {
 /** ACC-17: one read-only page over P4's and P6's booking collections via $unionWith. */
 @Injectable()
 export class AdminBookingsService {
-  constructor(@InjectConnection() private readonly connection: Connection) {}
+  private readonly currency: string;
+
+  constructor(
+    @InjectConnection() private readonly connection: Connection,
+    config: ConfigService,
+  ) {
+    this.currency = config.get<string>('PLATFORM_CURRENCY') ?? 'EGP';
+  }
 
   async list(query: AdminBookingsQueryDto) {
     const window = pageQuery(query);
@@ -195,6 +203,7 @@ export class AdminBookingsService {
               ...(row.checkOut ? { checkOut: row.checkOut } : {}),
             },
         totalMinor: row.totalMinor,
+        currency: this.currency,
         status: row.status,
         createdAt: new Date(row.createdAt).toISOString(),
       };

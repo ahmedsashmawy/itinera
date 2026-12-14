@@ -1,14 +1,16 @@
+'use client';
+
+import * as React from 'react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  CheckCircleIcon,
-  ClockCountdownIcon,
-  ReceiptIcon,
-  TicketIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  ArrowLeft as ArrowLeftIcon,
+  ArrowRight as ArrowRightIcon,
+  CircleCheck as CheckCircleIcon,
+  Timer as ClockCountdownIcon,
+  ReceiptText as ReceiptIcon,
+  Ticket as TicketIcon,
+  CircleAlert as WarningCircleIcon,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,8 +27,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { BookingQrCode } from '@/components/shared/booking-qr-code';
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { CopyButton } from '@/components/shared/copy-button';
+import { AnimatedCountdown, AnimatedMoney } from '@/components/shared/motion-primitives';
+import { PrintButton } from '@/components/shared/print-button';
 import { Separator } from '@/components/ui/separator';
 import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import {
@@ -47,6 +52,32 @@ import { FlightSegmentTimeline } from './flight-segment-timeline';
 import type { FlightBookingDetail } from './my-bookings-types';
 import { SeatMapSlot } from './seat-map-slot';
 
+function subscribeEverySecond(onTick: () => void) {
+  const timer = window.setInterval(onTick, 1000);
+  return () => window.clearInterval(timer);
+}
+function subscribeNever() {
+  return () => {};
+}
+const wholeSecondNow = () => Math.floor(Date.now() / 1000) * 1000;
+const noServerClock = () => null;
+
+/** Current time to the second while active, `null` through SSR and hydration. */
+function useSecondClock(active: boolean): number | null {
+  return React.useSyncExternalStore(
+    active ? subscribeEverySecond : subscribeNever,
+    wholeSecondNow,
+    noServerClock,
+  );
+}
+
+function holdSecondsLeft(holdExpiresAt: string | undefined, now: number): number {
+  if (!holdExpiresAt) return 0;
+  const expires = new Date(holdExpiresAt).getTime();
+  if (Number.isNaN(expires)) return 0;
+  return Math.max(0, Math.ceil((expires - now) / 1000));
+}
+
 function refundTone(status?: string): 'confirmed' | 'pending' | 'destructive' | 'outline' {
   if (status === 'refunded') return 'confirmed';
   if (status === 'pending') return 'pending';
@@ -61,7 +92,7 @@ function Section({
 }: {
   title: string;
   description?: string;
-  children: ReactNode;
+  children: React.ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-3">
@@ -75,9 +106,9 @@ function Section({
 }
 
 /**
- * FLT-25 / FLT-23 / FLT-26: the owner's booking detail. Everything that mutates
- * (cancel preview, e-ticket download) is a client island; the itinerary,
- * passengers and refund record render on the server.
+ * FLT-25 / FLT-23 / FLT-26: the owner's booking detail. A client island so the
+ * hold countdown can tick without ever rendering a server clock; the itinerary,
+ * passengers and refund record still come straight from the server booking.
  */
 export function FlightBookingDetailView({ booking }: { booking: FlightBookingDetail }) {
   const first = booking.segments[0];
@@ -95,9 +126,16 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
   const counts = booking.passengerCounts;
   const passengerTotal =
     booking.passengers.length || counts.adults + counts.children + counts.infants;
+  const bookingDetailRef = React.useRef<HTMLDivElement>(null);
+  const now = useSecondClock(isPendingPayment);
+  const holdSeconds = now === null ? null : holdSecondsLeft(booking.holdExpiresAt, now);
+  const holdExpiryLabel = formatBookingTimestamp(booking.holdExpiresAt, first?.departureTimeZone);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+    <div
+      ref={bookingDetailRef}
+      className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:px-8"
+    >
       <div className="flex flex-col gap-4 border-b border-border pb-5">
         <Button asChild variant="ghost" size="sm" className="-ml-2 self-start">
           <Link href="/bookings">
@@ -112,7 +150,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
               <BookingStatusBadge status={booking.status} />
               <Badge variant="outline">{bookingTypeLabel(booking.type)}</Badge>
               <Badge variant="secondary">
-                {passengerTotal} {passengerTotal === 1 ? 'traveller' : 'travellers'}
+                {passengerTotal} {passengerTotal === 1 ? 'traveler' : 'travelers'}
               </Badge>
             </div>
             <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
@@ -136,7 +174,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
             {canDownloadTicket && (
               <ETicketButton bookingId={booking.bookingId} reference={booking.reference} />
             )}
@@ -170,10 +208,22 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-status-pending-border bg-status-pending-bg px-4 py-3 text-sm text-status-pending">
           <ClockCountdownIcon aria-hidden="true" className="size-4 shrink-0" />
           <span>
-            Your seats are held until{' '}
-            <strong className="font-semibold">
-              {formatBookingTimestamp(booking.holdExpiresAt, first?.departureTimeZone)}
-            </strong>
+            Your seats are held{' '}
+            {holdSeconds === null ? (
+              <>
+                until{' '}
+                <time className="font-semibold" dateTime={booking.holdExpiresAt}>
+                  {holdExpiryLabel}
+                </time>
+              </>
+            ) : (
+              <>
+                for{' '}
+                <span role="timer" aria-label={`until ${holdExpiryLabel}`} className="font-semibold">
+                  <AnimatedCountdown secondsRemaining={holdSeconds} />
+                </span>
+              </>
+            )}
             . Pay before then or the booking expires and the seats are released.
           </span>
         </div>
@@ -339,10 +389,16 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
         </div>
 
         <aside className="flex min-w-0 flex-col gap-5 lg:col-span-4 lg:sticky lg:top-24">
-          <Card>
+          <Card
+            className={
+              booking.status === 'confirmed' || booking.status === 'completed'
+                ? 'animate-itinera-in'
+                : undefined
+            }
+          >
             <CardHeader className="p-5 pb-2">
               <CardTitle as="h2" className="flex items-center gap-2 text-base">
-                <TicketIcon aria-hidden="true" weight="duotone" className="size-4.5 text-primary" />
+                <TicketIcon aria-hidden="true" className="size-4.5 text-primary" />
                 Booking reference
               </CardTitle>
             </CardHeader>
@@ -352,7 +408,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                   <p className="font-mono text-lg font-semibold tracking-wide text-foreground">
                     {booking.reference}
                   </p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 print:hidden">
                     <CopyButton
                       value={booking.reference}
                       label="Copy reference"
@@ -362,12 +418,27 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                     {canDownloadTicket && (
                       <ETicketButton bookingId={booking.bookingId} reference={booking.reference} />
                     )}
+                    {canDownloadTicket && (
+                      <PrintButton
+                        contentRef={bookingDetailRef}
+                        documentTitle={`Flight booking ${booking.reference}`}
+                        label="Print booking"
+                        size="sm"
+                      />
+                    )}
                   </div>
                 </>
               ) : (
                 <p className="text-sm text-muted-foreground">
                   A reference is issued when the booking is paid and confirmed.
                 </p>
+              )}
+              {canDownloadTicket && booking.reference && (
+                <BookingQrCode
+                  value={booking.reference}
+                  reference={booking.reference}
+                  className="self-center"
+                />
               )}
               <Separator />
               <dl className="flex flex-col gap-2 text-sm">
@@ -400,7 +471,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
           <Card>
             <CardHeader className="p-5 pb-2">
               <CardTitle as="h2" className="flex items-center gap-2 text-base">
-                <ReceiptIcon aria-hidden="true" weight="duotone" className="size-4.5 text-primary" />
+                <ReceiptIcon aria-hidden="true" className="size-4.5 text-primary" />
                 Payment summary
               </CardTitle>
             </CardHeader>
@@ -409,12 +480,15 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
                 <span className="text-sm text-muted-foreground">
                   {isPendingPayment || booking.status === 'expired' ? 'Total due' : 'Total paid'}
                 </span>
-                <span className="font-mono text-xl font-semibold tabular-nums text-foreground">
-                  {formatMoney(booking.totalMinor, PLATFORM_CURRENCY)}
+                <span
+                  aria-label={formatMoney(booking.totalMinor, PLATFORM_CURRENCY)}
+                  className="font-mono text-xl font-semibold tabular-nums text-foreground"
+                >
+                  <AnimatedMoney amountMinor={booking.totalMinor} currency={PLATFORM_CURRENCY} />
                 </span>
               </p>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Fares, taxes and passenger baggage fees in USD. Refund amounts follow the airline&apos;s
+                Fares, taxes and passenger baggage fees in {PLATFORM_CURRENCY}. Refund amounts follow the airline&apos;s
                 tiers shown before cancellation.
               </p>
             </CardContent>
@@ -428,7 +502,7 @@ export function FlightBookingDetailView({ booking }: { booking: FlightBookingDet
             />
           )}
 
-          <Card>
+          <Card className="print:hidden">
             <CardContent className="flex flex-col gap-2 p-5">
               <p className="text-sm font-medium text-foreground">Need to leave?</p>
               <p className="text-xs leading-relaxed text-muted-foreground">

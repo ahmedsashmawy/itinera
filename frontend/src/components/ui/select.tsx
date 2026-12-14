@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Select as SelectPrimitive } from 'radix-ui';
-import { CaretDownIcon, CheckIcon } from '@phosphor-icons/react';
+import { ChevronDown as CaretDownIcon, Check as CheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const Select = SelectPrimitive.Root;
@@ -65,7 +65,7 @@ export const SelectItem = React.forwardRef<
   >
     <span className="absolute left-2.5 flex size-3.5 items-center justify-center">
       <SelectPrimitive.ItemIndicator>
-        <CheckIcon aria-hidden="true" weight="bold" className="size-4 text-primary" />
+        <CheckIcon aria-hidden="true" className="size-4 text-primary" />
       </SelectPrimitive.ItemIndicator>
     </span>
     <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

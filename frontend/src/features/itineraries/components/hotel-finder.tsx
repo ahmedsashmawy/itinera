@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { BedIcon, MapPinIcon } from '@phosphor-icons/react';
+import { Bed as BedIcon, MapPin as MapPinIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

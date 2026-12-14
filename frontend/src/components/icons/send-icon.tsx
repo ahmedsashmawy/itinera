@@ -1,224 +1,132 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
-import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { m, useAnimate } from "motion/react";
+import { cn } from "@/lib/utils";
+import type { Variants } from "motion/react";
+import {
+ LazyMotion,
+ domMin,
+ m,
+ useAnimation,
+ useReducedMotion,
+} from "motion/react";
+import {
+ forwardRef,
+ useCallback,
+ useImperativeHandle,
+ useRef,
+ type HTMLAttributes,
+} from "react";
+export interface SendIconHandle {
+ startAnimation: () => void;
+ stopAnimation: () => void;
+}
 
-export type SendIconProps = AnimatedIconProps;
+interface SendIconProps extends Omit<
+ HTMLAttributes<HTMLDivElement>,
+ | "color"
+ | "onDrag"
+ | "onDragStart"
+ | "onDragEnd"
+ | "onAnimationStart"
+ | "onAnimationEnd"
+ | "onAnimationIteration"
+> {
+ size?: number;
+ duration?: number;
+ isAnimated?: boolean;
+ color?: string;
+}
 
-export const SendIcon = forwardRef<AnimatedIconHandle, SendIconProps>(
-  (
-    {
-      size = 24,
-      color = "currentColor",
-      strokeWidth = 1.25,
-      className = "",
-      trigger = "hover",
-      filled: filledProp = false,
-      originalColor = false,
-      cutoutColor,
-      onClick,
-      ...props
-    },
-    ref,
-  ) => {
-    // Accepted for API parity and stripped from `...props`; it has no visual role here.
-    void cutoutColor;
-    // Light is the solid artwork in one soft tone, with no outline.
-    const isLightTone = filledProp === "light";
-    const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
-    // Solid and Light fill fully; Colour keeps the artwork's own tones.
-    const isFullFill = (filled === "dark" || filled === true) && !originalColor;
-    const [scope, animate] = useAnimate();
-    const planeStroke = originalColor ? "#0284C7" : color;
-    const planeFill = originalColor ? "#38BDF8" : (filled ? color : "none");
-    const isSolid = filled || originalColor;
-    const creaseColor = isSolid ? "var(--snapicon-cutout, var(--color-card, #FFFFFF))" : color;
-
-    const start = useCallback(async () => {
-      if (!scope.current) return;
-      // 1. Subtle micro-anticipation: Halka sa pull-back aur nose tilt
-      await animate(
-        ".send-plane",
-        {
-          x: -1.75,
-          y: 0.35,
-          rotate: -3.5,
-          scale: 0.97,
-        },
-        {
-          duration: 0.16,
-          ease: [0.33, 1, 0.68, 1],
-        },
-      );
-
-      // 2. Center crease subtle draw-in & settle (secondary micro-detail)
-      animate(
-        ".send-crease",
-        {
-          pathLength: [1, 0.72, 1],
-          opacity: [1, 0.65, 1],
-        },
-        {
-          duration: 0.5,
-          ease: [0.22, 1, 0.36, 1],
-        },
-      );
-
-      // 3. Whisper-soft air trails (sirf halki si hawa ki feel ke liye)
-      animate(
-        ".send-trail-1",
-        {
-          pathLength: [0, 0.85, 0],
-          opacity: [0, 0.45, 0],
-          x: [1.5, -2.5],
-        },
-        {
-          duration: 0.42,
-          ease: "easeOut",
-        },
-      );
-
-      animate(
-        ".send-trail-2",
-        {
-          pathLength: [0, 0.75, 0],
-          opacity: [0, 0.35, 0],
-          x: [2, -3],
-        },
-        {
-          duration: 0.45,
-          delay: 0.04,
-          ease: "easeOut",
-        },
-      );
-
-      // 4. Silky forward glide & damped settle back home
-      animate(
-        ".send-plane",
-        {
-          x: [-1.75, 3.25, -0.4, 0],
-          y: [0.35, -0.5, 0.1, 0],
-          rotate: [-3.5, 1.5, -0.5, 0],
-          scale: [0.97, 1.02, 0.995, 1],
-        },
-        {
-          duration: 0.58,
-          times: [0, 0.42, 0.78, 1],
-          ease: [0.16, 1, 0.3, 1], // Custom Apple/Linear-style spring curve
-        },
-      );
-    }, [animate, scope]);
-
-    const stop = useCallback(() => {
-      if (!scope.current) return;
-      try {
-       animate(
-        ".send-plane",
-        { x: 0, y: 0, rotate: 0, scale: 1 },
-        { duration: 0.25, ease: [0.22, 1, 0.36, 1] },
-      );
-      animate(
-        ".send-crease",
-        { pathLength: 1, opacity: 1 },
-        { duration: 0.2, ease: "easeOut" },
-      );
-      animate(
-        ".send-trail-1, .send-trail-2",
-        { opacity: 0, pathLength: 0, x: 0 },
-        { duration: 0.15, ease: "easeOut" },
-      );
-      } catch {}
-    }, [animate, scope]);
-
-    useImperativeHandle(ref, () => ({
-      startAnimation: start,
-      stopAnimation: stop,
-    }));
-
-    // trigger="loop": replay continuously until unmounted or trigger changes
-    useEffect(() => {
-      if (trigger !== "loop") return;
-      start();
-      const id = setInterval(() => start(), 1800);
-      return () => {
-        clearInterval(id);
-        stop();
-      };
-    }, [trigger, start, stop]);
-
-    const trailStroke = Math.max(1, strokeWidth * 0.75);
-
-    return (
-      <m.svg
-        ref={scope}
-        xmlns="http://www.w3.org/2000/svg"
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={planeStroke}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`inline-block select-none ${className}`}
-        onHoverStart={trigger === "hover" ? start : undefined}
-        onHoverEnd={trigger === "hover" ? stop : undefined}
-        onClick={(e: React.MouseEvent<SVGSVGElement>) => {
-          if (trigger === "click") start();
-          onClick?.(e);
-        }}
-        style={{ overflow: "visible" }}
-        {...props}
-      >
-        <g opacity={isLightTone ? 0.28 : undefined}>
-        {/* Minimal Air Trails */}
-        <m.line
-          className="send-trail-1"
-          x1="1.5"
-          y1="9.5"
-          x2="4.2"
-          y2="9.5"
-          strokeWidth={trailStroke}
-          initial={{ pathLength: 0, opacity: 0 }}
-        />
-        <m.line
-          className="send-trail-2"
-          x1="1"
-          y1="14.5"
-          x2="3.8"
-          y2="14.5"
-          strokeWidth={trailStroke}
-          initial={{ pathLength: 0, opacity: 0 }}
-        />
-
-        {/* Paper Plane Fuselage */}
-        <m.g
-          className="send-plane" stroke={planeStroke} fill={planeFill} fillOpacity={isFullFill ? 1 : originalColor ? 0.35 : undefined}
-          style={{ transformBox: "view-box", originX: "10px", originY: "12px" }}
-        >
-          {/* Main Paper Plane Wings */}
-          <path
-            d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"
-            fill={isSolid ? color : "none"}
-            fillOpacity={isFullFill ? 1 : filled === "light" ? 0.22 : 1}
-            stroke={color}
-            strokeWidth={strokeWidth}
-          />
-          {/* Center Fold Crease (Transparent in light mode) */}
-          <m.path
-            className="send-crease"
-            d="M6 12h16"
-            stroke={filled === "light" ? "transparent" : creaseColor}
-            strokeWidth={strokeWidth}
-            initial={{ pathLength: 1, opacity: 1 }}
-          />
-        </m.g>
-        </g>
-      </m.svg>
-    );
+const SendIcon = forwardRef<SendIconHandle, SendIconProps>(
+ (
+  {
+   onMouseEnter,
+   onMouseLeave,
+   className,
+   size = 24,
+   duration = 1,
+   isAnimated = true,
+   color,
+   ...props
   },
+  ref,
+ ) => {
+  const controls = useAnimation();
+  const reduced = useReducedMotion();
+  const isControlled = useRef(false);
+
+  useImperativeHandle(ref, () => {
+   isControlled.current = true;
+   return {
+    startAnimation: () =>
+     reduced ? controls.start("normal") : controls.start("animate"),
+    stopAnimation: () => controls.start("normal"),
+   };
+  });
+
+  const handleEnter = useCallback(
+   (e?: React.MouseEvent<HTMLDivElement>) => {
+    if (!isAnimated || reduced) return;
+    if (!isControlled.current) controls.start("animate");
+    else if (e) onMouseEnter?.(e);
+   },
+   [controls, reduced, isAnimated, onMouseEnter],
+  );
+
+  const handleLeave = useCallback(
+   (e?: React.MouseEvent<HTMLDivElement>) => {
+    if (!isControlled.current) controls.start("normal");
+    else if (e) onMouseLeave?.(e);
+   },
+   [controls, onMouseLeave],
+  );
+
+  const planeVariants: Variants = {
+   normal: { x: 0, y: 0, opacity: 1 },
+   animate: {
+    x: [0, 12, -12, 0],
+    y: [0, -12, 12, 0],
+    opacity: [1, 0, 0, 1],
+    transition: {
+     duration: 0.9 * duration,
+     ease: ["easeIn", "easeInOut", "easeOut"],
+     times: [0, 0.4, 0.45, 1],
+    },
+   },
+  };
+
+  return (
+   <LazyMotion features={domMin} strict>
+    <m.div
+     className={cn("inline-flex items-center justify-center", className)}
+     onMouseEnter={handleEnter}
+     onMouseLeave={handleLeave}
+     {...props}
+     style={{ color, ...props.style }}
+    >
+     <m.svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      animate={controls}
+      initial="normal"
+     >
+      <m.g variants={planeVariants}>
+       <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
+       <path d="m21.854 2.147-10.94 10.939" />
+      </m.g>
+     </m.svg>
+    </m.div>
+   </LazyMotion>
+  );
+ },
 );
 
 SendIcon.displayName = "SendIcon";
-export default SendIcon;
+export { SendIcon };

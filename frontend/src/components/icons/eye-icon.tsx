@@ -1,143 +1,145 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useCallback, useEffect } from "react";
-import type { AnimatedIconHandle, AnimatedIconProps } from "./types";
-import { m, useAnimate } from "motion/react";
+import { cn } from "@/lib/utils";
+import type { Variants } from "motion/react";
+import {
+ LazyMotion,
+ domMin,
+ m,
+ useAnimation,
+ useReducedMotion,
+} from "motion/react";
+import {
+ forwardRef,
+ useCallback,
+ useImperativeHandle,
+ useRef,
+ type HTMLAttributes,
+} from "react";
+export interface EyeIconHandle {
+ startAnimation: () => void;
+ stopAnimation: () => void;
+}
 
-export type EyeIconProps = AnimatedIconProps;
+interface EyeIconProps extends Omit<
+ HTMLAttributes<HTMLDivElement>,
+ | "color"
+ | "onDrag"
+ | "onDragStart"
+ | "onDragEnd"
+ | "onAnimationStart"
+ | "onAnimationEnd"
+ | "onAnimationIteration"
+> {
+ size?: number;
+ duration?: number;
+ isAnimated?: boolean;
+ color?: string;
+}
 
-export const EyeIcon = forwardRef<AnimatedIconHandle, EyeIconProps>(
-  (
-    {
-      size = 24,
-      color = "currentColor",
-      strokeWidth = 1.25,
-      className = "",
-      trigger = "hover",
-      filled: filledProp = false,
-      originalColor = false,
-      onClick,
-      cutoutColor: _cutoutColor,
-      ...props
-    },
-    ref,
-  ) => {
-    // Accepted for API parity and stripped from `...props`; it has no visual role here.
-    void _cutoutColor;
-    // Light is the solid artwork in one soft tone, with no outline.
-    const isLightTone = filledProp === "light";
-    const filled = (isLightTone ? "dark" : filledProp) as typeof filledProp;
-    // Solid and Light fill fully; Colour keeps the artwork's own tones.
-    const isFullFill = (filled === "dark" || filled === true) && !originalColor;
-    const [scope, animate] = useAnimate();
-    const isSolidDark = (filled === "dark" || filled === true) || originalColor;
-    const isLight = filled === "light";
-    const isFilled = Boolean(filled);
-    const pupilColor = isSolidDark ? "var(--snapicon-cutout, var(--color-card, #FFFFFF))" : color;
-
-    const start = useCallback(async () => {
-      if (!scope.current) return;
-      // Eyelid contours squeeze down in a natural biological blink
-      animate(
-        ".eye-contour",
-        {
-          scaleY: [1, 0.08, 1.15, 0.95, 1],
-        },
-        {
-          duration: 0.52,
-          ease: "easeInOut",
-        },
-      );
-
-      // Pupil contracts during blink, then shifts horizontally to refocus
-      animate(
-        ".eye-pupil",
-        {
-          scale: [1, 0.3, 1.2, 1],
-          x: [0, 2, -1.5, 0],
-        },
-        {
-          duration: 0.52,
-          ease: "easeInOut",
-        },
-      );
-    }, [animate, scope]);
-
-    const stop = useCallback(() => {
-      if (!scope.current) return;
-      try {
-       animate(".eye-contour", { scaleY: 1 }, { type: "spring", stiffness: 300, damping: 24 });
-      animate(".eye-pupil", { scale: 1, x: 0 }, { type: "spring", stiffness: 300, damping: 24 });
-      } catch {}
-    }, [animate, scope]);
-
-    useImperativeHandle(ref, () => ({
-      startAnimation: start,
-      stopAnimation: stop,
-    }));
-
-    // trigger="loop": replay continuously until unmounted or trigger changes
-    useEffect(() => {
-      if (trigger !== "loop") return;
-      start();
-      const id = setInterval(() => start(), 1800);
-      return () => {
-        clearInterval(id);
-        stop();
-      };
-    }, [trigger, start, stop]);
-
-    return (
-      <m.svg
-        ref={scope}
-        xmlns="http://www.w3.org/2000/svg"
-        width={size}
-        height={size}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`inline-block select-none ${className}`}
-        onHoverStart={trigger === "hover" ? start : undefined}
-        onHoverEnd={trigger === "hover" ? stop : undefined}
-        onClick={(e: React.MouseEvent<SVGSVGElement>) => {
-          if (trigger === "click") start();
-          onClick?.(e);
-        }}
-        style={{ overflow: "visible" }}
-        {...props}
-      >
-        <g opacity={isLightTone ? 0.28 : undefined}>
-        {/* Outer Eyelid Shape */}
-        <m.path
-          className="eye-contour"
-          d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"
-          fill={isFilled ? color : "none"}
-          fillOpacity={isFullFill ? 1 : isLight ? 0.22 : 1}
-          stroke={color}
-          strokeWidth={strokeWidth}
-          style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
-        />
-
-        {/* Dynamic Pupil - Dark in light state, cutout in solid dark */}
-        <m.circle
-          className="eye-pupil"
-          cx="12"
-          cy="12"
-          r="3"
-          fill={isLight ? color : isSolidDark ? pupilColor : "none"}
-          stroke={pupilColor}
-          strokeWidth={strokeWidth}
-          data-cutout={isSolidDark ? "both" : undefined}
-          style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
-        />
-        </g>
-      </m.svg>
-    );
+const EyeIcon = forwardRef<EyeIconHandle, EyeIconProps>(
+ (
+  {
+   onMouseEnter,
+   onMouseLeave,
+   className,
+   size = 24,
+   duration = 1,
+   isAnimated = true,
+   color,
+   ...props
   },
+  ref,
+ ) => {
+  const controls = useAnimation();
+  const reduced = useReducedMotion();
+  const isControlled = useRef(false);
+
+  useImperativeHandle(ref, () => {
+   isControlled.current = true;
+   return {
+    startAnimation: () =>
+     reduced ? controls.start("normal") : controls.start("animate"),
+    stopAnimation: () => controls.start("normal"),
+   };
+  });
+
+  const handleEnter = useCallback(
+   (e?: React.MouseEvent<HTMLDivElement>) => {
+    if (!isAnimated || reduced) return;
+    if (!isControlled.current) controls.start("animate");
+    else if (e) onMouseEnter?.(e);
+   },
+   [controls, reduced, isAnimated, onMouseEnter],
+  );
+
+  const handleLeave = useCallback(
+   (e?: React.MouseEvent<HTMLDivElement>) => {
+    if (!isControlled.current) controls.start("normal");
+    else if (e) onMouseLeave?.(e);
+   },
+   [controls, onMouseLeave],
+  );
+
+  const blinkVariants: Variants = {
+   normal: { scaleY: 1 },
+   animate: {
+    scaleY: [1, 1, 0.2, 1],
+    transition: {
+     duration: 0.9 * duration,
+     ease: "easeInOut",
+     times: [0, 0.45, 0.72, 1],
+    },
+   },
+  };
+
+  const pupilVariants: Variants = {
+   normal: { x: 0 },
+   animate: {
+    x: [0, -2.5, 2.5, 0],
+    transition: {
+     duration: 0.45 * duration,
+     ease: "easeInOut",
+     times: [0, 0.3, 0.7, 1],
+    },
+   },
+  };
+
+  return (
+   <LazyMotion features={domMin} strict>
+    <m.div
+     className={cn("inline-flex items-center justify-center", className)}
+     onMouseEnter={handleEnter}
+     onMouseLeave={handleLeave}
+     {...props}
+     style={{ color, ...props.style }}
+    >
+     <m.svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      animate={controls}
+      initial="normal"
+     >
+      <m.g
+       variants={blinkVariants}
+       style={{ transformBox: "view-box", originX: "12px", originY: "12px" }}
+      >
+       <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+       <m.circle cx="12" cy="12" r="3" variants={pupilVariants} />
+      </m.g>
+     </m.svg>
+    </m.div>
+   </LazyMotion>
+  );
+ },
 );
 
 EyeIcon.displayName = "EyeIcon";
-export default EyeIcon;
+export { EyeIcon };

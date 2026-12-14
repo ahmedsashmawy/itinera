@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { WarningIcon } from '@phosphor-icons/react';
+import { TriangleAlert as WarningIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { CurrencySelect } from '@/components/shared/reference-selects';
@@ -80,7 +80,7 @@ export function BudgetBreakdownPanel({
           <AlertTitle>Conversion unavailable</AlertTitle>
           <AlertDescription>
             No cached rate covers {totals.displayCurrency} today. Planned amounts stay in their
-            original currencies instead of being guessed.
+            original currencies.
           </AlertDescription>
         </Alert>
       )}
@@ -102,7 +102,7 @@ export function BudgetBreakdownPanel({
           </dd>
         </div>
         <div className="min-w-0 rounded-lg bg-surface-subtle/70 p-3">
-          <dt className="text-xs text-muted-foreground">Bookings (USD)</dt>
+          <dt className="text-xs text-muted-foreground">Bookings ({PLATFORM_CURRENCY})</dt>
           <dd className="text-sm font-medium text-foreground">
             <AnimatedMoney amountMinor={actual} currency={PLATFORM_CURRENCY} />
           </dd>

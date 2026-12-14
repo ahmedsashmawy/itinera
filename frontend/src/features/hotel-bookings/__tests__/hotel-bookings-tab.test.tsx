@@ -2,6 +2,7 @@ import * as React from 'react';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatMoney } from '@/lib/format/money';
 import { HotelBookingsTab } from '../hotel-bookings-tab';
 import { bookingFixture, json, renderWithQuery } from './test-utils';
 
@@ -36,7 +37,7 @@ describe('HotelBookingsTab (HTL-20)', () => {
     expect(link).toHaveAttribute('href', '/bookings/hotels/bk1');
     expect(link).toHaveTextContent('HTL-7Q2K9M');
     expect(link).toHaveTextContent('Rooms 101, 204');
-    expect(link).toHaveTextContent('$540.00');
+    expect(link).toHaveTextContent(formatMoney(54_000).replace(/\u00a0/g, ' '));
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Cancelled' }), { button: 0 });
     expect(await screen.findByText('No cancelled stays')).toBeInTheDocument();

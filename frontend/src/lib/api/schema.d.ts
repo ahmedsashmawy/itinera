@@ -135,6 +135,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reference/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Platform currency used for every price and amount (GEN-12) */
+        get: operations["ReferenceController_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/airlines": {
         parameters: {
             query?: never;
@@ -781,7 +798,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * HTL-23/24: read my review of one reservation (single lookup, not the hotel list)
+         * @description Returns the one review for a booking the caller owns, or null when it has not been reviewed. Hidden reviews stay visible to their author.
+         */
+        get: operations["HotelReviewsController_getForBooking"];
         put?: never;
         /**
          * HTL-23: review my Completed reservation (one review per reservation, whatever its room count)
@@ -2259,6 +2280,13 @@ export interface components {
             emailStatus: string;
             createdAt: string;
         };
+        ReferenceConfigDto: {
+            /**
+             * @description Platform currency (uppercased).
+             * @example EGP
+             */
+            platformCurrency: string;
+        };
         BaggagePolicyDto: {
             /**
              * @description Free bags per passenger.
@@ -3016,7 +3044,7 @@ export interface components {
             from: Record<string, never> | null;
             /** @example 2026-11-30T23:59:59.999Z */
             to: Record<string, never> | null;
-            /** @example USD */
+            /** @example EGP */
             currency: string;
             totals: components["schemas"]["AnalyticsTotalsView"];
             providers: components["schemas"]["ProviderAnalyticsView"][];
@@ -3429,6 +3457,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    ReferenceController_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public platform configuration. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceConfigDto"];
                 };
             };
         };
@@ -4935,6 +4983,56 @@ export interface operations {
                 content?: never;
             };
             /** @description NOT_FOUND: no such hotel */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    HotelReviewsController_getForBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review, or null: id, hotelId, bookingId, userId, author ("Deleted user" when deactivated), rating, comment, reply, createdAt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description VALIDATION_FAILED: the id is not an ObjectId */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description AUTH_REQUIRED: no session; `details` carries the requested path (ACC-10) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: not a registered user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND: no such booking, or it is another user's */
             404: {
                 headers: {
                     [name: string]: unknown;

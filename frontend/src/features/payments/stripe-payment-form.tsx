@@ -248,8 +248,7 @@ function CardForm({
       {outcomeUnknown ? (
         <>
           <p role="status" className="text-sm">
-            We couldn’t confirm the result. Check the payment status before
-            trying again.
+            {'We couldn\'t confirm the result. Check the payment status before trying again.'}
           </p>
           <Button type="button" variant="outline" onClick={onSubmitted}>
             Check payment status

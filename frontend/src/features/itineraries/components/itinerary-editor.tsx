@@ -4,20 +4,21 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  CalendarDotsIcon,
-  CaretLeftIcon,
-  EyeIcon,
-  LockIcon,
-  PlusIcon,
-} from '@phosphor-icons/react';
+  CalendarDays as CalendarDotsIcon,
+  ChevronLeft as CaretLeftIcon,
+  Eye as EyeIcon,
+  Lock as LockIcon,
+  Plus as PlusIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { CitySelect } from '@/components/shared/reference-selects';
 import { FieldError } from '@/components/shared/field-error';
 import { SortableList, arrayMove, type SortableReorderEvent } from '@/components/shared/sortable-list';
-import type { AirportRow, CityRow, CountryRow, CurrencyRow } from '@/lib/api/types';
+import type { CityRow, CountryRow, CurrencyRow } from '@/lib/api/types';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
 import {
@@ -59,7 +60,7 @@ export const MAX_DAYS = 60;
 
 /** One toast per handled conflict, regardless of which mutation triggered it. */
 export const VERSION_CONFLICT_MESSAGE =
-  'This itinerary changed in another tab. The latest version was loaded — please review your edits.';
+  'This itinerary changed in another tab. The latest version was loaded, so please review your edits.';
 const SESSION_EXPIRED_MESSAGE = 'Your session expired. Please sign in again.';
 
 type MutationOutcome =
@@ -77,13 +78,11 @@ export function ItineraryEditor({
   cities,
   countries,
   currencies,
-  airports,
 }: {
   initialItinerary: Itinerary;
   cities: CityRow[];
   countries: CountryRow[];
   currencies: CurrencyRow[];
-  airports: AirportRow[];
 }) {
   const router = useRouter();
   const { redirectToLogin } = useAuth();
@@ -96,6 +95,7 @@ export function ItineraryEditor({
   const [newDayError, setNewDayError] = React.useState<string | null>(null);
   const [switchingCurrency, setSwitchingCurrency] = React.useState(false);
   const [detailsDirty, setDetailsDirty] = React.useState(false);
+  const [pendingHref, setPendingHref] = React.useState<string | null>(null);
 
   const effectiveNewDayCity = newDayCity || itinerary.days.at(-1)?.cityId || '';
 
@@ -137,10 +137,11 @@ export function ItineraryEditor({
       ) {
         return;
       }
-      if (!window.confirm(UNSAVED_ITINERARY_MESSAGE)) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      // Intercept the native navigation entirely and let the in-app dialog
+      // decide: `window.confirm` is a last resort for full-page exits only.
+      event.preventDefault();
+      event.stopPropagation();
+      setPendingHref(`${destination.pathname}${destination.search}${destination.hash}`);
     };
     document.addEventListener('click', handleClick, true);
     return () => document.removeEventListener('click', handleClick, true);
@@ -575,9 +576,24 @@ export function ItineraryEditor({
 
       <FlightFinder
         itineraryId={itinerary._id}
-        airports={airports}
         hasDays={itinerary.days.length > 0}
         defaultDate={itinerary.startDate}
+      />
+
+      <ConfirmDialog
+        open={pendingHref !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingHref(null);
+        }}
+        title="Unsaved itinerary details"
+        description={UNSAVED_ITINERARY_MESSAGE}
+        confirmLabel="Leave without saving"
+        cancelLabel="Keep editing"
+        onConfirm={() => {
+          const href = pendingHref;
+          setPendingHref(null);
+          if (href) router.push(href);
+        }}
       />
     </div>
   );

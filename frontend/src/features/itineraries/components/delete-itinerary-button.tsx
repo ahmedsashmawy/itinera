@@ -2,8 +2,9 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { TrashIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
+import { TrashIcon } from '@/components/icons/trash-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { ApiRequestError } from '@/lib/api/types';
@@ -33,6 +34,7 @@ export function DeleteItineraryButton({
   const { redirectToLogin } = useAuth();
   const [open, setOpen] = React.useState(false);
   const [isPending, setIsPending] = React.useState(false);
+  const { ref, triggerProps } = useIconTrigger();
 
   const confirm = async () => {
     setIsPending(true);
@@ -66,8 +68,15 @@ export function DeleteItineraryButton({
         size={size}
         onClick={() => setOpen(true)}
         aria-label={size === 'icon' ? `Delete ${title}` : label}
+        {...triggerProps}
       >
-        <TrashIcon data-icon="inline-start" aria-hidden="true" />
+        <TrashIcon
+          ref={ref}
+          duration={0.8}
+          size={16}
+          aria-hidden="true"
+          data-icon="inline-start"
+        />
         {size !== 'icon' && label}
       </Button>
       <ConfirmDialog
@@ -77,7 +86,7 @@ export function DeleteItineraryButton({
         description={
           <span>
             <strong className="font-semibold text-foreground">{title}</strong> and every day,
-            activity and budget in it will be removed. Clones other travellers already made keep
+            activity and budget in it will be removed. Clones other travelers already made keep
             their own copy.
           </span>
         }

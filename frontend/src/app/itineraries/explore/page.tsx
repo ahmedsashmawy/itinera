@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CompassIcon, PathIcon, WarningIcon } from '@phosphor-icons/react/dist/ssr';
+import { Compass as CompassIcon, Route as PathIcon, TriangleAlert as WarningIcon } from 'lucide-react';
 import type { CountryRow } from '@/lib/api/types';
 import { serverApiFetch } from '@/lib/api/server';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/empty-state';
+import { StaggerItem, StaggerList } from '@/components/shared/motion-primitives';
 import { ExplorePagination } from '@/features/itineraries/components/explore-pagination';
 import { ExploreSearchForm } from '@/features/itineraries/components/explore-search-form';
 import { PublicItineraryCard } from '@/features/itineraries/components/public-itinerary-card';
@@ -24,7 +25,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'Explore itineraries',
   description:
-    'Browse public day-by-day travel plans from other travellers, then clone one into your own workspace.',
+    'Browse public day-by-day travel plans from other travelers, then clone one into your own workspace.',
 };
 
 /**
@@ -56,7 +57,7 @@ export default async function ExploreItinerariesPage({
   );
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="flex items-center gap-2 font-display text-3xl font-semibold text-foreground">
@@ -64,7 +65,7 @@ export default async function ExploreItinerariesPage({
             Explore itineraries
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Public plans from travellers, complete with cities, activities and costs. Clone a plan
+            Public plans from travelers, with cities, activities and costs. Clone a plan
             to make an independent private copy you can edit.
           </p>
         </div>
@@ -129,7 +130,7 @@ function ExploreResults({
         description={
           hasFilters
             ? 'Try a shorter keyword, another country, or a wider day range.'
-            : 'When travellers publish a plan it appears here for anyone to explore and clone.'
+            : 'When travelers publish a plan it appears here for anyone to explore and clone.'
         }
         actionLabel={hasFilters ? 'Clear filters' : undefined}
         actionHref={hasFilters ? '/itineraries/explore' : undefined}
@@ -162,13 +163,13 @@ function ExploreResults({
         </p>
       </div>
 
-      <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+      <StaggerList className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {data.map((itinerary) => (
-          <li key={itinerary._id} className="min-w-0">
+          <StaggerItem key={itinerary._id} className="min-w-0">
             <PublicItineraryCard itinerary={itinerary} countries={countries} />
-          </li>
+          </StaggerItem>
         ))}
-      </ul>
+      </StaggerList>
 
       <ExplorePagination meta={meta} filters={filters} />
     </>

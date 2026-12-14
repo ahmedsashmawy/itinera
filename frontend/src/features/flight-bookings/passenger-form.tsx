@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
-import { WarningCircleIcon } from '@phosphor-icons/react';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { PLATFORM_CURRENCY } from '@/lib/format/money';

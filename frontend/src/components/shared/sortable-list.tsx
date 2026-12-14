@@ -19,7 +19,11 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDownIcon, ArrowUpIcon, DotsSixVerticalIcon } from '@phosphor-icons/react';
+import {
+  ArrowDown as ArrowDownIcon,
+  ArrowUp as ArrowUpIcon,
+  GripVertical as DotsSixVerticalIcon,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -137,7 +141,7 @@ function SortableRow<T extends { id: string }>({
     <li
       ref={setNodeRef}
       style={style}
-      className={cn('relative list-none', isDragging && 'z-20', className)}
+      className={cn('relative list-none', isDragging && 'z-20 shadow-[var(--shadow-lift)]', className)}
     >
       {renderItem(item, { index, isDragging, controls })}
     </li>

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { CalendarIcon } from '@phosphor-icons/react/dist/ssr';
+import { Calendar as CalendarIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { EmptyState } from '@/components/shared/empty-state';
 import { serverApiFetch } from '@/lib/api/server';
@@ -91,7 +91,7 @@ export default async function AdminBookingsPage({
         <EmptyState
           title="No bookings found"
           description="Try a different type, status or date range."
-          icon={<CalendarIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          icon={<CalendarIcon aria-hidden="true" className="size-5" />}
           actionLabel={hasFilters ? 'Clear filters' : undefined}
           actionHref={hasFilters ? '/admin/bookings' : undefined}
         />

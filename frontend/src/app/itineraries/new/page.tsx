@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CaretLeftIcon, WarningIcon } from '@phosphor-icons/react/dist/ssr';
+import { ChevronLeft as CaretLeftIcon, TriangleAlert as WarningIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { NewItineraryForm } from '@/features/itineraries/components/new-itinerary-form';

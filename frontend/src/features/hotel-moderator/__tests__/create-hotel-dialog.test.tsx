@@ -124,7 +124,11 @@ describe('CreateHotelDialog', () => {
     render(<CreateHotelDialog onCreated={onCreated} />);
     fireEvent.click(screen.getByRole('button', { name: /add hotel/i }));
     fillRequired();
-    fireEvent.change(screen.getByLabelText(/amenities/i), { target: { value: 'Wi-Fi, Pool' } });
+    const amenities = screen.getByLabelText(/amenities/i);
+    fireEvent.change(amenities, { target: { value: 'Wi-Fi' } });
+    fireEvent.keyDown(amenities, { key: 'Enter' });
+    fireEvent.change(amenities, { target: { value: 'Pool' } });
+    fireEvent.keyDown(amenities, { key: 'Enter' });
     fireEvent.click(screen.getByRole('button', { name: 'Create hotel' }));
 
     await waitFor(() => expect(onCreated).toHaveBeenCalledTimes(1));

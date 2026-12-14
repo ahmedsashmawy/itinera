@@ -38,7 +38,11 @@ export function AuthProvider({
   initialUser,
 }: {
   children: ReactNode;
-  /** Resolved by the root layout. `undefined` means "unknown" — fetch on mount. */
+  /**
+   * Optional pre-resolved session (e.g. from a server shell or a test). When it
+   * is omitted the provider resolves `/api/auth/me` on mount; `isLoading` stays
+   * true until that finishes so consumers never paint a guest-only flash.
+   */
   initialUser?: UserProfile | null;
 }) {
   const [user, setUser] = useState<UserProfile | null>(initialUser ?? null);
@@ -60,8 +64,8 @@ export function AuthProvider({
   }, []);
 
   useEffect(() => {
-    // F2/F34: the root layout already resolved the session. Only a backend
-    // outage (initialUser === undefined) needs a browser-side retry.
+    // ISR: the root layout no longer reads cookies, so the session is resolved
+    // here on mount. A supplied `initialUser` (server shell/test) skips the call.
     if (initialUser !== undefined) return;
     let active = true;
     apiFetch<UserProfile>('/api/auth/me')

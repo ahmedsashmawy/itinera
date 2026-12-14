@@ -43,6 +43,7 @@ docs/requirements/Project Description PNGs/
 
 # editors, cloud CLIs, and local AI tool state (keep .agents/ tracked)
 .opencode/
+.openchamber/
 .vercel/
 .stripe/
 .vscode/
@@ -71,3 +72,6 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 ~$*
+
+# local harness artifacts and generated submission archives
+travel-booking-platform-submission.zip

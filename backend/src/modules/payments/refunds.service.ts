@@ -331,8 +331,30 @@ export class RefundsService {
 
   async issueRecordedAll(refundIds: readonly Types.ObjectId[]): Promise<RefundStatus> {
     let lastStatus: RefundStatus = 'refunded';
-    for (const refundId of refundIds) {
-      lastStatus = await this.issueRecorded(refundId);
+    for (let i = 0; i < refundIds.length; i++) {
+      try {
+        lastStatus = await this.issueRecorded(refundIds[i]);
+      } catch (error) {
+        // PAY-03: a thrown slice must not strand the remaining `pending_` rows.
+        // retryFailedRefunds only claims `failed` rows with a `failed_` placeholder,
+        // so mark this slice (if issueRecorded threw before its own catch) and every
+        // unattempted slice as failed and retryable, then let the caller see the error.
+        const nextRetryAt = new Date(Date.now() + REFUND_RETRY_DELAYS_MS[0]);
+        for (const remainingId of refundIds.slice(i)) {
+          await this.refunds.updateOne(
+            { _id: remainingId, status: 'pending' },
+            {
+              $set: {
+                status: 'failed',
+                stripeRefundId: `${FAILED_ID_PREFIX}${remainingId.toString()}`,
+                retryCount: 0,
+                nextRetryAt,
+              },
+            },
+          );
+        }
+        throw error;
+      }
     }
     return lastStatus;
   }
@@ -421,6 +443,7 @@ export class RefundsService {
           bookingType: refund.bookingType,
           bookingId: String(refund.bookingId),
           amountMinor: refund.amountMinor,
+          currency: payment.currency,
           status: 'failed',
         });
       throw error;
@@ -431,6 +454,7 @@ export class RefundsService {
         bookingType: refund.bookingType,
         bookingId: String(refund.bookingId),
         amountMinor: refund.amountMinor,
+        currency: payment.currency,
         status: refund.status,
       });
     return refund.status;
@@ -492,6 +516,7 @@ export class RefundsService {
             bookingType: refund.bookingType,
             bookingId: String(refund.bookingId),
             amountMinor: refund.amountMinor,
+            currency: payment.currency,
             status,
           });
       } catch {
@@ -551,6 +576,7 @@ export class RefundsService {
             bookingType: payment.bookingType,
             bookingId: String(payment.bookingId),
             amountMinor,
+            currency: payment.currency,
             status: 'failed',
           });
       }
@@ -575,6 +601,7 @@ export class RefundsService {
           bookingType: payment.bookingType,
           bookingId: String(payment.bookingId),
           amountMinor,
+          currency: payment.currency,
           status,
         });
     }

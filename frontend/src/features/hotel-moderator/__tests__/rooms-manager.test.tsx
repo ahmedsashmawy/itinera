@@ -2,6 +2,7 @@ import * as React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import type { RoomStatusPage, RoomStatusView } from '../moderator-model';
 import { RoomsManager } from '../rooms-manager';
 
@@ -62,7 +63,7 @@ describe('RoomsManager', () => {
   it('shows each room with its price and tonight status', () => {
     render(<RoomsManager hotelId="h1" page={page([room()])} />);
     expect(screen.getByRole('heading', { name: 'Room 101' })).toBeInTheDocument();
-    expect(screen.getByText('$1,200.00')).toBeInTheDocument();
+    expect(screen.getByText(formatMoney(120_000).replace(/\u00a0/g, ' '))).toBeInTheDocument();
     expect(screen.getByText('Tonight: Available')).toBeInTheDocument();
   });
 
@@ -139,7 +140,7 @@ describe('RoomsManager', () => {
 
     fireEvent.change(within(dialog).getByLabelText('Room number or name'), { target: { value: '102' } });
     fireEvent.change(within(dialog).getByLabelText('Room type'), { target: { value: 'Twin' } });
-    fireEvent.change(within(dialog).getByLabelText('Price per night (USD)'), { target: { value: '85.5' } });
+    fireEvent.change(within(dialog).getByLabelText(`Price per night (${PLATFORM_CURRENCY})`), { target: { value: '85.5' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add room' }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -171,7 +172,7 @@ describe('RoomsManager', () => {
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('Room number or name'), { target: { value: '101' } });
     fireEvent.change(within(dialog).getByLabelText('Room type'), { target: { value: 'Twin' } });
-    fireEvent.change(within(dialog).getByLabelText('Price per night (USD)'), { target: { value: '90' } });
+    fireEvent.change(within(dialog).getByLabelText(`Price per night (${PLATFORM_CURRENCY})`), { target: { value: '90' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add room' }));
 
     expect(await within(dialog).findByText('Another room in this hotel already uses this number.')).toBeInTheDocument();

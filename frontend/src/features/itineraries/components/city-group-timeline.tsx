@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRightIcon } from '@phosphor-icons/react/dist/ssr';
+import { ArrowUpRight as ArrowUpRightIcon } from 'lucide-react';
 import type { CityRow } from '@/lib/api/types';
 import { Badge } from '@/components/ui/badge';
 import { formatMoney } from '@/lib/format/money';

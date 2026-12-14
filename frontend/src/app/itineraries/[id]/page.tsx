@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { WarningIcon } from '@phosphor-icons/react/dist/ssr';
+import { TriangleAlert as WarningIcon } from 'lucide-react';
 import { serverApiFetch } from '@/lib/api/server';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -80,7 +80,7 @@ export default async function ItineraryDetailPage({
 
   return (
     <DisplayCurrencyProvider initialCurrency={itinerary.totals.displayCurrency}>
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
         <ItineraryHeader itinerary={itinerary} countries={references.countries} />
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">

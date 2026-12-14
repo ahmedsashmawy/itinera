@@ -1,6 +1,6 @@
 'use client';
 
-import { AirplaneTiltIcon } from '@phosphor-icons/react';
+import { Plane as AirplaneTiltIcon } from 'lucide-react';
 import { formatInTimeZone, formatDuration } from '@/lib/format/dates';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -88,7 +88,7 @@ export function FlightTimeline({
           </span>
           <span className="flex w-full min-w-16 items-center gap-1" aria-hidden="true">
             <span className="h-px flex-1 bg-border" />
-            <AirplaneTiltIcon weight="duotone" className="size-4 shrink-0 text-primary" />
+            <AirplaneTiltIcon className="size-4 shrink-0 text-primary" />
             <span className="h-px flex-1 bg-border" />
           </span>
           <span className="text-xs font-medium text-muted-foreground">

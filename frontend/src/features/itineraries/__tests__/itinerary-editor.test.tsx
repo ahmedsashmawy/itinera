@@ -31,6 +31,27 @@ const apiMock = vi.hoisted(() => ({
 const routerMock = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
 const authMock = vi.hoisted(() => ({ redirectToLogin: vi.fn() }));
 
+type ConfirmProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: React.ReactNode;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  onConfirm: () => void | Promise<void>;
+};
+const confirmMock = vi.hoisted(() => ({ last: null as ConfirmProps | null }));
+
+vi.mock('@/components/shared/confirm-dialog', () => ({
+  ConfirmDialog: (props: ConfirmProps) => {
+    confirmMock.last = props;
+    return props.open ? (
+      <button type="button" onClick={() => props.onConfirm()}>
+        Leave without saving
+      </button>
+    ) : null;
+  },
+}));
 vi.mock('sonner', () => ({ toast: toastMock }));
 vi.mock('next/navigation', () => ({ useRouter: () => routerMock }));
 vi.mock('@/lib/auth/auth-context', () => ({ useAuth: () => authMock }));
@@ -138,7 +159,6 @@ function renderEditor() {
       cities={[]}
       countries={[]}
       currencies={[]}
-      airports={[]}
     />,
   );
 }
@@ -158,6 +178,7 @@ const conflictError = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  confirmMock.last = null;
   apiMock.getItinerary.mockResolvedValue(makeItinerary());
 });
 
@@ -251,36 +272,38 @@ describe('ItineraryEditor in-flight tracking and reorder', () => {
 });
 
 describe('ItineraryEditor unsaved-details guard', () => {
-  it('confirms before an internal link leaves dirty details, and lets it through when accepted', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('opens ConfirmDialog before an internal link leaves dirty details and navigates on confirm', () => {
     renderEditor();
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark details dirty' }));
 
     const back = screen.getByRole('link', { name: /back to itinerary/i });
     const declined = new MouseEvent('click', { bubbles: true, cancelable: true });
-    back.dispatchEvent(declined);
-    expect(confirmSpy).toHaveBeenCalledWith('You have unsaved itinerary details. Leave without saving?');
+    act(() => {
+      back.dispatchEvent(declined);
+    });
     expect(declined.defaultPrevented).toBe(true);
+    expect(confirmMock.last?.open).toBe(true);
+    expect(confirmMock.last?.confirmLabel).toBe('Leave without saving');
+    expect(confirmMock.last?.description).toBe(
+      'You have unsaved itinerary details. Leave without saving?',
+    );
+    expect(routerMock.push).not.toHaveBeenCalled();
 
-    confirmSpy.mockReturnValue(true);
-    const accepted = new MouseEvent('click', { bubbles: true, cancelable: true });
-    back.dispatchEvent(accepted);
-    expect(accepted.defaultPrevented).toBe(false);
-
-    confirmSpy.mockRestore();
+    fireEvent.click(screen.getByRole('button', { name: 'Leave without saving' }));
+    expect(routerMock.push).toHaveBeenCalledWith('/itineraries/itn-1');
+    expect(confirmMock.last?.open).toBe(false);
   });
 
   it('does not interrupt navigation when the details form is clean', () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
     renderEditor();
 
     const back = screen.getByRole('link', { name: /back to itinerary/i });
     const event = new MouseEvent('click', { bubbles: true, cancelable: true });
     back.dispatchEvent(event);
 
-    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(confirmMock.last?.open).not.toBe(true);
     expect(event.defaultPrevented).toBe(false);
-    confirmSpy.mockRestore();
+    expect(routerMock.push).not.toHaveBeenCalled();
   });
 });

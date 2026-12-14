@@ -8,9 +8,6 @@ import type { HotelBookingModel } from '../schemas/hotel-booking.schema';
  * (`api-conventions.md` 9, `PLAN.md` 8.4): it matches only while the booking
  * is still in `from`, so of two racing paths (confirm vs sweep, cancel vs
  * cancel) exactly one moves it. Returns false when the state had already moved.
- *
- * TODO(P7): `modules.md` 6 puts this in the payments module's `transition()`.
- * Swap the body for that call when it lands; every caller already goes through here.
  */
 export async function transitionBooking(
   bookings: Model<HotelBookingModel>,

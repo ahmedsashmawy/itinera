@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { serverApiFetch, type ServerFetchResult } from '@/lib/api/server';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';

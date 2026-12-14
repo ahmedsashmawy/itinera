@@ -426,6 +426,28 @@
         ]
       }
     },
+    "/api/reference/config": {
+      "get": {
+        "operationId": "ReferenceController_config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Public platform configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReferenceConfigDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Platform currency used for every price and amount (GEN-12)",
+        "tags": [
+          "Reference"
+        ]
+      }
+    },
     "/api/airlines": {
       "post": {
         "operationId": "AirlinesController_create",
@@ -1895,7 +1917,7 @@
                     "bookingType": "flight",
                     "bookingId": "66f1c0a1b2c3d4e5f6071830",
                     "amountMinor": 25000,
-                    "currency": "USD",
+                    "currency": "EGP",
                     "status": "pending",
                     "purpose": "booking",
                     "createdAt": "2026-11-19T09:00:00.000Z"
@@ -2149,7 +2171,7 @@
                     "bookingId": "66f1c0a1b2c3d4e5f6071830",
                     "bookingType": "flight",
                     "amountMinor": 18750,
-                    "currency": "USD",
+                    "currency": "EGP",
                     "status": "refunded",
                     "reason": "customer_cancellation",
                     "createdAt": "2026-11-19T10:20:00.000Z"
@@ -2733,6 +2755,66 @@
           }
         ],
         "summary": "HTL-23: review my Completed reservation (one review per reservation, whatever its room count)",
+        "tags": [
+          "Hotels"
+        ]
+      },
+      "get": {
+        "description": "Returns the one review for a booking the caller owns, or null when it has not been reviewed. Hidden reviews stay visible to their author.",
+        "operationId": "HotelReviewsController_getForBooking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The review, or null: id, hotelId, bookingId, userId, author (\"Deleted user\" when deactivated), rating, comment, reply, createdAt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "id": "6740a1f2c3d4e5f6a7b8c9e1",
+                    "hotelId": "6740a1f2c3d4e5f6a7b8c9d0",
+                    "bookingId": "6740a1f2c3d4e5f6a7b8c9e0",
+                    "userId": "6740a1f2c3d4e5f6a7b8c9a1",
+                    "author": "Nour Hassan",
+                    "rating": 5,
+                    "comment": "Quiet room, friendly staff and a lovely view of the Nile.",
+                    "reply": {
+                      "body": "Thank you for staying with us.",
+                      "at": "2026-11-20T10:00:00.000Z"
+                    },
+                    "createdAt": "2026-11-19T18:30:00.000Z"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_FAILED: the id is not an ObjectId"
+          },
+          "401": {
+            "description": "AUTH_REQUIRED: no session; `details` carries the requested path (ACC-10)"
+          },
+          "403": {
+            "description": "FORBIDDEN: not a registered user"
+          },
+          "404": {
+            "description": "NOT_FOUND: no such booking, or it is another user's"
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "HTL-23/24: read my review of one reservation (single lookup, not the hotel list)",
         "tags": [
           "Hotels"
         ]
@@ -5650,6 +5732,7 @@
                           "departureUtc": "2026-12-01T08:00:00.000Z"
                         },
                         "totalMinor": 24500,
+                        "currency": "EGP",
                         "status": "confirmed",
                         "createdAt": "2026-11-18T09:30:00.000Z"
                       }
@@ -5910,7 +5993,7 @@
               "example": {
                 "from": null,
                 "to": null,
-                "currency": "USD",
+                "currency": "EGP",
                 "totals": {
                   "bookings": 42,
                   "revenueMinor": 512000,
@@ -7701,6 +7784,19 @@
           "createdAt"
         ]
       },
+      "ReferenceConfigDto": {
+        "type": "object",
+        "properties": {
+          "platformCurrency": {
+            "type": "string",
+            "example": "EGP",
+            "description": "Platform currency (uppercased)."
+          }
+        },
+        "required": [
+          "platformCurrency"
+        ]
+      },
       "BaggagePolicyDto": {
         "type": "object",
         "properties": {
@@ -9166,7 +9262,7 @@
           },
           "currency": {
             "type": "string",
-            "example": "USD"
+            "example": "EGP"
           },
           "totals": {
             "$ref": "#/components/schemas/AnalyticsTotalsView"

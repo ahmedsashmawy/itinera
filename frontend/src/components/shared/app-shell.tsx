@@ -4,17 +4,17 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  AirplaneTiltIcon,
-  BookOpenIcon,
-  BriefcaseIcon,
-  MonitorIcon,
-  MoonIcon,
-  QuestionIcon,
-  ShieldIcon,
-  SignOutIcon,
-  SunIcon,
-  UserIcon,
-} from '@phosphor-icons/react';
+  Plane as AirplaneTiltIcon,
+  BookOpen as BookOpenIcon,
+  Briefcase as BriefcaseIcon,
+  Monitor as MonitorIcon,
+  Moon as MoonIcon,
+  CircleHelp as QuestionIcon,
+  Shield as ShieldIcon,
+  LogOut as SignOutIcon,
+  Sun as SunIcon,
+  User as UserIcon,
+} from 'lucide-react';
 import { CompassIcon } from '@/components/icons/compass-icon';
 import { HeartIcon } from '@/components/icons/heart-icon';
 import { MenuIcon } from '@/components/icons/menu-icon';
@@ -55,7 +55,7 @@ const MOBILE_ACCOUNT_NAV = [
   { href: '/blog/mine', label: 'My Stories' },
   { href: '/favourites', label: 'Favourites' },
   { href: '/notifications', label: 'Notifications' },
-  { href: '/profile', label: 'Profile & Currency' },
+  { href: '/profile', label: 'Profile and currency' },
 ];
 
 function initialsOf(name: string): string {
@@ -113,9 +113,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   >
                     <MenuIcon
                       ref={menuRef}
-                      trigger="manual"
                       size={20}
-                      strokeWidth={1.65}
                       aria-hidden="true"
                       className="size-4.5 sm:size-5"
                     />
@@ -156,7 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             >
                               <link.icon
                                 aria-hidden="true"
-                                weight={current || isSectionActive(section, pathname) ? 'fill' : 'regular'}
+                                fill={current || isSectionActive(section, pathname) ? "currentColor" : "none"}
                                 className="size-5 text-primary"
                               />
                               {link.title}
@@ -244,7 +242,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               onClick={() => setMode(id)}
                               className="min-h-11 gap-1.5 px-2 text-xs"
                             >
-                              <Icon aria-hidden="true" weight={active ? 'fill' : 'regular'} className="size-3.5" />
+                              <Icon aria-hidden="true" fill={active ? "currentColor" : "none"} className="size-3.5" />
                               {label}
                             </Button>
                           );
@@ -270,13 +268,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={roleWorkspace.href}
                 aria-current={isActive(roleWorkspace.href) ? 'page' : undefined}
                 className={cn(
-                  'relative hidden h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors lg:inline-flex',
+                  'relative hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-sm font-medium transition-colors xl:inline-flex',
                   isActive(roleWorkspace.href)
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-card text-primary hover:bg-surface-subtle',
                 )}
               >
-                <ShieldIcon aria-hidden="true" weight={isActive(roleWorkspace.href) ? 'fill' : 'duotone'} className="size-3.5" />
+                <ShieldIcon aria-hidden="true" fill={isActive(roleWorkspace.href) ? "currentColor" : "none"} className="size-3.5" />
                 {roleWorkspace.label}
                 <RoutePendingIndicator className="pointer-events-none absolute inset-x-2.5 bottom-0.5 h-0.5 w-auto rounded-full bg-accent" />
               </Link>
@@ -292,7 +290,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <NotificationBell />
                 </div>
 
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     {/* Named by its content (WCAG 2.5.3): the visible name, then a
                         screen-reader suffix. Below `sm` only the avatar shows, so the
@@ -301,7 +299,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <Avatar aria-hidden="true" className="size-7">
                         <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
                       </Avatar>
-                      <span className="hidden max-w-[120px] truncate text-sm font-medium sm:inline lg:max-w-[180px]">
+                      <span className="hidden max-w-[120px] truncate text-sm font-medium sm:inline">
                         {user.name}
                       </span>
                       <span className="sr-only sm:hidden">{user.name}</span>
@@ -325,9 +323,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Link href="/itineraries" {...itinerariesTriggerProps}>
                           <CompassIcon
                             ref={itinerariesRef}
-                            trigger="manual"
                             size={16}
-                            strokeWidth={1.65}
                             aria-hidden="true"
                             className="size-4"
                           />
@@ -344,9 +340,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <Link href="/favourites" {...favouritesTriggerProps}>
                           <HeartIcon
                             ref={favouritesRef}
-                            trigger="manual"
                             size={16}
-                            strokeWidth={1.65}
                             aria-hidden="true"
                             className="size-4"
                           />
@@ -372,7 +366,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <DropdownMenuItem asChild>
                         <Link href="/profile">
                           <UserIcon aria-hidden="true" className="size-4" />
-                          <span>Profile & Currency</span>
+                          <span>Profile and currency</span>
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem
@@ -424,8 +418,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <footer className="border-t border-border bg-surface-subtle/70 py-10 text-sm text-muted-foreground">
         <div className="mx-auto flex max-w-[1200px] flex-col justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <ItineraLogo className="h-7" />
+          <div className="flex items-center gap-3">
+            {/* The wordmark's painted letters sit 17.6% below its SVG box centre,
+                so lift it to share the text baseline of the tagline and links. */}
+            <ItineraLogo className="h-7 -translate-y-[17.6%]" />
             <span className="text-xs font-medium tracking-wide text-muted-foreground">
               Local airport schedules · Transparent fares &amp; policies
             </span>

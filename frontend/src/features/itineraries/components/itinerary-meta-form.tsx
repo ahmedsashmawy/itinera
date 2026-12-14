@@ -4,7 +4,12 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { GlobeHemisphereWestIcon, LockIcon, PlusIcon, XIcon } from '@phosphor-icons/react';
+import {
+  Globe as GlobeHemisphereWestIcon,
+  Lock as LockIcon,
+  Plus as PlusIcon,
+  X as XIcon,
+} from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DatePicker } from '@/components/pickers/date-picker';
 import { Button } from '@/components/ui/button';
@@ -140,7 +145,7 @@ export function ItineraryMetaForm({
           });
         }
       }}
-      className="flex flex-col gap-5"
+      className="flex flex-col gap-6"
       noValidate
     >
       <FormErrorSummary errors={summaryErrors} submitCount={submitCount} headingAs="h2" />
@@ -155,6 +160,7 @@ export function ItineraryMetaForm({
         <Label htmlFor="itinerary-title">Title</Label>
         <Input
           id="itinerary-title"
+          className="h-11 rounded-lg"
           placeholder="Cairo and Tokyo in December"
           maxLength={100}
           aria-invalid={Boolean(errors.title)}
@@ -172,84 +178,35 @@ export function ItineraryMetaForm({
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <Controller
-            control={control}
-            name="startDate"
-            render={({ field }) => (
-              <DatePicker
-                id="itinerary-start"
-                name="startDate"
-                label="Start date"
-                value={field.value}
-                onChange={(value) => field.onChange(value ?? '')}
-                invalid={Boolean(errors.startDate)}
-                className="w-full"
-              />
-            )}
-          />
-          {errors.startDate ? (
-            <p id="itinerary-start-error" className="text-xs text-destructive">
-              {errors.startDate.message}
-            </p>
-          ) : (
-            <p id="itinerary-start-hint" className="text-xs text-muted-foreground">
-              Every day&apos;s date derives from this date; reordering never changes it.
-            </p>
+      <div className="flex flex-col gap-1.5">
+        <Controller
+          control={control}
+          name="startDate"
+          render={({ field }) => (
+            <DatePicker
+              id="itinerary-start"
+              name="startDate"
+              label="Start date"
+              value={field.value}
+              onChange={(value) => field.onChange(value ?? '')}
+              invalid={Boolean(errors.startDate)}
+              className="w-full"
+            />
           )}
-        </div>
-
-        <fieldset className="flex flex-col gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium leading-none text-foreground">
-            Visibility
-          </legend>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                {
-                  value: 'private',
-                  label: 'Private',
-                  hint: 'Only you can open it',
-                  icon: LockIcon,
-                },
-                {
-                  value: 'public',
-                  label: 'Public',
-                  hint: 'Listed in shared search',
-                  icon: GlobeHemisphereWestIcon,
-                },
-              ] as const
-            ).map((option) => {
-              const active = visibility === option.value;
-              const Icon = option.icon;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setValue('visibility', option.value, { shouldDirty: true })}
-                  aria-pressed={active}
-                  className={cn(
-                    'flex flex-col gap-1 rounded-lg border p-2.5 text-left transition-colors',
-                    active
-                      ? 'border-primary bg-primary/5'
-                      : 'border-border bg-card hover:bg-surface-subtle/60',
-                  )}
-                >
-                  <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                    <Icon className="size-3.5" aria-hidden="true" />
-                    {option.label}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{option.hint}</span>
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
+        />
+        {errors.startDate ? (
+          <p id="itinerary-start-error" className="text-xs text-destructive">
+            {errors.startDate.message}
+          </p>
+        ) : (
+          <p id="itinerary-start-hint" className="text-xs text-muted-foreground">
+            Every day&apos;s date derives from this date; reordering never changes it.
+          </p>
+        )}
       </div>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium leading-none text-foreground">Countries</legend>
+        <legend className="mb-1 text-sm font-medium leading-none text-foreground">Countries</legend>
         <p className="text-xs text-muted-foreground">
           Add one or more countries in the order the trip visits them.
         </p>
@@ -297,6 +254,56 @@ export function ItineraryMetaForm({
         )}
       </fieldset>
 
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-2 text-sm font-medium leading-none text-foreground">
+          Visibility
+        </legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {(
+            [
+              {
+                value: 'private',
+                label: 'Private',
+                hint: 'Only you can open it',
+                icon: LockIcon,
+              },
+              {
+                value: 'public',
+                label: 'Public',
+                hint: 'Listed in shared search',
+                icon: GlobeHemisphereWestIcon,
+              },
+            ] as const
+          ).map((option) => {
+            const active = visibility === option.value;
+            const Icon = option.icon;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setValue('visibility', option.value, { shouldDirty: true })}
+                aria-pressed={active}
+                className={cn(
+                  'flex cursor-pointer flex-col gap-1 rounded-xl border p-3.5 text-left transition-colors',
+                  active
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+                    : 'border-border bg-card hover:border-foreground/30 hover:bg-surface-subtle/50',
+                )}
+              >
+                <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+                  <Icon
+                    className={cn('size-3.5', active && 'text-primary')}
+                    aria-hidden="true"
+                  />
+                  {option.label}
+                </span>
+                <span className="text-xs text-muted-foreground">{option.hint}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
       <div className="flex flex-col gap-1.5 border-t border-border pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -319,7 +326,7 @@ export function ItineraryMetaForm({
         </div>
         {mode === 'edit' && !isDirty && !isSubmitting && (
           <p id="save-details-reason" className="text-xs text-muted-foreground">
-            No changes to save yet — edit a field above.
+            No changes to save yet. Edit a field above.
           </p>
         )}
       </div>

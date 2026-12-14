@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
-import { CheckIcon } from '@phosphor-icons/react';
+import { Check as CheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const DropdownMenu = DropdownMenuPrimitive.Root;
@@ -60,7 +60,7 @@ export const DropdownMenuRadioItem = React.forwardRef<
     {children}
     <span className="ml-auto flex size-4 shrink-0 items-center justify-center">
       <DropdownMenuPrimitive.ItemIndicator>
-        <CheckIcon aria-hidden="true" weight="bold" className="size-3.5 text-primary" />
+        <CheckIcon aria-hidden="true" className="size-3.5 text-primary" />
       </DropdownMenuPrimitive.ItemIndicator>
     </span>
   </DropdownMenuPrimitive.RadioItem>

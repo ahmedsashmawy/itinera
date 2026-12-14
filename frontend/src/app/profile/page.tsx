@@ -8,7 +8,7 @@ import { ProfilePanel } from '@/features/auth/profile-panel';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Profile & Currency',
+  title: 'Profile and currency',
 };
 
 async function loadAllCurrencies(): Promise<CurrencyRow[]> {
@@ -47,11 +47,11 @@ export default async function ProfilePage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-1">
-        <h1 className="font-display text-3xl font-semibold text-foreground">Account & Preferences</h1>
+        <h1 className="font-display text-3xl font-semibold text-foreground">Account and preferences</h1>
         <p className="text-sm text-muted-foreground">
-          Manage your traveler profile, preferred budget conversion currency, and verification status.
+          Update your traveler profile and preferred display currency.
         </p>
       </div>
       <ProfilePanel initialProfile={me.data} currencies={currencies} />

@@ -7,7 +7,7 @@ import {
   type FieldErrors,
   type UseFormRegister,
 } from 'react-hook-form';
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { Plus as PlusIcon, Trash2 as TrashIcon } from 'lucide-react';
 import { formatMoney } from '@/lib/format/money';
 import { PLATFORM_CURRENCY } from '@/features/hotels/hotel-format';
 import { DatePicker } from '@/components/pickers/date-picker';
@@ -220,7 +220,7 @@ function describeExtraBagPrices(prices: readonly number[]): string {
       PLATFORM_CURRENCY,
     )} return per extra bag`;
   }
-  return `${formatMoney(Math.min(...unique), PLATFORM_CURRENCY)}–${formatMoney(
+  return `${formatMoney(Math.min(...unique), PLATFORM_CURRENCY)} to ${formatMoney(
     Math.max(...unique),
     PLATFORM_CURRENCY,
   )} per extra bag per segment`;

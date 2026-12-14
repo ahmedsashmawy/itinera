@@ -5,7 +5,7 @@ export default function ChangePasswordLoading() {
     <PageLoading
       variant="auth"
       authFields={3}
-      label="Checking account security…"
+      label="Checking your session…"
     />
   );
 }

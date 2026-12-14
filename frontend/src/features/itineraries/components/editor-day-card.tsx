@@ -2,13 +2,13 @@
 
 import * as React from 'react';
 import {
-  ClockIcon,
-  CurrencyCircleDollarIcon,
-  MapPinIcon,
-  PencilSimpleIcon,
-  PlusIcon,
-  TrashIcon,
-} from '@phosphor-icons/react';
+  Clock as ClockIcon,
+  CircleDollarSign as CurrencyCircleDollarIcon,
+  MapPin as MapPinIcon,
+  Pencil as PencilSimpleIcon,
+  Plus as PlusIcon,
+  Trash2 as TrashIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,11 +24,13 @@ import {
 } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { FieldError } from '@/components/shared/field-error';
+import { AnimatedList, AnimatedListItem } from '@/components/shared/motion-primitives';
 import { CitySelect, CurrencySelect } from '@/components/shared/reference-selects';
 import { KiboImageZoom, type KiboGalleryImage } from '@/components/kibo/image-zoom';
 import { ImageUploadField } from '@/features/media/image-upload-field';
 import type { CityRow, CurrencyRow } from '@/lib/api/types';
 import { formatMoney, PLATFORM_CURRENCY, toMinorUnits } from '@/lib/format/money';
+import { normalizeMediaUrlWithFallback as normalizeUploadUrl } from '@/lib/format/media';
 import { cn } from '@/lib/utils';
 import { formatCalendarDate } from '../dates';
 import type { Activity, ActivityInput, BudgetInput, BudgetEntry, ItineraryDay } from '../types';
@@ -54,15 +56,6 @@ function toActivityInput(values: ActivityValues): ActivityInput {
     input.currency = currency;
   }
   return input;
-}
-
-function normalizeUploadUrl(src: string): string {
-  try {
-    const parsed = new URL(src, 'https://x.local');
-    return parsed.pathname.startsWith('/uploads/') ? parsed.pathname : src;
-  } catch {
-    return src;
-  }
 }
 
 /** ITN-12: the backend removes a stored activity image by its URL filename. */
@@ -305,9 +298,9 @@ export function EditorDayCard({
         {day.activities.length === 0 ? (
           <p className="text-xs text-muted-foreground">No activities yet for this day.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <AnimatedList className="flex flex-col gap-2">
             {day.activities.map((activity) => (
-              <li
+              <AnimatedListItem
                 key={activity._id}
                 className="rounded-lg border border-border bg-surface-subtle/40 p-3"
               >
@@ -408,27 +401,28 @@ export function EditorDayCard({
                     label="Add images"
                   />
                 </div>
-              </li>
+              </AnimatedListItem>
             ))}
-          </ul>
+          </AnimatedList>
         )}
       </section>
 
       <section className="flex flex-col gap-2" aria-label={`Budget lines for day ${day.order}`}>
         <h4 className="text-sm font-medium text-foreground">Budget lines</h4>
         {day.budgets.length > 0 && (
-          <ul className="flex flex-col gap-1.5">
+          <AnimatedList className="flex flex-col gap-1.5">
             {day.budgets.map((budget: BudgetEntry) => (
-              <EditorBudgetRow
-                key={budget._id}
-                budget={budget}
-                currencies={currencies}
-                busy={busy}
-                onUpdate={(input) => onUpdateBudget(budget._id, input)}
-                onDelete={() => onDeleteBudget(budget._id)}
-              />
+              <AnimatedListItem key={budget._id}>
+                <EditorBudgetRow
+                  budget={budget}
+                  currencies={currencies}
+                  busy={busy}
+                  onUpdate={(input) => onUpdateBudget(budget._id, input)}
+                  onDelete={() => onDeleteBudget(budget._id)}
+                />
+              </AnimatedListItem>
             ))}
-          </ul>
+          </AnimatedList>
         )}
 
         <form onSubmit={submitBudget} className="grid gap-2 sm:grid-cols-[8rem_minmax(0,1fr)_7rem_auto]">

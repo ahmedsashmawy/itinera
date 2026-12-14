@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Checkbox as CheckboxPrimitive } from 'radix-ui';
-import { CheckIcon } from '@phosphor-icons/react';
+import { Check as CheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const Checkbox = React.forwardRef<
@@ -22,7 +22,7 @@ export const Checkbox = React.forwardRef<
       className="flex size-4 items-center justify-center rounded-[4px] border border-input bg-card shadow-2xs transition-[background-color,border-color,transform] duration-150 [transition-timing-function:var(--ease-out)] group-data-[state=checked]:border-primary group-data-[state=checked]:bg-primary group-data-[state=checked]:text-primary-foreground group-aria-[invalid=true]:border-status-danger group-active:scale-95"
     >
       <CheckboxPrimitive.Indicator className="flex items-center justify-center text-current">
-        <CheckIcon aria-hidden="true" weight="bold" className="size-3.5" />
+        <CheckIcon aria-hidden="true" className="size-3.5" />
       </CheckboxPrimitive.Indicator>
     </span>
   </CheckboxPrimitive.Root>

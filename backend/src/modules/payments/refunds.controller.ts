@@ -32,7 +32,7 @@ export class RefundsController {
         bookingId: '66f1c0a1b2c3d4e5f6071830',
         bookingType: 'flight',
         amountMinor: 18750,
-        currency: 'USD',
+        currency: 'EGP',
         status: 'refunded',
         reason: 'customer_cancellation',
         createdAt: '2026-11-19T10:20:00.000Z',

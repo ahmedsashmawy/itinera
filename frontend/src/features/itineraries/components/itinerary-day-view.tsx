@@ -1,14 +1,15 @@
 import {
-  AirplaneIcon,
-  BedIcon,
-  BusIcon,
-  CalendarDotsIcon,
-  CoinsIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  Plane as AirplaneIcon,
+  Bed as BedIcon,
+  Bus as BusIcon,
+  CalendarDays as CalendarDotsIcon,
+  Coins as CoinsIcon,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { KiboImageZoom, type KiboGalleryImage } from '@/components/kibo/image-zoom';
 import type { CityRow } from '@/lib/api/types';
 import { formatMoney } from '@/lib/format/money';
+import { normalizeMediaUrlWithFallback as normalizeUploadUrl } from '@/lib/format/media';
 import { formatCalendarDate } from '../dates';
 import { BUDGET_CATEGORY_LABELS } from '../types';
 import type { Activity, CityGroup, ItineraryDay, TransportCost } from '../types';
@@ -30,15 +31,6 @@ function dayCurrencyTotals(
     currency,
     amountMinor,
   }));
-}
-
-function normalizeUploadUrl(src: string): string {
-  try {
-    const parsed = new URL(src, 'https://x.local');
-    return parsed.pathname.startsWith('/uploads/') ? parsed.pathname : src;
-  } catch {
-    return src;
-  }
 }
 
 function ActivityGallery({ activity }: { activity: Activity }) {

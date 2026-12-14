@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import type { SearchParams } from 'nuqs/server';
-import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -70,14 +70,14 @@ export default async function AirlineFlightsPage({
       <div className="flex flex-col gap-1">
         <h2 className="font-display text-2xl font-semibold text-foreground">Flights &amp; bookings</h2>
         <p className="text-sm text-muted-foreground">
-          Create and edit your schedule in airport local time, manage cabin prices and seats, and
-          open any flight&apos;s passenger manifest.
+          Build your schedule in airport local time and manage cabin prices and seats. Any
+          flight&apos;s passenger manifest opens from its row.
         </p>
       </div>
 
       {!airlineResult.ok || !airlineResult.data || !flightsResult.ok || !flightsResult.data ? (
         <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
+          <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>Your fleet could not be loaded</AlertTitle>
           <AlertDescription>
             {airlineResult.error?.message ??

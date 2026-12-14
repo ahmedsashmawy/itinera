@@ -1,31 +1,23 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import {
-  ArrowRightIcon,
-  CalendarDotsIcon,
-  GlobeHemisphereWestIcon,
-  MapPinIcon,
-  MountainsIcon,
-  UserCircleIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  ArrowRight as ArrowRightIcon,
+  CalendarDays as CalendarDotsIcon,
+  Globe as GlobeHemisphereWestIcon,
+  MapPin as MapPinIcon,
+  Mountain as MountainsIcon,
+  CircleUserRound as UserCircleIcon,
+} from 'lucide-react';
 import type { CountryRow } from '@/lib/api/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatMoney } from '@/lib/format/money';
+import { normalizeMediaUrlWithFallback as normalizeUploadUrl } from '@/lib/format/media';
 import { formatCalendarDate } from '../dates';
 import type { Itinerary } from '../types';
 
 function countryName(countries: CountryRow[], code: string): string {
   return countries.find((country) => country._id === code)?.name ?? code;
-}
-
-function normalizeUploadUrl(src: string): string {
-  try {
-    const parsed = new URL(src, 'https://x.local');
-    return parsed.pathname.startsWith('/uploads/') ? parsed.pathname : src;
-  } catch {
-    return src;
-  }
 }
 
 /** ITN-21: the first activity photo doubles as the plan's cover. */
@@ -67,7 +59,7 @@ export function PublicItineraryCard({
           />
         ) : (
           <div className="flex size-full items-center justify-center text-primary">
-            <MountainsIcon aria-hidden="true" weight="duotone" className="size-10 opacity-70" />
+            <MountainsIcon aria-hidden="true" className="size-10 opacity-70" />
           </div>
         )}
       </div>
@@ -75,7 +67,7 @@ export function PublicItineraryCard({
       <div className="flex flex-1 flex-col gap-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="font-display text-lg font-semibold leading-snug text-balance">
+            <h2 className="wrap-anywhere font-display text-lg font-semibold leading-snug text-balance">
               <Link
                 href={href}
                 className="text-foreground underline-offset-4 hover:text-primary hover:underline"
@@ -86,7 +78,7 @@ export function PublicItineraryCard({
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
                 <UserCircleIcon className="size-3.5" aria-hidden="true" />
-                {itinerary.author?.name ?? 'Traveller'}
+                {itinerary.author?.name ?? 'Traveler'}
               </span>
               <span className="flex items-center gap-1">
                 <CalendarDotsIcon className="size-3.5" aria-hidden="true" />

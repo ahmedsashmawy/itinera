@@ -2,8 +2,10 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { ImageSquareIcon, TrashIcon } from '@phosphor-icons/react';
+import { Image as ImageSquareIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import { TrashIcon } from '@/components/icons/trash-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,6 +23,7 @@ export function AirlineLogoCard({ airline }: { airline: AirlineProfile }) {
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
+  const { ref, triggerProps } = useIconTrigger();
 
   const hasLogo = Boolean(airline.logoUrl);
 
@@ -48,7 +51,7 @@ export function AirlineLogoCard({ airline }: { airline: AirlineProfile }) {
           </Badge>
         </div>
         <CardDescription>
-          Shown next to your flights in search and on the public flight page.
+          It appears next to your flights in search and on the public flight page.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -63,7 +66,7 @@ export function AirlineLogoCard({ airline }: { airline: AirlineProfile }) {
               />
             ) : (
               <span className="flex flex-col items-center gap-1 text-xs text-muted-foreground">
-                <ImageSquareIcon aria-hidden="true" weight="duotone" className="size-6" />
+                <ImageSquareIcon aria-hidden="true" className="size-6" />
                 No logo yet
               </span>
             )}
@@ -85,8 +88,9 @@ export function AirlineLogoCard({ airline }: { airline: AirlineProfile }) {
                   size="sm"
                   className="mt-1 gap-1.5"
                   onClick={() => setConfirmOpen(true)}
+                  {...triggerProps}
                 >
-                  <TrashIcon aria-hidden="true" className="size-4" />
+                  <TrashIcon ref={ref} duration={0.8} size={16} aria-hidden="true" className="size-4" />
                   Delete logo
                 </Button>
               </div>
@@ -96,8 +100,8 @@ export function AirlineLogoCard({ airline }: { airline: AirlineProfile }) {
 
         {hasLogo ? (
           <p className="rounded-lg border border-dashed border-border bg-surface-subtle/40 px-3 py-2 text-xs text-muted-foreground">
-            Delete the current logo before uploading a replacement — the upload route keeps one
-            file per airline.
+            Delete the current logo before uploading a replacement; each airline keeps one logo
+            file.
           </p>
         ) : (
           <ImageUploadField

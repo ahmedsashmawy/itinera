@@ -208,6 +208,23 @@ export class HotelReviewsService {
     });
   }
 
+  /**
+   * HTL-23/24: the one review for a booking, readable only by that booking's
+   * owner. Returns null when the stay has not been reviewed yet, so the panel
+   * can decide between the create form and the existing review without paging
+   * through every review of the hotel (500+ on a busy property).
+   */
+  async reviewForBooking(
+    bookingId: Types.ObjectId | string,
+    userId: Types.ObjectId | string,
+  ): Promise<ReviewView | null> {
+    // ownBooking raises NOT_FOUND for an absent or someone else's booking.
+    const booking = await this.bookingService.ownBooking(bookingId, userId, null);
+    const review = await this.reviews.findOne({ bookingId: booking._id }).lean<StoredReview>();
+    if (!review) return null;
+    return (await this.withAuthors([review], null))[0];
+  }
+
   /** HTL-24 / GEN-10: public; newest first, hidden reviews visible only to author or admin. */
   async listHotelReviews(
     hotelId: Types.ObjectId | string,

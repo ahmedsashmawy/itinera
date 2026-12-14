@@ -8,8 +8,7 @@ import {
   parseAsStringLiteral,
   useQueryStates,
 } from 'nuqs';
-import { ArrowsLeftRightIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
-import type { AirportRow } from '@/lib/api/types';
+import { ArrowLeftRight as ArrowsLeftRightIcon, Search as MagnifyingGlassIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -52,12 +51,6 @@ function formatIsoDate(date: Date): string {
 }
 
 export interface FlightSearchBarProps {
-  /**
-   * Reference airports. The shared pickers hydrate/fetch the `['reference',
-   * 'airports']` cache themselves, so this is kept only for API compatibility
-   * with the flights page that still passes it.
-   */
-  airports: AirportRow[];
   initial: FlightSearchInput;
   className?: string;
 }
@@ -245,7 +238,7 @@ export function FlightSearchBar({ initial, className }: FlightSearchBarProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-center">
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1.4fr)_auto_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] lg:items-start">
         <div className="min-w-0 lg:min-w-[9rem]">
           <AirportPicker
             id={`${idPrefix}-from`}
@@ -268,7 +261,7 @@ export function FlightSearchBar({ initial, className }: FlightSearchBarProps) {
         </div>
 
         {/* Phones: the swap button straddles the From/To seam on the right. */}
-        <div className="relative z-10 -my-7 flex items-center justify-end pr-3 lg:my-0 lg:justify-center lg:pr-0">
+        <div className="relative z-10 -my-7 flex items-center justify-end pr-3 lg:mb-0 lg:mt-3 lg:justify-center lg:pr-0">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -338,7 +331,7 @@ export function FlightSearchBar({ initial, className }: FlightSearchBarProps) {
           ) : null}
         </div>
 
-        <div className="min-w-0 lg:min-w-[9rem]">
+        <div className="min-w-0 lg:min-w-[9rem] lg:pt-[2px]">
           <TravellersPicker
             value={{
               adults: draft.adults,
@@ -359,7 +352,7 @@ export function FlightSearchBar({ initial, className }: FlightSearchBarProps) {
           ) : null}
         </div>
 
-        <div className="flex items-center">
+        <div className="flex items-center lg:self-center">
           <Button
             type="submit"
             variant="accent"

@@ -413,14 +413,16 @@ function toAirport(row: Record<string, string>): Airport {
   return {
     _id: row.iata_code,
     name: row.name,
-    cityId: row.city_id,
+    // Airports.csv uses "Luxor" while Cities.csv uses "luxor"; the reference
+    // keys are case-folded so LXR links cleanly to its city record.
+    cityId: row.city_id.toLowerCase(),
     countryCode: row.country_code,
     timeZone: row.time_zone,
   };
 }
 
 function toAttraction(row: Record<string, string>): Attraction {
-  return { _id: row.attraction_id, name: row.name, cityId: row.city_id };
+  return { _id: row.attraction_id, name: row.name, cityId: row.city_id.toLowerCase() };
 }
 
 /**

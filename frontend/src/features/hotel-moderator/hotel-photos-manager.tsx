@@ -5,7 +5,9 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ImageIcon, InfoIcon, TrashIcon } from '@phosphor-icons/react';
+import { Image as ImageIcon, Info as InfoIcon } from 'lucide-react';
+import { TrashIcon } from '@/components/icons/trash-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -27,6 +29,17 @@ export interface HotelPhotosManagerProps {
   hotelId: string;
   hotelName: string;
   photos: string[];
+}
+
+/** Keeps one icon trigger per photo without calling a hook inside the gallery's `.map()`. */
+function RemovePhotoButton({ index, onClick }: { index: number; onClick: () => void }) {
+  const { ref, triggerProps } = useIconTrigger();
+  return (
+    <Button type="button" variant="outline" size="sm" onClick={onClick} {...triggerProps}>
+      <TrashIcon ref={ref} duration={0.8} size={16} aria-hidden="true" />
+      Remove photo {index + 1}
+    </Button>
+  );
 }
 
 /**
@@ -130,15 +143,10 @@ export function HotelPhotosManager({ hotelId, hotelName, photos: initialPhotos }
                   />
                 </div>
                 {imageId ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
+                  <RemovePhotoButton
+                    index={index}
                     onClick={() => setPending({ url: photo.src, imageId, index })}
-                  >
-                    <TrashIcon aria-hidden="true" />
-                    Remove photo {index + 1}
-                  </Button>
+                  />
                 ) : (
                   <p className="text-xs text-muted-foreground">Photo {index + 1} · uploaded earlier</p>
                 )}
@@ -148,7 +156,7 @@ export function HotelPhotosManager({ hotelId, hotelName, photos: initialPhotos }
         </ul>
       ) : (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-surface-subtle px-4 py-8 text-center">
-          <ImageIcon aria-hidden="true" weight="duotone" className="size-8 text-muted-foreground" />
+          <ImageIcon aria-hidden="true" className="size-8 text-muted-foreground" />
           <p className="text-sm font-medium text-foreground">No photos yet</p>
           <p className="max-w-sm text-xs text-muted-foreground">
             Guests see a placeholder until you add photos. The first photo becomes the main image on the hotel page.
@@ -159,9 +167,8 @@ export function HotelPhotosManager({ hotelId, hotelName, photos: initialPhotos }
       {anyWithoutId && (
         <Alert>
           <InfoIcon aria-hidden="true" />
-          <AlertTitle>Why some photos have no remove button</AlertTitle>
+          <AlertTitle>Some photos cannot be removed here</AlertTitle>
           <AlertDescription>
-            The hotel profile lists photo addresses but not their server ids, and a photo can only be removed by its id.
             Photos you upload in this session can be removed here until you reload the page. Photos added earlier stay
             on the hotel page and still count toward the {MAX_HOTEL_PHOTOS}-photo limit.
           </AlertDescription>

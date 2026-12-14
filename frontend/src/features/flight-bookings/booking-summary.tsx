@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRightIcon, TicketIcon } from '@phosphor-icons/react';
+import { ArrowRight as ArrowRightIcon, Ticket as TicketIcon } from 'lucide-react';
 import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';

@@ -4,7 +4,7 @@ import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { CopyButton } from '@/components/shared/copy-button';
 import { AnimatedCountdown, AnimatedMoney } from '@/components/shared/motion-primitives';
 import { formatInTimeZone } from '@/lib/format/dates';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import type { CheckoutBooking, CheckoutPolicies } from './checkout-types';
 
 export function BookingSummary({
@@ -50,7 +50,7 @@ export function BookingSummary({
                 </h3>
                 <p className="capitalize">
                   {leg.cabinClass?.replaceAll('_', ' ')} ·{' '}
-                  <span className="font-mono tabular-nums">{formatMoney(leg.priceMinor, 'USD')}</span>
+                  <span className="font-mono tabular-nums">{formatMoney(leg.priceMinor, PLATFORM_CURRENCY)}</span>
                 </p>
                 <p>
                   Departs{' '}
@@ -78,7 +78,7 @@ export function BookingSummary({
                     <>
                       {' '}
                       · {person.extraBags.length} extra {person.extraBags.length === 1 ? 'bag' : 'bags'}{' '}
-                      <span className="font-mono tabular-nums">({formatMoney(person.feeMinor, 'USD')})</span>
+                      <span className="font-mono tabular-nums">({formatMoney(person.feeMinor, PLATFORM_CURRENCY)})</span>
                     </>
                   )}
                 </li>
@@ -106,10 +106,10 @@ export function BookingSummary({
                 </p>
                 <p className="text-muted-foreground">
                   <span className="font-mono tabular-nums">
-                    {formatMoney(room.pricePerNightMinor, 'USD')}
+                    {formatMoney(room.pricePerNightMinor, PLATFORM_CURRENCY)}
                   </span>{' '}
                   per night ·{' '}
-                  <span className="font-mono tabular-nums">{formatMoney(room.subtotalMinor, 'USD')}</span>{' '}
+                  <span className="font-mono tabular-nums">{formatMoney(room.subtotalMinor, PLATFORM_CURRENCY)}</span>{' '}
                   total
                 </p>
               </li>
@@ -121,10 +121,10 @@ export function BookingSummary({
         className={`mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-4 ${stale ? 'opacity-60' : ''}`}
       >
         <span className="text-sm font-semibold">
-          {stale ? 'Previous total — no longer held' : 'Total (USD)'}
+          {stale ? 'Previous total, no longer held' : `Total (${PLATFORM_CURRENCY})`}
         </span>
-        <span aria-label={formatMoney(booking.totalMinor, 'USD')}>
-          <AnimatedMoney amountMinor={booking.totalMinor} currency="USD" className="text-xl" />
+        <span aria-label={formatMoney(booking.totalMinor, PLATFORM_CURRENCY)}>
+          <AnimatedMoney amountMinor={booking.totalMinor} currency={PLATFORM_CURRENCY} className="text-xl" />
         </span>
       </div>
       {booking.status === 'pending_payment' && booking.holdExpiresAt && (
@@ -177,7 +177,7 @@ export function PolicyTerms({ policies }: { policies: CheckoutPolicies }) {
                 {baggagePolicy.freeBags} included per passenger, up to {baggagePolicy.maxBagKg} kg per bag. Up
                 to {baggagePolicy.maxExtraBags} extra at{' '}
                 <span className="font-mono tabular-nums">
-                  {formatMoney(baggagePolicy.extraBagPriceMinor, 'USD')}
+                  {formatMoney(baggagePolicy.extraBagPriceMinor, PLATFORM_CURRENCY)}
                 </span>{' '}
                 each.
               </>

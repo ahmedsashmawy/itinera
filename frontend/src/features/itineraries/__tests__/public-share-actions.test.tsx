@@ -30,5 +30,6 @@ describe('PublicShareActions', () => {
       screen.getByRole('button', { name: `Favourite itinerary ${itineraryId}` }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `Report itinerary ${itineraryId}` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Print itinerary' })).toBeInTheDocument();
   });
 });

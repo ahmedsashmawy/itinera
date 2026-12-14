@@ -191,7 +191,7 @@ export function flattenLinkedBookings(
   );
 }
 
-/** ITN-14 / PAY-04: the USD subtotal the server added to `activities.actualMinor`. */
+/** ITN-14 / PAY-04: the platform-currency subtotal the server added to `activities.actualMinor`. */
 export function linkedBookingsSubtotal(days: ItineraryDay[]): number {
   return days.reduce(
     (sum, day) => sum + day.linkedBookings.reduce((daySum, link) => daySum + link.amountMinor, 0),

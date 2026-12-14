@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { CheckIcon, CheckCircleIcon } from '@phosphor-icons/react';
+import { Check as CheckIcon } from 'lucide-react';
+import { CircleCheckIcon } from '@/components/icons/circle-check-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { toast } from 'sonner';
 import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';
@@ -14,8 +16,9 @@ import { PaginationBar } from '@/components/shared/pagination-bar';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
-import { formatMoney } from '@/lib/format/money';
+import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { formatEffectiveDate } from './effective-date';
+import { bookingNotificationHref } from './notification-bell';
 import type { NotificationListResponse, NotificationRow } from './notification-bell';
 
 export interface NotificationsInboxProps {
@@ -41,7 +44,7 @@ function payloadSummary(row: NotificationRow): string {
     parts.push(payload.bookingType);
   }
   if (typeof payload.amountMinor === 'number') {
-    parts.push(formatMoney(payload.amountMinor, 'USD'));
+    parts.push(formatMoney(payload.amountMinor, payload.currency ?? PLATFORM_CURRENCY));
   }
   if (typeof payload.status === 'string') parts.push(payload.status);
   if (typeof payload.effectiveDate === 'string') parts.push(formatEffectiveDate(payload.effectiveDate));
@@ -81,6 +84,7 @@ export function NotificationsInbox({
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { redirectToLogin } = useAuth();
+  const { ref, triggerProps } = useIconTrigger();
   // The URL is the source of truth: browser back/forward and shared links must
   // update the inbox without relying on one-time useState initializers.
   const pageParam = Number.parseInt(searchParams.get('page') ?? '', 10);
@@ -139,16 +143,33 @@ export function NotificationsInbox({
       {
         accessorKey: 'type',
         header: 'Update',
-        cell: ({ row }) => (
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="font-medium text-foreground">
-              {NOTIFICATION_LABELS[row.original.type]}
-            </span>
-            <span className="truncate text-xs text-muted-foreground">
-              {payloadSummary(row.original)}
-            </span>
-          </div>
-        ),
+        cell: ({ row }) => {
+          const href = bookingNotificationHref(row.original);
+          const details = (
+            <>
+              <span className="font-medium text-foreground">
+                {NOTIFICATION_LABELS[row.original.type]}
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {payloadSummary(row.original)}
+              </span>
+            </>
+          );
+          return (
+            <div className="flex min-w-0 flex-col gap-1">
+              {href ? (
+                <Link
+                  href={href}
+                  className="flex min-w-0 flex-col gap-1 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {details}
+                </Link>
+              ) : (
+                details
+              )}
+            </div>
+          );
+        },
       },
       {
         accessorKey: 'createdAt',
@@ -174,7 +195,7 @@ export function NotificationsInbox({
             {row.original.emailStatus ? (
               <span
                 className={`w-fit rounded-full border border-border px-2 py-0.5 text-xs font-medium tabular-nums ${emailToneClass(row.original.emailStatus)}`}
-                title="Delivery status of the optional email copy (GEN-01-B)"
+                title="Delivery status of the optional email copy"
               >
                 Email: {row.original.emailStatus}
               </span>
@@ -251,8 +272,14 @@ export function NotificationsInbox({
           size="sm"
           disabled={unreadCount === 0 || markAllRead.isPending}
           onClick={() => markAllRead.mutate()}
+          {...triggerProps}
         >
-          <CheckCircleIcon aria-hidden="true" data-icon="inline-start" />
+          <CircleCheckIcon
+            ref={ref}
+            size={16}
+            aria-hidden="true"
+            className="size-4"
+          />
           Mark all as read
         </Button>
       </div>
@@ -296,7 +323,7 @@ export function NotificationsInbox({
       ) : null}
 
       <p className="text-xs text-muted-foreground">
-        Need something else? <Link href="/profile" className="underline underline-offset-2">Manage your profile</Link>.
+        <Link href="/profile" className="underline underline-offset-2">Manage your profile</Link>
       </p>
     </section>
   );

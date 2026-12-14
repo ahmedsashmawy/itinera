@@ -49,6 +49,40 @@ export class HotelReviewsController {
     return this.reviews.createReview(bookingId, auth.userId, dto);
   }
 
+  @Get('hotel-bookings/:id/review')
+  @Roles('user')
+  @ApiCookieAuth('access')
+  @ApiOperation({
+    summary: 'HTL-23/24: read my review of one reservation (single lookup, not the hotel list)',
+    description: 'Returns the one review for a booking the caller owns, or null when it has not been reviewed. Hidden reviews stay visible to their author.',
+  })
+  @ApiOkResponse({
+    description: `The review, or null: ${REVIEW_VIEW}.`,
+    schema: {
+      example: {
+        id: '6740a1f2c3d4e5f6a7b8c9e1',
+        hotelId: '6740a1f2c3d4e5f6a7b8c9d0',
+        bookingId: '6740a1f2c3d4e5f6a7b8c9e0',
+        userId: '6740a1f2c3d4e5f6a7b8c9a1',
+        author: 'Nour Hassan',
+        rating: 5,
+        comment: 'Quiet room, friendly staff and a lovely view of the Nile.',
+        reply: { body: 'Thank you for staying with us.', at: '2026-11-20T10:00:00.000Z' },
+        createdAt: '2026-11-19T18:30:00.000Z',
+      },
+    },
+  })
+  @ApiBadRequestResponse({ description: 'VALIDATION_FAILED: the id is not an ObjectId' })
+  @ApiUnauthorizedResponse({ description: AUTH_REQUIRED })
+  @ApiForbiddenResponse({ description: 'FORBIDDEN: not a registered user' })
+  @ApiNotFoundResponse({ description: 'NOT_FOUND: no such booking, or it is another user\'s' })
+  getForBooking(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseObjectIdPipe) bookingId: string,
+  ) {
+    return this.reviews.reviewForBooking(bookingId, auth.userId);
+  }
+
   @OptionalAuth()
   @Get('hotels/:id/reviews')
   @ApiOperation({ summary: 'HTL-24: the reviews of a hotel, newest first', description: 'Public (shows hidden reviews only to their author or an admin). 10 per page.' })

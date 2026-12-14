@@ -1,7 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import { ArrowsLeftRightIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import {
+  ArrowLeftRight as ArrowsLeftRightIcon,
+  Pencil as PencilSimpleIcon,
+  Plus as PlusIcon,
+  Trash2 as TrashIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

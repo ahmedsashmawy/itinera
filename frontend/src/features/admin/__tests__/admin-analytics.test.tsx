@@ -15,6 +15,7 @@ vi.mock('@/components/shared/motion-primitives', () => ({
   AnimatedMoney: ({ amountMinor, currency }: { amountMinor: number; currency: string }) => (
     <span>{`${amountMinor} ${currency}`}</span>
   ),
+  AnimatedNumber: ({ value }: { value: number }) => <span>{value}</span>,
 }));
 
 const ANALYTICS: AnalyticsView = {
@@ -55,11 +56,16 @@ function pickDay(iso: string) {
   fireEvent.click(button);
 }
 
-function pickPeriod(fromIso: string, toIso: string) {
-  fireEvent.click(screen.getByRole('button', { name: /^From / }));
-  pickDay(fromIso);
-  fireEvent.click(screen.getByRole('button', { name: /^To / }));
-  pickDay(toIso);
+/** The single range trigger, labelled "Dates" with From/To summary boxes. */
+function periodTrigger() {
+  return screen.getByRole('button', { name: /dates/i });
+}
+
+/** Open the shared range picker and click days in the order given. */
+function pickPeriod(...isos: string[]) {
+  fireEvent.click(periodTrigger());
+  for (const iso of isos) pickDay(iso);
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 }
 
 function renderAnalytics(overrides: Partial<Props> = {}) {
@@ -100,14 +106,13 @@ describe('AdminAnalytics', () => {
     expect(routerMock.push).not.toHaveBeenCalled();
   });
 
-  it('blocks an inverted period typed into the form', () => {
+  it('orders a range selected in reverse before applying', () => {
     renderAnalytics();
 
     pickPeriod('2026-12-10', '2026-12-01');
     fireEvent.click(screen.getByRole('button', { name: /apply period/i }));
 
-    expect(routerMock.push).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent('start date must be on or before');
+    expect(routerMock.push).toHaveBeenCalledWith('/admin?from=2026-12-01&to=2026-12-10');
   });
 
   it('pushes a valid period URL and clears the previous error', () => {
@@ -123,8 +128,7 @@ describe('AdminAnalytics', () => {
   it('keeps the period controls mounted when analytics fails', () => {
     renderAnalytics({ analytics: null, errorMessage: 'Backend offline' });
 
-    expect(screen.getByRole('button', { name: /^From / })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^To / })).toBeInTheDocument();
+    expect(periodTrigger()).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Backend offline');
   });
 
@@ -134,8 +138,11 @@ describe('AdminAnalytics', () => {
     expect(screen.getByText('Custom period')).toBeInTheDocument();
   });
 
-  it('syncs the inputs when the URL-provided period changes', () => {
+  it('syncs the range trigger when the URL-provided period changes', () => {
     const view = renderAnalytics({ from: '2026-12-01', to: '2026-12-10' });
+
+    expect(periodTrigger()).toHaveTextContent('Tue 1 Dec');
+    expect(periodTrigger()).toHaveTextContent('Thu 10 Dec');
 
     view.rerender(
       <AdminAnalytics
@@ -146,7 +153,7 @@ describe('AdminAnalytics', () => {
       />,
     );
 
-    expect(document.querySelector('input[name="from"]')).toHaveValue('2026-12-02');
-    expect(document.querySelector('input[name="to"]')).toHaveValue('2026-12-09');
+    expect(periodTrigger()).toHaveTextContent('Wed 2 Dec');
+    expect(periodTrigger()).toHaveTextContent('Wed 9 Dec');
   });
 });

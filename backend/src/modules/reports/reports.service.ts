@@ -8,6 +8,7 @@ import { Paginated, paginate } from '../../common/pagination/pagination';
 import { parseObjectId } from '../../common/validation/object-id';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import { AuditWriter } from '../audit/audit-writer.service';
+import { MediaService } from '../media/media.service';
 import { Report } from './schemas/report.schema';
 import {
   CONTENT_COLLECTIONS,
@@ -56,6 +57,8 @@ interface ReporterRow {
 interface RemovedContent {
   hotelId?: Types.ObjectId;
   postId?: Types.ObjectId;
+  /** A deleted post's uploaded image URLs, so its Media rows/files go too. */
+  images?: string[];
 }
 
 interface RatingAggregate {
@@ -79,6 +82,7 @@ export class ReportsService {
     @InjectConnection() private readonly connection: Connection,
     private readonly transactions: TransactionRunner,
     private readonly audit: AuditWriter,
+    private readonly media: MediaService,
   ) {}
 
   async create(reporter: AuthContext, dto: CreateReportDto): Promise<ReportView> {
@@ -282,6 +286,12 @@ export class ReportsService {
       await Promise.all([
         this.connection.collection('comments').deleteMany({ postId: id }, { session }),
         this.connection.collection('likes').deleteMany({ postId: id }, { session }),
+        // BLG-10 / IMG: deleting a post must not orphan its uploads. Mirror
+        // blog.service.ts remove(): the row and file are best-effort because a
+        // seeded URL may have no Media row. Do this outside the Mongo session.
+        ...(doc.images ?? []).map((url) =>
+          this.media.removeByUrl('post', id, url).catch(() => undefined),
+        ),
       ]);
     } else if (type === 'review' && doc.hotelId) {
       await this.recalculateHotelRating(doc.hotelId, session);

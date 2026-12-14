@@ -1,7 +1,7 @@
 'use client';
 
 import NumberFlow from '@number-flow/react';
-import { MinusIcon, PlusIcon } from '@phosphor-icons/react';
+import { Minus as MinusIcon, Plus as PlusIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 

@@ -514,7 +514,7 @@ export function FlightFormDialog({
 
           {localDuration ? (
             <p className="rounded-lg border border-border bg-surface-subtle/40 px-3 py-2 text-xs text-muted-foreground">
-              Flight time: <span className="font-medium text-foreground">{localDuration}</span> —
+              Flight time: <span className="font-medium text-foreground">{localDuration}</span>.
               each airport clock is read in its own time zone and compared in UTC.
             </p>
           ) : null}

@@ -63,6 +63,45 @@ export function AnimatedMoney({
   );
 }
 
+export interface AnimatedNumberProps {
+  value: number;
+  className?: string;
+  format?: Intl.NumberFormatOptions;
+}
+
+/**
+ * Rolling count/total display with the same motion timings as `AnimatedMoney`.
+ */
+export function AnimatedNumber({
+  value,
+  className,
+  format,
+}: AnimatedNumberProps) {
+  const shouldReduceMotion = useReducedMotion();
+  // `number-flow` excludes scientific/engineering notation; keep the public prop broad.
+  const formatProps = format
+    ? {
+        ...format,
+        notation:
+          format.notation === 'scientific' || format.notation === 'engineering'
+            ? undefined
+            : format.notation,
+      }
+    : undefined;
+
+  return (
+    <NumberFlow
+      value={value}
+      respectMotionPreference
+      transformTiming={shouldReduceMotion ? { duration: 0 } : NUMBER_FLOW_TRANSFORM_TIMING}
+      spinTiming={shouldReduceMotion ? { duration: 0 } : NUMBER_FLOW_TRANSFORM_TIMING}
+      opacityTiming={shouldReduceMotion ? { duration: 0 } : NUMBER_FLOW_OPACITY_TIMING}
+      format={formatProps}
+      className={cn('tabular-nums', className)}
+    />
+  );
+}
+
 /**
  * Rolling `MM:SS` inventory hold countdown timer (`FLT-22`).
  */

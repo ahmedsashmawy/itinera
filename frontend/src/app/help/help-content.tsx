@@ -9,7 +9,7 @@ const SECTIONS = [
     id: 'hold',
     group: 'Booking',
     title: 'What is a hold?',
-    body: 'When you start a flight or hotel booking, the seats or room nights are held for ten minutes while you enter your details. The hold is a state of the booking, not a separate booking. If it expires, the inventory is released and you need to search again. A booking reference is issued once payment succeeds.',
+    body: 'When you start a flight or hotel booking, the seats or room nights are held for ten minutes while you enter your details. The hold is a temporary state of that booking. If it expires, the inventory is released and you need to search again. A booking reference is issued once payment succeeds.',
   },
   {
     id: 'statuses',
@@ -27,7 +27,7 @@ const SECTIONS = [
     id: 'linked-bookings',
     group: 'Planning',
     title: 'Why can’t I link a booking?',
-    body: 'Link a confirmed flight or hotel booking to an itinerary to keep the plan and its costs together. Add a day first, then use “Link a booking”. Public itineraries are read-only and cannot be edited.',
+    body: 'Link a confirmed flight or hotel booking to an itinerary to keep the plan and its costs together. Add a day first, then use "Link a booking". Public itineraries are read-only and cannot be edited.',
   },
   {
     id: 'editor',
@@ -39,7 +39,7 @@ const SECTIONS = [
     id: 'publishing',
     group: 'Planning',
     title: 'Publishing a story',
-    body: 'Write a post from “My Stories”, add tags and, if you want, attach one of your itineraries. Private itineraries stay visible only to you. Hidden content is not deleted, but it is no longer shown publicly.',
+    body: 'Write a post from "My Stories", add tags and, if you want, attach one of your itineraries. Private itineraries stay visible only to you. Hidden content is not deleted, but it is no longer shown publicly.',
   },
   {
     id: 'moderators',
@@ -126,7 +126,8 @@ export function HelpContent() {
 
       {matches.length === 0 ? (
         <p className="mt-8 text-sm text-muted-foreground">
-          No help topic matches “{query}”. Try “hold”, “currency” or “moderator”.
+          No help topic matches &quot;{query}&quot;. Try &quot;hold&quot;, &quot;currency&quot; or
+          &quot;moderator&quot;.
         </p>
       ) : (
         <div className="mt-8 flex flex-col gap-6">

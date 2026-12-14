@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Slot } from 'radix-ui';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/ssr';
+import { ChevronRight as CaretRightIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export function Breadcrumb({ ...props }: React.ComponentProps<'nav'>) {

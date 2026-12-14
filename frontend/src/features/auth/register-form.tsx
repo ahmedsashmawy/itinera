@@ -121,7 +121,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
 
           <FormErrorSummary errors={summaryErrors} submitCount={form.formState.submitCount} />
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="register-name">Full name</Label>
             <Input
               id="register-name"
@@ -139,7 +139,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
             )}
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="register-email">Email</Label>
             <Input
               id="register-email"
@@ -158,7 +158,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
             )}
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="register-password">Password</Label>
             <PasswordInput
               id="register-password"
@@ -182,8 +182,8 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
             )}
           </div>
 
-          <div className="flex flex-col gap-1.5 pt-1">
-            <div className="flex items-center gap-2.5">
+          <div className="flex flex-col gap-2 pt-1">
+            <div className="flex items-center gap-3">
               <Controller
                 control={form.control}
                 name="consentAccepted"
@@ -239,7 +239,7 @@ export function RegisterForm({ nextUrl }: { nextUrl?: string }) {
           </Button>
         </CardContent>
       </form>
-      <CardFooter className="justify-center gap-1.5 text-xs text-muted-foreground">
+      <CardFooter className="justify-center gap-2 text-xs text-muted-foreground">
         <span>Already have an account?</span>
         <Link
           href={nextUrl ? `/login?next=${encodeURIComponent(nextUrl)}` : '/login'}

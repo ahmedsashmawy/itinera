@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { XCircleIcon } from '@phosphor-icons/react';
+import { CircleX as XCircleIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
@@ -133,7 +133,7 @@ export function CancelBookingDialog({
           className="max-w-sm rounded-md border border-status-confirmed-border bg-status-confirmed-bg p-2.5 text-xs leading-relaxed text-status-confirmed"
         >
           {cancelled.refundMinor > 0
-            ? `${formatMoney(cancelled.refundMinor, PLATFORM_CURRENCY)} refund — ${refundStatusLabel(cancelled.refundStatus)}.`
+            ? `${formatMoney(cancelled.refundMinor, PLATFORM_CURRENCY)} refund, ${refundStatusLabel(cancelled.refundStatus)}.`
             : 'Cancelled with no refund under the fare tier.'}
         </p>
       )}

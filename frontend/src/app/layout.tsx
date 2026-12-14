@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Onest, Schibsted_Grotesk } from 'next/font/google';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
-import { serverApiFetch } from '@/lib/api/server';
-import type { UserProfile } from '@/lib/api/types';
 import { AuthProvider } from '@/lib/auth/auth-context';
 import { THEME_INIT_SCRIPT, ThemeProvider } from '@/lib/theme/theme-context';
 import { QueryProvider } from '@/components/shared/query-provider';
@@ -48,38 +46,34 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'),
   title: {
-    default: 'Itinera — Flights, stays and trip planning in one place',
+    default: 'Itinera: flights, stays and trip planning in one place',
     template: '%s · Itinera',
   },
   description:
-    'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories, all in one trip workspace.',
+    'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories.',
   openGraph: {
     type: 'website',
     siteName: 'Itinera',
-    title: 'Itinera — Flights, stays and trip planning in one place',
+    title: 'Itinera: flights, stays and trip planning in one place',
     description:
-      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories, all in one trip workspace.',
+      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories.',
   },
   twitter: {
     card: 'summary',
-    title: 'Itinera — Flights, stays and trip planning in one place',
+    title: 'Itinera: flights, stays and trip planning in one place',
     description:
-      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories, all in one trip workspace.',
+      'Book flights and hotels, build day-by-day itineraries with live currency budgets, and share travel stories.',
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // F2: resolve the session once on the server so the shell never paints a
-  // guest skeleton while a guest cookie is being re-checked in the browser.
-  // A backend outage leaves `initialUser` undefined so the client retries.
-  const session = await serverApiFetch<UserProfile>('/api/auth/me');
-  const initialUser =
-    session.status === 503 ? undefined : session.ok ? session.data : null;
-
+  // ISR: the root layout must not read cookies. The session is resolved on the
+  // client by <AuthProvider>, so `/`, blog posts, authors and public itineraries
+  // keep their `revalidate = 60` cache instead of being forced dynamic.
   return (
     <html
       lang="en"
@@ -95,7 +89,7 @@ export default async function RootLayout({
           <QueryProvider>
             <ThemeProvider>
               <MotionProvider>
-                <AuthProvider initialUser={initialUser}>
+                <AuthProvider>
                   <AppShell>{children}</AppShell>
                 </AuthProvider>
               </MotionProvider>

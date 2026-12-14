@@ -2,8 +2,9 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
-import { CopySimpleIcon } from '@phosphor-icons/react';
 import { toast } from 'sonner';
+import { CopyIcon } from '@/components/icons/copy-icon';
+import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Button } from '@/components/ui/button';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -18,6 +19,7 @@ export function CloneItineraryButton({ itineraryId }: { itineraryId: string }) {
   const router = useRouter();
   const { user, isLoading, redirectToLogin } = useAuth();
   const [cloning, setCloning] = React.useState(false);
+  const { ref, triggerProps } = useIconTrigger();
 
   const clone = async () => {
     if (isLoading) return;
@@ -45,8 +47,8 @@ export function CloneItineraryButton({ itineraryId }: { itineraryId: string }) {
   };
 
   return (
-    <Button type="button" onClick={clone} disabled={cloning || isLoading}>
-      <CopySimpleIcon data-icon="inline-start" aria-hidden="true" />
+    <Button type="button" onClick={clone} disabled={cloning || isLoading} {...triggerProps}>
+      <CopyIcon ref={ref} size={16} aria-hidden="true" data-icon="inline-start" />
       {cloning ? 'Cloning…' : 'Clone this plan'}
     </Button>
   );

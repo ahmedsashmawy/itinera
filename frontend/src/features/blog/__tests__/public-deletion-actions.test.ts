@@ -57,22 +57,14 @@ describe('public deletion', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it('checks comment membership, deletes through the browser, and then confirms public absence without cookies', async () => {
-    browser
-      .mockResolvedValueOnce(Response.json({ comments: [{ id: commentId }] }))
-      .mockResolvedValueOnce(Response.json({ success: true }));
+  it('deletes directly through the browser, then confirms public absence without cookies', async () => {
+    browser.mockResolvedValueOnce(Response.json({ success: true }));
     request.mockResolvedValueOnce(success(user));
     publicGet
       .mockResolvedValueOnce({ id, author: { id: postAuthorId }, comments: [] })
       .mockResolvedValueOnce({ id, comments: [{ id: commentId, author: user }] });
     await expect(deletePublishedComment(id, commentId)).resolves.toBeNull();
-    expect(browser).toHaveBeenNthCalledWith(
-      1,
-      `/api/posts/${id}`,
-      expect.objectContaining({ cache: 'no-store' }),
-    );
-    expect(browser).toHaveBeenNthCalledWith(
-      2,
+    expect(browser).toHaveBeenCalledExactlyOnceWith(
       `/api/comments/${commentId}`,
       expect.objectContaining({ method: 'DELETE', credentials: 'include' }),
     );
@@ -85,18 +77,10 @@ describe('public deletion', () => {
     ]);
   });
 
-  it('does not remove a comment or invalidate when the supplied post is unrelated', async () => {
-    browser.mockResolvedValueOnce(Response.json({ comments: [] }));
-    await expect(deletePublishedComment(id, commentId)).resolves.toMatchObject({ statusCode: 404 });
-    expect(browser).toHaveBeenCalledTimes(1);
-    expect(request).not.toHaveBeenCalled();
-  });
-
   it('keeps the cached post on rejected comment deletion', async () => {
-    browser
-      .mockResolvedValueOnce(Response.json({ comments: [{ id: commentId }] }))
-      .mockResolvedValueOnce(Response.json(notFound, { status: 404 }));
+    browser.mockResolvedValueOnce(Response.json(notFound, { status: 404 }));
     await expect(deletePublishedComment(id, commentId)).resolves.toEqual(notFound);
+    expect(browser).toHaveBeenCalledTimes(1);
     expect(request).not.toHaveBeenCalled();
   });
 });

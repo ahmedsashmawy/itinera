@@ -81,7 +81,7 @@ All pickers open through `PickerSurface` and use `PickerField` as the trigger: l
 - `motion` only through `m.*` under the root `LazyMotion`.
 - `prefers-reduced-motion`: movement becomes a short crossfade; nothing loops.
 - Hover effects only under `(hover: hover) and (pointer: fine)`.
-- Animated Snapicons (`src/components/icons`) wherever an icon reacts to an action (copy, like, share, search, menu, notifications).
+- Animated Lucide icons via AnimateIcons (`src/components/icons`) wherever an icon reacts to an action (copy, like, share, search, menu, notifications).
 - **Release gate (F21):** production timing (Lighthouse against a production build) is measured at release, not on `next dev`. Dev-mode compile and HMR overhead makes dev timings meaningless.
 
 ## 6. Bans
@@ -90,7 +90,7 @@ All pickers open through `PickerSurface` and use `PickerField` as the trigger: l
 2. No gradient text, glass blobs, purple/indigo SaaS gradients.
 3. No card inside a card; no identical 3-up icon/heading/paragraph rows.
 4. No coloured left-border stripes on alerts or cards.
-5. No emoji as icons. Phosphor (`/dist/ssr` in Server Components) or Snapicons.
+5. No emoji as icons. Lucide (`lucide-react`) or AnimateIcons (`src/components/icons`).
 6. No placeholder-as-label; no disabled submit without saying why.
 7. No raw UTC times: airport times show in the airport's IANA zone with a label (`GEN-06`). Money always through `formatMoney` (`PAY-04`).
 8. No tokens in `localStorage` / `sessionStorage` (`ACC-19`).

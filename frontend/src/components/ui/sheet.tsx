@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { Dialog as SheetPrimitive } from 'radix-ui';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { XIcon } from '@phosphor-icons/react';
+import { X as XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export const Sheet = SheetPrimitive.Root;

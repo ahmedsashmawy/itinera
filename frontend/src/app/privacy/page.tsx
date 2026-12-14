@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <CardHeader>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Privacy Policy</h1>
           <CardDescription>
-            Demo privacy notice for the Itinera course submission, describing what this workspace stores and why.
+            Demo privacy notice for the Itinera course submission: what this workspace stores and why.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5 text-sm leading-relaxed text-muted-foreground">

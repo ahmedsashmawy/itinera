@@ -336,7 +336,7 @@ function RoomFormBody({ hotelId, room, onBusyChange, onClose, onSaved }: RoomFor
               {...form.register('price')}
             />
             <p id={`${fieldId('price')}-hint`} className="text-xs text-muted-foreground">
-              Hotel prices and refunds are in {PLATFORM_CURRENCY}; travellers can view converted estimates.
+              Hotel prices and refunds are in {PLATFORM_CURRENCY}; travelers can view converted estimates.
             </p>
             {fieldError('price')}
           </div>

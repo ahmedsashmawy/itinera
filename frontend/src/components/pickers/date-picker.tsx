@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { CalendarBlankIcon } from '@phosphor-icons/react';
+import { Calendar as CalendarBlankIcon } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
 import { CalendarChevron, calendarClassNames } from './calendar-classnames';

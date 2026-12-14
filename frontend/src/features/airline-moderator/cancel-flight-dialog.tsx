@@ -99,8 +99,8 @@ export function CancelFlightDialog({
     return (
       <div className="flex flex-col gap-3">
         <p>
-          {flight?.flightNumber} will become Cancelled and disappear from search. Every confirmed
-          booking is cancelled with a 100% refund, and pending seat holds are released.
+          {flight?.flightNumber} becomes Cancelled and leaves search. We cancel every confirmed
+          booking with a 100% refund and release pending seat holds.
         </p>
         <dl className="grid grid-cols-2 gap-2 text-xs">
           <div className="rounded-lg border border-border bg-surface-subtle/40 px-3 py-2">
@@ -151,6 +151,7 @@ export function CancelFlightDialog({
       description={description}
       confirmLabel="Cancel flight & refund"
       cancelLabel="Keep flight"
+      requireHold
       isPending={confirming || loading || Boolean(error) || !preview}
       onConfirm={handleConfirm}
     />

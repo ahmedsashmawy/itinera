@@ -18,7 +18,7 @@ import { useDisplayCurrency } from './display-currency';
  * in the platform currency, so when a different display currency is active we
  * re-read it with `?display=` before showing the new totals — otherwise USD
  * minor units would be formatted as JPY/EUR. The booked-actual subtotal still
- * comes straight from the server and stays in USD (PAY-04).
+ * comes straight from the server and stays in the platform currency (PAY-04).
  */
 export function BudgetSection({
   itineraryId,
@@ -57,7 +57,7 @@ export function BudgetSection({
   };
 
   /**
-   * ITN-27: the booking endpoints answer in platform USD regardless of the
+   * ITN-27: the booking endpoints answer in the platform currency regardless of the
    * active `?display=`. Keep the chosen currency truthful by asking the backend
    * to convert the freshly linked/unlinked totals; fall back to the response's
    * own currency if that read fails.
@@ -78,7 +78,7 @@ export function BudgetSection({
         if (error instanceof ApiRequestError && error.status === 401) {
           redirectToLogin();
         }
-        // Never format USD minor units as the previously chosen currency.
+        // Never format platform-currency minor units as the previously chosen currency.
         setItinerary(updated);
         setDisplayCurrency(updated.totals.displayCurrency);
       }

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { AirplaneTiltIcon, WarningIcon } from '@phosphor-icons/react/dist/ssr';
+import { Plane as AirplaneTiltIcon, TriangleAlert as WarningIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { BookingsList } from '@/features/flight-bookings/bookings-list';
@@ -35,7 +35,7 @@ export default async function BookingsPage(props: PageProps<'/bookings'>) {
         <WarningIcon aria-hidden="true" />
         <AlertTitle>Bookings could not load</AlertTitle>
         <AlertDescription>
-          {flights?.error?.message ?? 'The backend did not answer. Try again in a moment.'}
+          {flights?.error?.message ?? 'Could not load your bookings right now. Try again in a moment.'}
         </AlertDescription>
       </Alert>
     ) : (

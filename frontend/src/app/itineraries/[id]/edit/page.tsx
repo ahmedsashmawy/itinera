@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { WarningIcon } from '@phosphor-icons/react/dist/ssr';
+import { TriangleAlert as WarningIcon } from 'lucide-react';
 import { serverApiFetch } from '@/lib/api/server';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ItineraryEditor } from '@/features/itineraries/components/itinerary-editor';
 import {
-  loadAirports,
   loadPageReferences,
   requireItineraryUser,
 } from '@/features/itineraries/server-data';
@@ -37,10 +36,9 @@ export default async function EditItineraryPage({
     notFound();
   }
 
-  const [detail, references, airports] = await Promise.all([
+  const [detail, references] = await Promise.all([
     serverApiFetch<Itinerary>(`/api/itineraries/${encodeURIComponent(id)}`),
     loadPageReferences(),
-    loadAirports(),
   ]);
 
   if (detail.status === 404 || detail.status === 400) {
@@ -70,7 +68,6 @@ export default async function EditItineraryPage({
       cities={references.cities}
       countries={references.countries}
       currencies={references.currencies}
-      airports={airports}
     />
   );
 }

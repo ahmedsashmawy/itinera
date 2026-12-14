@@ -87,6 +87,20 @@ describe('AvailableRoomsBookingPanel', () => {
         disconnect() {}
       },
     );
+    // DateRangePicker chooses popover vs Vaul sheet with matchMedia.
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({
+        matches: false,
+        media: '',
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      })),
+    );
   });
 
   afterEach(() => {

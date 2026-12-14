@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { CheckCircleIcon, WarningCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { serverApiFetch } from '@/lib/api/server';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 import { AuthShell } from '@/features/auth/auth-shell';
+import { VerifiedCheckIcon } from '@/features/auth/verified-check-icon';
 import { VerifyEmailActions } from '@/features/auth/verify-email-actions';
 
 export const dynamic = 'force-dynamic';
@@ -34,9 +35,9 @@ export default async function VerifyEmailPage({
         <CardHeader>
           <h1 className="font-display flex items-center gap-2 text-2xl font-semibold leading-tight tracking-tight">
             {verified ? (
-              <CheckCircleIcon aria-hidden="true" weight="duotone" className="size-6 text-status-confirmed" />
+              <VerifiedCheckIcon aria-hidden="true" size={20} className="size-5" />
             ) : (
-              <WarningCircleIcon aria-hidden="true" weight="duotone" className="size-6 text-status-pending" />
+              <WarningCircleIcon aria-hidden="true" className="size-6 text-status-pending" />
             )}
             <span>{verified ? 'Email address verified' : 'Verification link needed'}</span>
           </h1>

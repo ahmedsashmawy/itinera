@@ -2,29 +2,25 @@
 
 import * as React from 'react';
 import Link from 'next/link';
+import type { ColumnDef } from '@tanstack/react-table';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { useQueryStates } from 'nuqs';
 import {
-  AirplaneTiltIcon,
-  PencilSimpleIcon,
-  SeatIcon,
-  WarningCircleIcon,
-  XCircleIcon,
-} from '@phosphor-icons/react';
+  Plane as AirplaneTiltIcon,
+  Pencil as PencilSimpleIcon,
+  Armchair as SeatIcon,
+  CircleAlert as WarningCircleIcon,
+  CircleX as XCircleIcon,
+  Search as MagnifyingGlassIcon,
+} from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 import { formatInTimeZone, formatDuration } from '@/lib/format/dates';
+import { KiboDataTable } from '@/components/kibo/data-table';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
@@ -36,6 +32,7 @@ import type {
   AirlineProfile,
   CabinClass,
   FlightStatus,
+  OperatorFlight,
   OperatorFlightsResponse,
 } from './types';
 
@@ -71,6 +68,7 @@ export interface FleetManagerProps {
 /** FLT-03 / FLT-04 / FLT-05 / FLT-06: the moderator's own flight fleet. */
 export function FleetManager({ airline, initialFlights, initialStatus }: FleetManagerProps) {
   const [page, setPage] = React.useState(1);
+  const [search, setSearch] = React.useState('');
   /**
    * FLT-03: the status filter lives in `?status=`. Updates stay shallow so the
    * loaded client table keeps its data and paging, while the address bar records
@@ -99,6 +97,143 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
   const cabinsFlight = rows.find((row) => row.id === cabinsId) ?? null;
   const cancelFlight = rows.find((row) => row.id === cancelId) ?? null;
 
+  /** Client-side only: the server still owns paging and the `?status=` filter. */
+  const searchTerm = search.trim().toLowerCase();
+  const filteredRows = searchTerm
+    ? rows.filter((flight) =>
+        [
+          flight.flightNumber,
+          flight.departureAirportId,
+          flight.arrivalAirportId,
+          `${flight.departureAirportId} ${flight.arrivalAirportId}`,
+        ].some((value) => value.toLowerCase().includes(searchTerm)),
+      )
+    : rows;
+
+  const columns: ColumnDef<OperatorFlight>[] = [
+    {
+      accessorKey: 'flightNumber',
+      header: 'Flight',
+      cell: ({ row }) => (
+        <div className="flex flex-col gap-1 whitespace-nowrap">
+          <span className="font-mono text-sm font-semibold text-foreground">
+            {row.original.flightNumber}
+          </span>
+          <BookingStatusBadge status={row.original.status} />
+        </div>
+      ),
+    },
+    {
+      id: 'route',
+      accessorFn: (row) => `${row.departureAirportId} → ${row.arrivalAirportId}`,
+      header: 'Route & local times',
+      cell: ({ row }) => (
+        <div className="flex flex-col gap-0.5">
+          <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+            {row.original.departureAirportId} → {row.original.arrivalAirportId}
+          </span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {formatInTimeZone(row.original.departureUtc, row.original.departureTimeZone, 'date')}{' '}
+            {formatInTimeZone(row.original.departureUtc, row.original.departureTimeZone, 'time')}{' '}
+            {formatInTimeZone(
+              row.original.departureUtc,
+              row.original.departureTimeZone,
+              'shortTimeZone',
+            )}
+          </span>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            →{' '}
+            {formatInTimeZone(row.original.arrivalUtc, row.original.arrivalTimeZone, 'date')}{' '}
+            {formatInTimeZone(row.original.arrivalUtc, row.original.arrivalTimeZone, 'time')}{' '}
+            {formatInTimeZone(row.original.arrivalUtc, row.original.arrivalTimeZone, 'shortTimeZone')}
+          </span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: 'durationMin',
+      header: 'Duration',
+      cell: ({ row }) => (
+        <span className="whitespace-nowrap tabular-nums">
+          {formatDuration(row.original.durationMin)}
+        </span>
+      ),
+    },
+    {
+      id: 'cabins',
+      accessorFn: (row) =>
+        row.cabins.map((cabin) => `${CABIN_SHORT[cabin.cabinClass]} ${cabin.capacity}`).join(', '),
+      header: 'Cabins',
+      cell: ({ row }) =>
+        row.original.cabins.length === 0 ? (
+          <span className="text-xs text-status-pending">No cabins</span>
+        ) : (
+          <span className="flex flex-wrap gap-1">
+            {row.original.cabins.map((cabin) => (
+              <span
+                key={cabin.id}
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-subtle/60 px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground"
+              >
+                {CABIN_SHORT[cabin.cabinClass]} · {cabin.capacity}
+              </span>
+            ))}
+          </span>
+        ),
+    },
+    {
+      id: 'actions',
+      header: 'Actions',
+      enableHiding: false,
+      enableSorting: false,
+      cell: ({ row }) => {
+        const flight = row.original;
+        const editable = flight.status === 'scheduled';
+        return (
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-11 min-w-11 gap-1"
+              disabled={!editable}
+              onClick={() => setEditingId(flight.id)}
+            >
+              <PencilSimpleIcon aria-hidden="true" className="size-3.5" />
+              Edit
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-11 min-w-11 gap-1"
+              disabled={!editable}
+              title={editable ? undefined : 'Only Scheduled flights can change cabins.'}
+              onClick={() => setCabinsId(flight.id)}
+            >
+              <SeatIcon aria-hidden="true" className="size-3.5" />
+              Cabins
+            </Button>
+            <Button asChild size="sm" variant="ghost" className="min-h-11 min-w-11">
+              <Link href={`/moderator/airline/flights/${flight.id}/bookings`}>Bookings</Link>
+            </Button>
+            {editable ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="min-h-11 min-w-11 gap-1 text-status-danger hover:text-status-danger"
+                onClick={() => setCancelId(flight.id)}
+              >
+                <XCircleIcon aria-hidden="true" className="size-3.5" />
+                Cancel
+              </Button>
+            ) : null}
+          </div>
+        );
+      },
+    },
+  ];
+
   const refresh = React.useCallback(() => {
     void query.refetch();
   }, [query]);
@@ -113,11 +248,11 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
     <div className="flex min-w-0 flex-col gap-4">
       {!airline.baggagePolicy ? (
         <Alert id="baggage-policy-banner" variant="warning">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
+          <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>Set your baggage policy before creating flights</AlertTitle>
           <AlertDescription>
-            New flights copy the airline baggage allowance, so the backend rejects flight creation
-            until a policy exists.{' '}
+            New flights copy the airline baggage allowance, so you cannot create a flight until a
+            policy exists.{' '}
             <Link
               className="font-medium underline underline-offset-2"
               href="/moderator/airline"
@@ -130,6 +265,25 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
       ) : null}
 
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)] sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-64">
+          <label htmlFor="fleet-search" className="text-sm font-medium text-foreground">
+            Search flights
+          </label>
+          <div className="relative">
+            <MagnifyingGlassIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              id="fleet-search"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Flight number, route or airport…"
+              className="pl-9"
+            />
+          </div>
+        </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-56">
           <label htmlFor="fleet-status" className="text-sm font-medium text-foreground">
             Status
@@ -171,7 +325,7 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
 
       {query.isError ? (
         <Alert variant="destructive">
-          <WarningCircleIcon aria-hidden="true" weight="duotone" />
+          <WarningCircleIcon aria-hidden="true" />
           <AlertTitle>Your flights could not be loaded</AlertTitle>
           <AlertDescription>
             {query.error instanceof Error ? query.error.message : 'Please refresh and try again.'}
@@ -192,132 +346,20 @@ export function FleetManager({ airline, initialFlights, initialStatus }: FleetMa
                 }
                 actionLabel="Create a flight"
                 onAction={() => setCreateOpen(true)}
-                icon={<AirplaneTiltIcon aria-hidden="true" weight="duotone" className="size-8" />}
+                icon={<AirplaneTiltIcon aria-hidden="true" className="size-8" />}
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table className="min-w-[48rem]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Flight</TableHead>
-                    <TableHead>Route &amp; local times</TableHead>
-                    <TableHead className="hidden md:table-cell">Duration</TableHead>
-                    <TableHead className="hidden lg:table-cell">Cabins</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((flight) => {
-                    const editable = flight.status === 'scheduled';
-                    return (
-                      <TableRow key={flight.id}>
-                        <TableCell className="align-top">
-                          <div className="flex flex-col gap-1">
-                            <span className="font-mono text-sm font-semibold text-foreground">
-                              {flight.flightNumber}
-                            </span>
-                            <BookingStatusBadge status={flight.status} />
-                          </div>
-                        </TableCell>
-                        <TableCell className="align-top">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
-                              {flight.departureAirportId} → {flight.arrivalAirportId}
-                            </span>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              {formatInTimeZone(flight.departureUtc, flight.departureTimeZone, 'date')}{' '}
-                              {formatInTimeZone(flight.departureUtc, flight.departureTimeZone, 'time')}{' '}
-                              {formatInTimeZone(
-                                flight.departureUtc,
-                                flight.departureTimeZone,
-                                'shortTimeZone',
-                              )}
-                            </span>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                              →{' '}
-                              {formatInTimeZone(flight.arrivalUtc, flight.arrivalTimeZone, 'date')}{' '}
-                              {formatInTimeZone(flight.arrivalUtc, flight.arrivalTimeZone, 'time')}{' '}
-                              {formatInTimeZone(
-                                flight.arrivalUtc,
-                                flight.arrivalTimeZone,
-                                'shortTimeZone',
-                              )}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="hidden align-top tabular-nums md:table-cell">
-                          {formatDuration(flight.durationMin)}
-                        </TableCell>
-                        <TableCell className="hidden align-top lg:table-cell">
-                          {flight.cabins.length === 0 ? (
-                            <span className="text-xs text-status-pending">No cabins</span>
-                          ) : (
-                            <span className="flex flex-wrap gap-1">
-                              {flight.cabins.map((cabin) => (
-                                <span
-                                  key={cabin.id}
-                                  className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-subtle/60 px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground"
-                                >
-                                  {CABIN_SHORT[cabin.cabinClass]} · {cabin.capacity}
-                                </span>
-                              ))}
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="align-top">
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="min-h-11 min-w-11 gap-1"
-                              disabled={!editable}
-                              onClick={() => setEditingId(flight.id)}
-                            >
-                              <PencilSimpleIcon aria-hidden="true" className="size-3.5" />
-                              Edit
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="min-h-11 min-w-11 gap-1"
-                              disabled={!editable}
-                              title={
-                                editable
-                                  ? undefined
-                                  : 'Only Scheduled flights can change cabins.'
-                              }
-                              onClick={() => setCabinsId(flight.id)}
-                            >
-                              <SeatIcon aria-hidden="true" className="size-3.5" />
-                              Cabins
-                            </Button>
-                            <Button asChild size="sm" variant="ghost" className="min-h-11 min-w-11">
-                              <Link href={`/moderator/airline/flights/${flight.id}/bookings`}>
-                                Bookings
-                              </Link>
-                            </Button>
-                            {editable ? (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                className="min-h-11 min-w-11 gap-1 text-status-danger hover:text-status-danger"
-                                onClick={() => setCancelId(flight.id)}
-                              >
-                                <XCircleIcon aria-hidden="true" className="size-3.5" />
-                                Cancel
-                              </Button>
-                            ) : null}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+            <div className="overflow-x-auto p-4">
+              <KiboDataTable
+                columns={columns}
+                data={filteredRows}
+                emptyTitle="No flights match your search"
+                emptyDescription="Try a different flight number, route or airport."
+                enableColumnVisibility
+                exportCsv={{ filename: 'airline-fleet.csv' }}
+                sortable={false}
+              />
             </div>
           )}
         </CardContent>

@@ -2,13 +2,14 @@
 
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
+import { m, useReducedMotion } from 'motion/react';
 import {
-  AirplaneTiltIcon,
-  ArrowRightIcon,
-  ArrowsLeftRightIcon,
-  BuildingsIcon,
-} from '@phosphor-icons/react';
+  ArrowRight as ArrowRightIcon,
+  ArrowLeftRight as ArrowsLeftRightIcon,
+} from 'lucide-react';
 import { CompassIcon as SnapCompassIcon } from '@/components/icons/compass-icon';
+import { HotelIcon } from '@/components/icons/hotel-icon';
+import { PlaneIcon } from '@/components/icons/plane-icon';
 import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
@@ -66,6 +67,7 @@ export function QuickSearchBar({
   defaultCheckOut?: string;
 }) {
   const router = useRouter();
+  const shouldReduceMotion = useReducedMotion();
   const [isPending, startTransition] = React.useTransition();
   const [activeTab, setActiveTab] = React.useState<SearchTab>('flights');
   const [swapTurns, setSwapTurns] = React.useState(0);
@@ -92,6 +94,16 @@ export function QuickSearchBar({
 
   const [itineraryQuery, setItineraryQuery] = React.useState('');
   const [itineraryCountry, setItineraryCountry] = React.useState('');
+  const {
+    ref: planeRef,
+    start: flyPlane,
+    triggerProps: planeTriggerProps,
+  } = useIconTrigger();
+  const {
+    ref: hotelRef,
+    start: pulseHotel,
+    triggerProps: hotelTriggerProps,
+  } = useIconTrigger();
   const {
     ref: compassRef,
     start: spinCompass,
@@ -176,14 +188,15 @@ export function QuickSearchBar({
     id: SearchTab;
     label: string;
     shortLabel: string;
-    Icon?: typeof AirplaneTiltIcon;
+    triggerProps: ReturnType<typeof useIconTrigger>['triggerProps'];
   }> = [
-    { id: 'flights', label: 'Flights', shortLabel: 'Flights', Icon: AirplaneTiltIcon },
-    { id: 'hotels', label: 'Hotels', shortLabel: 'Hotels', Icon: BuildingsIcon },
+    { id: 'flights', label: 'Flights', shortLabel: 'Flights', triggerProps: planeTriggerProps },
+    { id: 'hotels', label: 'Hotels', shortLabel: 'Hotels', triggerProps: hotelTriggerProps },
     {
       id: 'itineraries',
       label: 'Public Itineraries',
       shortLabel: 'Itineraries',
+      triggerProps: compassTriggerProps,
     },
   ];
 
@@ -194,7 +207,11 @@ export function QuickSearchBar({
         onValueChange={(v) => {
           const next = v as SearchTab;
           setActiveTab(next);
-          if (next === 'itineraries') {
+          if (next === 'flights') {
+            flyPlane();
+          } else if (next === 'hotels') {
+            pulseHotel();
+          } else {
             spinCompass();
           }
         }}
@@ -204,38 +221,55 @@ export function QuickSearchBar({
             aria-label="What to search"
             className="isolate grid h-auto w-full grid-cols-3 items-center gap-1 rounded-none border-0 bg-transparent p-0 text-muted-foreground sm:flex sm:w-auto sm:justify-start"
           >
-            {tabs.map(({ id, label, shortLabel, Icon }) => {
-              const isSelected = activeTab === id;
-              return (
-                <TabsTrigger
-                  key={id}
-                  value={id}
-                  aria-label={label}
-                  className="relative z-0 w-full justify-center gap-1 rounded-none border-0 bg-transparent px-1.5 py-3.5 text-xs font-medium text-muted-foreground shadow-none after:pointer-events-none after:absolute after:-bottom-px after:left-1.5 after:right-1.5 after:h-0 after:border-t-2 after:border-dashed after:border-transparent after:content-[''] before:pointer-events-none before:absolute before:-bottom-1 before:right-1 before:size-2 before:rounded-full before:bg-route before:opacity-0 before:content-[''] hover:bg-transparent hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:after:border-route data-[state=active]:before:opacity-100 sm:w-auto sm:justify-start sm:gap-2 sm:px-3.5 sm:py-4 sm:text-sm"
-                  {...(id === 'itineraries' ? compassTriggerProps : undefined)}
-                >
-                  {id === 'itineraries' ? (
-                    <SnapCompassIcon
-                      ref={compassRef}
-                      trigger="manual"
-                      size={16}
-                      strokeWidth={1.65}
-                      filled={isSelected ? 'light' : false}
-                      aria-hidden="true"
-                      className="hidden size-3.5 min-[360px]:inline-block sm:size-4"
-                    />
-                  ) : Icon ? (
-                    <Icon
-                      aria-hidden="true"
-                      weight={isSelected ? 'duotone' : 'regular'}
-                      className="hidden size-3.5 min-[360px]:inline-block sm:size-4"
-                    />
-                  ) : null}
-                  <span className="sm:hidden">{shortLabel}</span>
-                  <span className="hidden sm:inline">{label}</span>
-                </TabsTrigger>
-              );
-            })}
+            {tabs.map(({ id, label, shortLabel, triggerProps }) => (
+              <TabsTrigger
+                key={id}
+                value={id}
+                aria-label={label}
+                className="relative z-0 w-full justify-center gap-1 rounded-none border-0 bg-transparent px-1.5 py-3.5 text-xs font-medium text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-none sm:w-auto sm:justify-start sm:gap-2 sm:px-3.5 sm:py-4 sm:text-sm"
+                {...triggerProps}
+              >
+                {id === activeTab && (
+                  <m.span
+                    layoutId="quick-search-tab-indicator"
+                    aria-hidden="true"
+                    transition={
+                      shouldReduceMotion
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 420, damping: 32 }
+                    }
+                    className="pointer-events-none absolute inset-0"
+                  >
+                    <span className="absolute -bottom-px left-1.5 right-1.5 h-0 border-t-2 border-dashed border-route" />
+                    <span className="absolute -bottom-1 right-1 size-2 rounded-full bg-route" />
+                  </m.span>
+                )}
+                {id === 'flights' ? (
+                  <PlaneIcon
+                    ref={planeRef}
+                    size={16}
+                    aria-hidden="true"
+                    className="hidden size-3.5 min-[360px]:inline-block sm:size-4"
+                  />
+                ) : id === 'hotels' ? (
+                  <HotelIcon
+                    ref={hotelRef}
+                    size={16}
+                    aria-hidden="true"
+                    className="hidden size-3.5 min-[360px]:inline-block sm:size-4"
+                  />
+                ) : (
+                  <SnapCompassIcon
+                    ref={compassRef}
+                    size={16}
+                    aria-hidden="true"
+                    className="hidden size-3.5 min-[360px]:inline-block sm:size-4"
+                  />
+                )}
+                <span className="sm:hidden">{shortLabel}</span>
+                <span className="hidden sm:inline">{label}</span>
+              </TabsTrigger>
+            ))}
           </TabsList>
         </div>
 
@@ -319,7 +353,7 @@ export function QuickSearchBar({
               variant="accent"
               size="lg"
               disabled={isPending}
-              className="h-12 w-full shrink-0 xl:h-14 xl:w-auto"
+              className="h-12 w-full shrink-0 xl:h-14 xl:w-auto xl:self-center"
             >
               {isPending ? 'Searching…' : 'Search flights'}
               <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
@@ -384,7 +418,7 @@ export function QuickSearchBar({
                 variant="accent"
                 size="lg"
                 disabled={isPending}
-                className="h-12 w-full shrink-0 xl:h-14 xl:w-auto"
+                className="h-12 w-full shrink-0 xl:h-14 xl:w-auto xl:self-center"
               >
                 {isPending ? 'Searching…' : 'Find stays'}
                 <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />
@@ -429,7 +463,7 @@ export function QuickSearchBar({
               variant="accent"
               size="lg"
               disabled={isPending}
-              className="h-12 w-full shrink-0 xl:h-14 xl:w-auto"
+              className="h-12 w-full shrink-0 xl:h-14 xl:w-auto xl:self-center"
             >
               {isPending ? 'Exploring…' : 'Explore'}
               <ArrowRightIcon aria-hidden="true" data-icon="inline-end" />

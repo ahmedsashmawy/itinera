@@ -6,7 +6,7 @@ import { useFieldArray, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { Plus as PlusIcon, Trash2 as TrashIcon } from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 import { applyApiErrors } from '@/lib/forms/apply-api-errors';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';

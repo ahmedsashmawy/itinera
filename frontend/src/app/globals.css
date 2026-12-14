@@ -36,6 +36,9 @@
   --hero-muted: #bfdbfe;
   --route: #ea580c;
   --route-on-hero: #fb923c;
+  /* Backdrop of the generated hero artwork: keeps its contained image seamless. */
+  --hero-art-bg: #0d2144;
+  --nav-art-bg: #142769;
   --brand-ink: #1e3a8a;
   --brand-route: #ea580c;
 
@@ -93,6 +96,8 @@
   --hero-muted: #bfdbfe;
   --route: #fb923c;
   --route-on-hero: #fb923c;
+  --hero-art-bg: #0d2144;
+  --nav-art-bg: #142769;
   --brand-ink: #f8fafc;
   --brand-route: #fb923c;
 
@@ -137,6 +142,8 @@
   --color-hero-muted: var(--hero-muted);
   --color-route: var(--route);
   --color-route-on-hero: var(--route-on-hero);
+  --color-hero-art-bg: var(--hero-art-bg);
+  --color-nav-art-bg: var(--nav-art-bg);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
@@ -286,25 +293,67 @@
   }
 }
 
+/* Popover travel is side-aware: Radix sets data-side on the animated content,
+   so the pop always moves away from its trigger. Defaults match the bottom
+   side for elements without a data-side attribute. */
+[data-side='top'] {
+  --pop-x: 0px;
+  --pop-y: 3px;
+}
+[data-side='bottom'] {
+  --pop-x: 0px;
+  --pop-y: -3px;
+}
+[data-side='left'] {
+  --pop-x: 3px;
+  --pop-y: 0px;
+}
+[data-side='right'] {
+  --pop-x: -3px;
+  --pop-y: 0px;
+}
+
 @keyframes itinera-pop-in {
   from {
     opacity: 0;
-    transform: scale(0.96) translateY(-3px);
+    transform: scale(0.96) translate(var(--pop-x, 0px), var(--pop-y, -3px));
   }
   to {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: scale(1) translate(0, 0);
   }
 }
 
 @keyframes itinera-pop-out {
   from {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    transform: scale(1) translate(0, 0);
   }
   to {
     opacity: 0;
-    transform: scale(0.96) translateY(-3px);
+    transform: scale(0.96) translate(var(--pop-x, 0px), var(--pop-y, -3px));
+  }
+}
+
+@keyframes itinera-accordion-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes itinera-accordion-up {
+  from {
+    height: var(--radix-accordion-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
   }
 }
 
@@ -534,6 +583,10 @@
   .itinera-hub-pulse {
     animation: none !important;
     transform: none !important;
+  }
+  /* Accordion content opens/closes instantly; no height/opacity keyframes. */
+  .itinera-accordion-content {
+    animation: none !important;
   }
   /* Cards keep their hover feedback via border/shadow, but never move. */
   .hover-lift,

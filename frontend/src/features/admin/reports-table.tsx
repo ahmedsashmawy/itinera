@@ -4,7 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
-import { EyeSlashIcon, TrashIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { EyeOff as EyeSlashIcon, Trash2 as TrashIcon, CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';

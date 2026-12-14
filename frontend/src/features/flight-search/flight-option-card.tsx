@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircleIcon } from '@phosphor-icons/react';
+import { CircleCheck as CheckCircleIcon } from 'lucide-react';
 import Link from 'next/link';
 import { formatMoney, PLATFORM_CURRENCY } from '@/lib/format/money';
 import { cn } from '@/lib/utils';
@@ -62,7 +62,7 @@ export function FlightOptionCard({
           </Badge>
           {selected && (
             <Badge className="gap-1">
-              <CheckCircleIcon aria-hidden="true" weight="fill" className="size-3" />
+              <CheckCircleIcon aria-hidden="true" fill="currentColor" className="size-3" />
               Selected
             </Badge>
           )}

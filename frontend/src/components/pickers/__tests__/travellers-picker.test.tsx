@@ -139,7 +139,7 @@ describe('TravellersPicker', () => {
       />,
     );
 
-    expect(screen.getByText('4 travellers')).toBeInTheDocument();
+    expect(screen.getByText('4 travelers')).toBeInTheDocument();
     expect(screen.getByText('Business · 2 adults, 1 child, 1 infant')).toBeInTheDocument();
   });
 });

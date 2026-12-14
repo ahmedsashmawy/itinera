@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
-import { PowerIcon, WarningCircleIcon } from '@phosphor-icons/react';
+import { Power as PowerIcon, CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';
@@ -214,7 +214,7 @@ export function ProvidersTable({ rows, meta }: ProvidersTableProps) {
           target?.action === 'deactivate' ? (
             <span className="flex flex-col gap-2">
               <span>
-                Listings are hidden and open payment holds are released. Confirmed bookings stay
+                This hides the listings and releases open payment holds. Confirmed bookings stay
                 valid. Affected travelers and the bound moderator are notified.
               </span>
               <span className="inline-flex items-center gap-1.5 text-status-danger">

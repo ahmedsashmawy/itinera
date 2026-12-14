@@ -6,7 +6,7 @@ Full-stack travel platform for Software Project I (Winter 2026): **NestJS 11 + M
 |---|---|
 | Team | 8 members (`P1`–`P8`), Sayed (`P1`) leads |
 | M1 — backend | Completed (`104` mandatory = `169` pts, `11` bonus = `21` pts, `120` OpenAPI paths) |
-| M2 — frontend | Deadline Friday **11/12/2026** (`46` App Router routes across `P1`–`P8`, Vercel + Render deploy) |
+| M2 — frontend | Deadline Friday **11/12/2026** (`50` App Router routes across `P1`–`P8`, Vercel + Render deploy) |
 
 **State:**
 - **Backend (`backend/`):** All 104 mandatory + 11 bonus requirements implemented and verified (lint, build, 38 unit suites / 333 tests, 35 E2E suites / 468 tests), MongoDB `media_blobs` upload fallback, `GET /api/health`, Render Blueprint (`render.yaml`), and exported OpenAPI contract ([`docs/api/openapi.json`](docs/api/openapi.json)).
@@ -40,10 +40,12 @@ cp .env.example backend/.env       # PowerShell: Copy-Item .env.example backend/
 cd backend
 npm install
 npm run seed                       # idempotent reference data + admin + demo catalog
+npm run seed:eval -- --date 2026-12-14   # seed the date-driven evaluation dataset (PLATFORM_CURRENCY=EGP)
+npm run seed:reset -- --date 2026-12-14  # reset and re-apply that evaluation dataset
 npm run start:dev                  # API at http://localhost:3000/api, Swagger at /api/docs
 ```
 
-All 27 backend environment variables live in [`.env.example`](.env.example). Notice `CORS_ORIGIN=http://localhost:3001,http://localhost:3000` allows both Swagger and the local Next.js origin.
+All 27 backend environment variables live in [`.env.example`](.env.example). Notice `CORS_ORIGIN=http://localhost:3001,http://localhost:3000` allows both Swagger and the local Next.js origin. For evaluation runs, `npm run seed:eval -- --date 2026-12-14` seeds the dated evaluation dataset (`PLATFORM_CURRENCY=EGP`); `npm run seed:reset -- --date 2026-12-14` resets and re-applies it.
 
 ### 2. Start the Frontend (`http://localhost:3001`)
 
@@ -93,7 +95,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/open-m2-issues.ps1 -
 |---|---|
 | Mon **07/12 22:00** | **Gate A** — `frontend/` scaffold, `DESIGN.md`, `ui/` + Kibo UI, proxy & cookie helpers, auth/profile, shared UX & checkout components |
 | Tue **08/12 18:00** | **Gate B** — Playwright vertical slice green on `develop` |
-| Thu **10/12 12:00** | Mandatory cut-off across all 46 routes (then §5 cut ladder if behind) |
+| Thu **10/12 12:00** | Mandatory cut-off across all 50 routes (then §5 cut ladder if behind) |
 | Thu **10/12 18:00** | Bonus cut-off (unlocked per lane after mandatory Playwright passes) |
 | Thu **10/12 22:00** | Release candidate (`v2.0-rc`) + Render + Vercel live rehearsal |
 | Fri **11/12** | Fixes only, `develop -> main` merge commit, final submission |
@@ -117,7 +119,7 @@ backend/              NestJS 11 + Mongoose 8 API, seed data/images, unit + E2E s
 frontend/             Next.js 16 App Router (Meridian UI), OpenAPI types, Vite/Vitest
 docs/
   api/                endpoints.csv and exported openapi.json (120 paths)
-  frontend/           routes.csv (46 M2 App Router routes)
+  frontend/           routes.csv (50 M2 App Router routes)
   plan-m2/            M2 per-member lane specs (P1..P8 + README)
   plan/               M1 per-member lane specs (P1..P8 + README)
   adr/                Architecture Decision Records 0001..0009

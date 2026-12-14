@@ -1,15 +1,16 @@
 import Link from 'next/link';
 import {
-  ArrowRightIcon,
-  BuildingsIcon,
-  FlagIcon,
-  ListIcon,
-  TicketIcon,
-  UsersIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  ArrowRight as ArrowRightIcon,
+  Building2 as BuildingsIcon,
+  Flag as FlagIcon,
+  List as ListIcon,
+  Ticket as TicketIcon,
+  Users as UsersIcon,
+} from 'lucide-react';
 import { serverApiFetch } from '@/lib/api/server';
 import { requireAdmin } from '@/features/admin/server-auth';
 import { AdminAnalytics, type AnalyticsView } from '@/features/admin/admin-analytics';
+import { AnimatedNumber } from '@/components/shared/motion-primitives';
 import { buildQuery, firstParam } from '@/features/admin/query';
 import type { PagedRows } from '@/features/admin/types';
 
@@ -101,7 +102,7 @@ export default async function AdminOverviewPage({
       <div className="flex flex-col gap-1.5">
         <h2 className="font-display text-xl font-semibold text-foreground">Workspace overview</h2>
         <p className="text-sm text-muted-foreground">
-          Choose an area to continue. Counts refresh on every visit.
+          Live counts for accounts, reports, bookings and audit entries.
         </p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -115,7 +116,7 @@ export default async function AdminOverviewPage({
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="flex size-10 items-center justify-center rounded-lg bg-surface-subtle text-primary">
-                  <Icon aria-hidden="true" weight="duotone" className="size-5" />
+                  <Icon aria-hidden="true" className="size-5" />
                 </span>
                 <ArrowRightIcon
                   aria-hidden="true"
@@ -127,7 +128,14 @@ export default async function AdminOverviewPage({
                 <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
               </div>
               <p className="text-xs font-medium text-primary tabular-nums">
-                {value === null ? 'Count unavailable' : `${value} ${noun}${value === 1 ? '' : 's'}`}
+                {value === null ? (
+                  'Count unavailable'
+                ) : (
+                  <>
+                    <AnimatedNumber value={value} /> {noun}
+                    {value === 1 ? '' : 's'}
+                  </>
+                )}
               </p>
             </Link>
           );
@@ -150,7 +158,7 @@ export default async function AdminOverviewPage({
       />
       <div className="flex items-center gap-2 rounded-xl border border-border bg-surface-subtle/60 px-4 py-3 text-sm text-muted-foreground">
         <BuildingsIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
-        Provider creation dialogs are enabled as their moderator lanes merge.
+        Provider creation is available from this page once a moderator is assigned.
       </div>
     </section>
   );

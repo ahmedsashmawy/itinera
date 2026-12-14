@@ -1,26 +1,30 @@
 'use client';
 
 import * as React from 'react';
+import { useReducedMotion } from 'motion/react';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
-  ArrowRightIcon,
-  BedIcon,
-  CalendarBlankIcon,
-  CheckCircleIcon,
-  ClockCountdownIcon,
-  ProhibitIcon,
-  ReceiptIcon,
-  UsersIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react';
+  ArrowRight as ArrowRightIcon,
+  Bed as BedIcon,
+  Calendar as CalendarBlankIcon,
+  Timer as ClockCountdownIcon,
+  Ban as ProhibitIcon,
+  ReceiptText as ReceiptIcon,
+  Users as UsersIcon,
+  CircleAlert as WarningCircleIcon,
+} from 'lucide-react';
+import { CircleCheckIcon } from '@/components/icons/circle-check-icon';
+import type { AnimatedIconHandle } from '@/components/icons/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { BookingQrCode } from '@/components/shared/booking-qr-code';
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { CopyButton } from '@/components/shared/copy-button';
 import { AnimatedCountdown, AnimatedMoney } from '@/components/shared/motion-primitives';
+import { PrintButton } from '@/components/shared/print-button';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { formatInTimeZone } from '@/lib/format/dates';
@@ -73,6 +77,7 @@ export interface HotelBookingDetailProps {
 export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) {
   const queryClient = useQueryClient();
   const bookingId = initialBooking.id;
+  const voucherRef = React.useRef<HTMLDivElement>(null);
 
   const bookingQuery = useQuery({
     queryKey: hotelBookingQueryKey(bookingId),
@@ -92,35 +97,50 @@ export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) 
   const hotelName = booking.hotel.name ?? 'Your hotel';
 
   return (
-    <div className="flex flex-col gap-6">
+    <div ref={voucherRef} className="flex flex-col gap-6">
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground text-balance">{hotelName}</h1>
           <BookingStatusBadge status={booking.status} />
         </div>
         {booking.reference ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm text-muted-foreground">
-              Booking reference{' '}
-              <span className="font-mono text-base font-semibold text-foreground tabular-nums">{booking.reference}</span>
-            </span>
-            <CopyButton
-              value={booking.reference}
-              size="sm"
-              ariaLabel={`Copy booking reference ${booking.reference}`}
-              successMessage="Booking reference copied."
-            />
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm text-muted-foreground">
+                Booking reference{' '}
+                <span className="font-mono text-base font-semibold text-foreground tabular-nums">{booking.reference}</span>
+              </span>
+              <CopyButton
+                value={booking.reference}
+                size="sm"
+                ariaLabel={`Copy booking reference ${booking.reference}`}
+                successMessage="Booking reference copied."
+              />
+            </div>
+            {booking.status === 'confirmed' ? (
+              <BookingQrCode value={booking.reference} reference={booking.reference} size={96} />
+            ) : null}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">A booking reference is issued once payment succeeds.</p>
+          <p className="text-sm text-muted-foreground">A booking reference is issued after payment.</p>
         )}
-        <Link
-          href={`/hotels/${encodeURIComponent(booking.hotel.id)}`}
-          className="inline-flex items-center gap-1 self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          View hotel
-          <ArrowRightIcon aria-hidden="true" className="size-4" />
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href={`/hotels/${encodeURIComponent(booking.hotel.id)}`}
+            className="inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            View hotel
+            <ArrowRightIcon aria-hidden="true" className="size-4" />
+          </Link>
+          {booking.status === 'confirmed' ? (
+            <PrintButton
+              contentRef={voucherRef}
+              documentTitle={`Stay voucher ${booking.reference ?? booking.id}`}
+              label="Print stay voucher"
+              className="print:hidden"
+            />
+          ) : null}
+        </div>
       </header>
 
       <StatusBanner booking={booking} secondsLeft={secondsLeft} />
@@ -191,7 +211,9 @@ export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) 
           </section>
 
           {canReview(booking.status) && (
-            <StayReviewPanel bookingId={booking.id} hotelId={booking.hotel.id} hotelName={hotelName} />
+            <div className="print:hidden">
+              <StayReviewPanel bookingId={booking.id} hotelId={booking.hotel.id} hotelName={hotelName} />
+            </div>
           )}
         </div>
 
@@ -216,14 +238,16 @@ export function HotelBookingDetail({ initialBooking }: HotelBookingDetailProps) 
           </section>
 
           {booking.status === 'confirmed' && (
-            <CancelReservation
-              booking={booking}
-              onCancelled={(result) => {
-                queryClient.setQueryData(hotelBookingQueryKey(bookingId), result.booking);
-                void queryClient.invalidateQueries({ queryKey: ['hotel-bookings'] });
-              }}
-              onStale={() => void bookingQuery.refetch()}
-            />
+            <div className="print:hidden">
+              <CancelReservation
+                booking={booking}
+                onCancelled={(result) => {
+                  queryClient.setQueryData(hotelBookingQueryKey(bookingId), result.booking);
+                  void queryClient.invalidateQueries({ queryKey: ['hotel-bookings'] });
+                }}
+                onStale={() => void bookingQuery.refetch()}
+              />
+            </div>
           )}
         </aside>
       </div>
@@ -250,6 +274,14 @@ function StayDate({ label, date, time, verb }: { label: string; date: string; ti
 }
 
 function StatusBanner({ booking, secondsLeft }: { booking: HotelBookingDetailData; secondsLeft: number | null }) {
+  const confirmedIconRef = React.useRef<AnimatedIconHandle>(null);
+  const shouldReduceMotion = useReducedMotion();
+
+  React.useEffect(() => {
+    if (shouldReduceMotion) return;
+    confirmedIconRef.current?.startAnimation();
+  }, [shouldReduceMotion]);
+
   if (booking.status === 'pending_payment') {
     const lapsed = secondsLeft === 0;
     return (
@@ -287,8 +319,13 @@ function StatusBanner({ booking, secondsLeft }: { booking: HotelBookingDetailDat
   }
   if (booking.status === 'confirmed') {
     return (
-      <Alert role="status">
-        <CheckCircleIcon aria-hidden="true" />
+      <Alert variant="success" role="status" className="animate-itinera-in">
+        <CircleCheckIcon
+          ref={confirmedIconRef}
+          size={16}
+          aria-hidden="true"
+          className="size-4"
+        />
         <AlertTitle>Your stay is confirmed</AlertTitle>
         <AlertDescription>
           All {plural(booking.rooms.length, 'room is', 'rooms are')} reserved for you. Show the booking reference at check-in.

@@ -2,7 +2,11 @@
 
 import * as React from 'react';
 import { Command } from 'cmdk';
-import { CaretUpDownIcon, CheckIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
+import {
+  ChevronsUpDown as CaretUpDownIcon,
+  Check as CheckIcon,
+  Search as MagnifyingGlassIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -141,7 +145,7 @@ export const KiboCombobox = React.memo(function KiboCombobox({
                     <div className="flex min-w-0 items-center gap-2">
                       <CheckIcon
                         aria-hidden="true"
-                        weight="bold"
+
                         className={cn('size-4 shrink-0 text-primary', isSelected ? 'opacity-100' : 'opacity-0')}
                       />
                       <span className="truncate">{opt.label}</span>

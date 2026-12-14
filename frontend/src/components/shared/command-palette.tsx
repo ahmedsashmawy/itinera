@@ -4,21 +4,31 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { Command } from 'cmdk';
 import {
-  AirplaneTiltIcon,
-  BellIcon,
-  BookOpenIcon,
-  BriefcaseIcon,
-  BuildingsIcon,
-  ClockIcon,
-  CompassIcon,
-  HeartIcon,
-  MagnifyingGlassIcon,
-  MonitorIcon,
-  MoonIcon,
-  QuestionIcon,
-  SunIcon,
-  UserIcon,
-} from '@phosphor-icons/react';
+  Plane as AirplaneTiltIcon,
+  BedDouble as BedIcon,
+  Bell as BellIcon,
+  BookOpen as BookOpenIcon,
+  Briefcase as BriefcaseIcon,
+  Building2 as BuildingsIcon,
+  CalendarCheck as CalendarCheckIcon,
+  CalendarDays as CalendarDaysIcon,
+  Clock as ClockIcon,
+  Compass as CompassIcon,
+  Flag as FlagIcon,
+  Heart as HeartIcon,
+  Hotel as HotelIcon,
+  LayoutDashboard as LayoutDashboardIcon,
+  Search as MagnifyingGlassIcon,
+  Monitor as MonitorIcon,
+  Moon as MoonIcon,
+  PlaneTakeoff as PlaneTakeoffIcon,
+  CircleHelp as QuestionIcon,
+  ScrollText as ScrollTextIcon,
+  Sun as SunIcon,
+  User as UserIcon,
+  UserPlus as UserPlusIcon,
+  Users as UsersIcon,
+} from 'lucide-react';
 import { SearchIcon } from '@/components/icons/search-icon';
 import { useIconTrigger } from '@/components/icons/use-icon-trigger';
 import { Button } from '@/components/ui/button';
@@ -44,7 +54,29 @@ const WORKSPACE_ITEMS = [
   { href: '/blog/mine', label: 'My Stories', keywords: 'drafts posts', Icon: BookOpenIcon },
   { href: '/favourites', label: 'Favourites', keywords: 'saved wishlist', Icon: HeartIcon },
   { href: '/notifications', label: 'Notifications', keywords: 'alerts updates', Icon: BellIcon },
-  { href: '/profile', label: 'Profile & Currency', keywords: 'account settings currency', Icon: UserIcon },
+  { href: '/profile', label: 'Profile and currency', keywords: 'account settings currency', Icon: UserIcon },
+] as const;
+
+const ADMIN_ITEMS = [
+  { href: '/admin', label: 'Admin overview', keywords: 'console dashboard', Icon: LayoutDashboardIcon },
+  { href: '/admin/accounts', label: 'Accounts', keywords: 'users members roles', Icon: UsersIcon },
+  { href: '/admin/providers', label: 'Providers', keywords: 'airline hotel partners', Icon: BuildingsIcon },
+  { href: '/admin/bookings', label: 'All bookings', keywords: 'reservations tickets', Icon: BriefcaseIcon },
+  { href: '/admin/reports', label: 'Moderation reports', keywords: 'flags abuse review', Icon: FlagIcon },
+  { href: '/admin/audit-logs', label: 'Audit logs', keywords: 'activity history trail', Icon: ScrollTextIcon },
+  { href: '/admin/moderators', label: 'Create moderator', keywords: 'invite staff role', Icon: UserPlusIcon },
+] as const;
+
+const AIRLINE_MODERATOR_ITEMS = [
+  { href: '/moderator/airline', label: 'Airline desk', keywords: 'overview dashboard', Icon: AirplaneTiltIcon },
+  { href: '/moderator/airline/flights', label: 'Fleet & flights', keywords: 'schedule aircraft routes', Icon: PlaneTakeoffIcon },
+] as const;
+
+const HOTEL_MODERATOR_ITEMS = [
+  { href: '/moderator/hotel', label: 'Hotel desk', keywords: 'overview dashboard', Icon: HotelIcon },
+  { href: '/moderator/hotel/rooms', label: 'Rooms', keywords: 'inventory accommodation', Icon: BedIcon },
+  { href: '/moderator/hotel/availability', label: 'Room availability', keywords: 'calendar inventory open', Icon: CalendarDaysIcon },
+  { href: '/moderator/hotel/reservations', label: 'Reservations', keywords: 'bookings guests stays', Icon: CalendarCheckIcon },
 ] as const;
 
 const THEME_ITEMS: Array<{ mode: ThemeMode; label: string; Icon: typeof SunIcon }> = [
@@ -82,9 +114,15 @@ export function CommandPalette() {
   );
   const { ref: searchRef, triggerProps: searchTriggerProps } = useIconTrigger();
 
+  // Roles are `user | moderator | admin`; moderators are split by providerType
+  // rather than by a dedicated `airline_moderator` / `hotel_moderator` role.
+  const isAdmin = user?.role === 'admin';
+  const isAirlineModerator = user?.role === 'moderator' && user?.providerType === 'airline';
+  const isHotelModerator = user?.role === 'moderator' && user?.providerType === 'hotel';
+
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      if (!event.repeat && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setOpen((prev) => !prev);
       }
@@ -117,15 +155,13 @@ export function CommandPalette() {
         size="sm"
         onClick={() => setOpen(true)}
         aria-keyshortcuts="Control+K Meta+K"
-        aria-label="Search — open command palette"
-        className="inline-flex size-11 items-center justify-center gap-2 px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground sm:size-10 sm:px-3"
+        aria-label="Search: open command palette"
+        className="inline-flex h-11 min-w-11 items-center justify-center gap-2 px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground sm:h-10 sm:min-w-10 sm:px-3"
         {...searchTriggerProps}
       >
         <SearchIcon
           ref={searchRef}
-          trigger="manual"
           size={16}
-          strokeWidth={1.65}
           aria-hidden="true"
           className="size-4 shrink-0"
         />
@@ -147,6 +183,7 @@ export function CommandPalette() {
             event.preventDefault();
             triggerRef.current?.focus();
           }}
+          overlayClassName="backdrop-blur-none"
           className="overflow-hidden p-0 sm:max-w-lg [&>button]:hidden"
         >
           <DialogTitle className="sr-only">Command palette</DialogTitle>
@@ -164,7 +201,7 @@ export function CommandPalette() {
               />
             </div>
 
-            <Command.List className="max-h-80 overflow-y-auto p-2">
+            <Command.List className="max-h-80 overscroll-contain overflow-y-auto p-2 [scroll-behavior:auto]">
               <Command.Empty className="py-8 text-center text-sm text-muted-foreground">
                 No matching destinations or commands.
               </Command.Empty>
@@ -202,6 +239,54 @@ export function CommandPalette() {
               {user ? (
                 <Command.Group heading="Workspace" className={COMMAND_GROUP_HEADING_CLASS}>
                   {WORKSPACE_ITEMS.map(({ href, label, keywords, Icon }) => (
+                    <Command.Item
+                      key={href}
+                      value={`${label} ${keywords}`}
+                      onSelect={() => navigate(href)}
+                      className={COMMAND_ITEM_CLASS}
+                    >
+                      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                      <span>{label}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              ) : null}
+
+              {isAdmin ? (
+                <Command.Group heading="Admin workspace" className={COMMAND_GROUP_HEADING_CLASS}>
+                  {ADMIN_ITEMS.map(({ href, label, keywords, Icon }) => (
+                    <Command.Item
+                      key={href}
+                      value={`${label} ${keywords}`}
+                      onSelect={() => navigate(href)}
+                      className={COMMAND_ITEM_CLASS}
+                    >
+                      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                      <span>{label}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              ) : null}
+
+              {isAirlineModerator ? (
+                <Command.Group heading="Airline workspace" className={COMMAND_GROUP_HEADING_CLASS}>
+                  {AIRLINE_MODERATOR_ITEMS.map(({ href, label, keywords, Icon }) => (
+                    <Command.Item
+                      key={href}
+                      value={`${label} ${keywords}`}
+                      onSelect={() => navigate(href)}
+                      className={COMMAND_ITEM_CLASS}
+                    >
+                      <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                      <span>{label}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              ) : null}
+
+              {isHotelModerator ? (
+                <Command.Group heading="Hotel workspace" className={COMMAND_GROUP_HEADING_CLASS}>
+                  {HOTEL_MODERATOR_ITEMS.map(({ href, label, keywords, Icon }) => (
                     <Command.Item
                       key={href}
                       value={`${label} ${keywords}`}

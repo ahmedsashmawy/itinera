@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import {
-  AirplaneTiltIcon,
-  ArrowRightIcon,
-  CalendarDotsIcon,
-  UsersThreeIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  Plane as AirplaneTiltIcon,
+  ArrowRight as ArrowRightIcon,
+  CalendarDays as CalendarDotsIcon,
+  UsersRound as UsersThreeIcon,
+} from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
@@ -113,8 +113,8 @@ function FlightBookingRowCard({ row }: { row: FlightBookingRow }) {
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
         <span className="break-words text-xs text-muted-foreground">
           {row.passengers.length > 0
-            ? `Travellers: ${row.passengers.join(', ')}`
-            : 'No traveller names added yet'}
+            ? `Travelers: ${row.passengers.join(', ')}`
+            : 'No traveler names added yet'}
         </span>
         <Button asChild variant="outline" size="sm">
           <Link href={flightBookingDetailHref(row.bookingId)}>
@@ -175,7 +175,7 @@ export function BookingsList({
           description={empty.description}
           actionLabel={group === 'upcoming' ? 'Search flights' : undefined}
           actionHref={group === 'upcoming' ? '/flights' : undefined}
-          icon={<AirplaneTiltIcon aria-hidden="true" weight="duotone" className="size-5" />}
+          icon={<AirplaneTiltIcon aria-hidden="true" className="size-5" />}
         />
       ) : (
         <>

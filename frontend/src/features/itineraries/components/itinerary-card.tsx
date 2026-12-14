@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import {
-  CalendarDotsIcon,
-  GlobeHemisphereWestIcon,
-  LockIcon,
-  MapPinIcon,
-} from '@phosphor-icons/react/dist/ssr';
+  CalendarDays as CalendarDotsIcon,
+  Globe as GlobeHemisphereWestIcon,
+  Lock as LockIcon,
+  MapPin as MapPinIcon,
+} from 'lucide-react';
 import type { CountryRow } from '@/lib/api/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

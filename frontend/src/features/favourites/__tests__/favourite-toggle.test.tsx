@@ -128,7 +128,7 @@ describe('FavouriteToggle', () => {
     render(<FavouriteToggle targetType="hotel" targetId={hotelId} />);
 
     expect(toggle()).toBeDisabled();
-    expect(screen.getByText('Favourites are for traveller accounts.')).toBeInTheDocument();
+    expect(screen.getByText('Favourites are for traveler accounts.')).toBeInTheDocument();
     expect(apiMock.findFavouriteId).not.toHaveBeenCalled();
   });
 
