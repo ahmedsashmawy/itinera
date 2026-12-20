@@ -80,10 +80,10 @@ describe('Swagger audit (P1 mandatory surface)', () => {
       .filter(([path]) => p1Prefix(path))
       .flatMap(([path, ops]) => Object.keys(ops).map((method) => `${method.toUpperCase()} ${path}`));
 
-    // 13 mandatory P1 routes + 4 bonus P1 auth routes (ACC-02/ACC-07) + P8's
-    // GET /api/reference/exchange-rates (ITN-18) + GEN-12's GET /api/reference/config,
-    // all 19 in docs/api/endpoints.csv.
-    expect(documented.length).toBe(19);
+    // 13 mandatory P1 routes + 4 bonus P1 auth routes (ACC-02/ACC-07) +
+    // POST /api/auth/demo-login (ACC-04 bonus) + P8's GET /api/reference/exchange-rates
+    // (ITN-18) + GEN-12's GET /api/reference/config, all 20 in docs/api/endpoints.csv.
+    expect(documented.length).toBe(20);
     expect(documented.filter((route) => !contractSet.has(route))).toEqual([]);
   });
 });

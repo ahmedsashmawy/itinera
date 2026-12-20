@@ -24,6 +24,7 @@ import {
 } from '../../database/schemas/post.schema';
 import { UserStatus } from '../../database/schemas/user.schema';
 import { DELETED_USER } from '../users/user-profile';
+import { extractPlainTextExcerpt, sanitizeBlogBody } from './blog-content';
 import { CreateCommentDto, CreatePostDto, PostListQueryDto, UpdatePostDto } from './dto/post.dto';
 import { MEDIA } from './ports/media.port';
 import type { MediaPort, UploadedFileLike } from './ports/media.port';
@@ -114,13 +115,19 @@ export class BlogService {
   // --- posts ---------------------------------------------------------------
 
   async create(authorId: string, dto: CreatePostDto): Promise<PostDetailView> {
+    const body = sanitizeBlogBody(dto.body);
+    if (!extractPlainTextExcerpt(body, 1)) {
+      throw new AppError('VALIDATION_FAILED', 'The request is invalid.', [
+        { field: 'body', issue: 'must contain visible text' },
+      ]);
+    }
     if (dto.itineraryId !== undefined) {
       await this.assertLinkableItinerary(dto.itineraryId, authorId);
     }
     const post = await this.posts.create({
       authorId: asObjectId(authorId),
       title: dto.title.trim(),
-      body: dto.body,
+      body,
       tags: normaliseTags(dto.tags),
       images: [],
       ...(dto.itineraryId ? { itineraryId: asObjectId(dto.itineraryId) } : {}),
@@ -270,7 +277,15 @@ export class BlogService {
     const post = await this.requireOwnedPost(authorId, id);
 
     if (dto.title !== undefined) post.title = dto.title.trim();
-    if (dto.body !== undefined) post.body = dto.body;
+    if (dto.body !== undefined) {
+      const body = sanitizeBlogBody(dto.body);
+      if (!extractPlainTextExcerpt(body, 1)) {
+        throw new AppError('VALIDATION_FAILED', 'The request is invalid.', [
+          { field: 'body', issue: 'must contain visible text' },
+        ]);
+      }
+      post.body = body;
+    }
     if (dto.tags !== undefined) post.tags = normaliseTags(dto.tags);
     if (dto.status !== undefined) post.status = dto.status;
     if (dto.itineraryId === null) {
@@ -603,7 +618,7 @@ export class BlogService {
           score: 1,
           createdAt: 1,
           updatedAt: 1,
-          excerpt: { $substrCP: ['$body', 0, 200] },
+          body: 1,
           author: 1,
         },
       },
@@ -714,7 +729,7 @@ export class BlogService {
     return {
       id: String(post._id),
       title: post.title,
-      excerpt: post.body.slice(0, 200),
+      excerpt: extractPlainTextExcerpt(post.body, 200),
       tags: post.tags ?? [],
       images: post.images ?? [],
       status: post.status,
@@ -782,7 +797,7 @@ interface RawPostRow {
   score: number;
   createdAt: Date;
   updatedAt: Date;
-  excerpt: string;
+  body: string;
   author: { _id: Types.ObjectId; name: string };
 }
 
@@ -807,7 +822,7 @@ function rawSummary(post: RawPostRow): PostSummaryView {
   return {
     id: String(post._id),
     title: post.title,
-    excerpt: post.excerpt,
+    excerpt: extractPlainTextExcerpt(post.body, 200),
     tags: post.tags ?? [],
     images: post.images ?? [],
     status: post.status,

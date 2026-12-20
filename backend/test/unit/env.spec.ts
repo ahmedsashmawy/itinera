@@ -22,7 +22,11 @@ describe('validateEnv', () => {
     expect(env.PLATFORM_CURRENCY).toBe('USD');
     expect(env.ENABLE_SCHEDULER).toBe(true);
     expect(env.EMAIL_VERIFICATION_REQUIRED).toBe(false);
+    expect(env.DEMO_MODE).toBe(false);
     expect(env.MAX_UPLOAD_MB).toBe(10);
+
+    const demoEnv = validateEnv({ ...VALID_ENV, DEMO_MODE: 'true' });
+    expect(demoEnv.DEMO_MODE).toBe(true);
   });
 
   it('fails fast with every problem listed when required values or secrets are invalid', () => {

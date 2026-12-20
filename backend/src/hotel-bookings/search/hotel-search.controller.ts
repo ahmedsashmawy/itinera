@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiBadRequestResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 
 import { Public } from '../../common/auth/auth.decorators';
 import { ParseObjectIdPipe } from '../../common/validation/parse-object-id.pipe';
@@ -19,6 +20,7 @@ export class HotelSearchController {
 
   @Public()
   @Get('search')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
     summary: 'HTL-11, HTL-12: search hotels by city or country, dates, guests and rooms',
     description:

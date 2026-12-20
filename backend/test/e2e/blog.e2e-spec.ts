@@ -627,3 +627,151 @@ describe('post images (BLG-10, GEN-08)', () => {
       .expect(404);
   });
 });
+
+describe('rich HTML post bodies (BLG-01, BLG-02)', () => {
+  const TIPTAP_HTML = [
+    '<h2>Kyoto at dawn</h2>',
+    '<p>The temples open <strong>early</strong> and the light is <em>worth it</em>.</p>',
+    '<ul><li>Fushimi Inari</li><li>Kiyomizu-dera</li></ul>',
+    '<blockquote>Go before seven.</blockquote>',
+    '<p><a href="https://example.com/kyoto" title="Guide" target="_blank" onclick="evil()">Guide</a></p>',
+    '<hr />',
+  ].join('');
+
+  const XSS_PAYLOAD = [
+    '<script>alert(1)</script>',
+    '<img src=x onerror=alert(1)>',
+    '<iframe src="https://evil.test"></iframe>',
+    '<svg onload=alert(1)></svg>',
+    '<p><a href="javascript:alert(1)">bad link</a></p>',
+  ].join('');
+
+  const CLEAN_EXCERPT =
+    'Kyoto at dawn The temples open early and the light is worth it. Fushimi Inari Kiyomizu-dera Go before seven. Guide bad link';
+
+  it('sanitizes rich HTML on create and serves clean excerpts from list and detail reads', async () => {
+    const tag = uniqueTag('rich');
+    const created = await author
+      .post('/api/posts')
+      .send({
+        title: 'Rich Kyoto guide',
+        body: `${TIPTAP_HTML}${XSS_PAYLOAD}`,
+        tags: [tag],
+        status: 'published',
+      })
+      .expect(201);
+
+    const body = created.body.body as string;
+    expect(body).toContain('<h2>Kyoto at dawn</h2>');
+    expect(body).toContain('<p>The temples open <strong>early</strong> and the light is <em>worth it</em>.</p>');
+    expect(body).toContain('<ul><li>Fushimi Inari</li><li>Kiyomizu-dera</li></ul>');
+    expect(body).toContain('<blockquote>Go before seven.</blockquote>');
+    expect(body).toContain(
+      '<a href="https://example.com/kyoto" title="Guide" target="_blank" rel="noopener noreferrer">Guide</a>',
+    );
+    expect(body).toMatch(/<hr\s*\/?>/);
+
+    expect(body).not.toMatch(/<script/i);
+    expect(body).not.toContain('alert(1)');
+    expect(body).not.toContain('onerror');
+    expect(body).not.toContain('onclick');
+    expect(body).not.toContain('onload');
+    expect(body).not.toContain('<iframe');
+    expect(body).not.toContain('<svg');
+    expect(body).not.toContain('javascript:');
+    expect(body).not.toContain('evil.test');
+
+    expect(created.body.excerpt).toBe(CLEAN_EXCERPT);
+
+    const stored = await harness.connection
+      .collection('posts')
+      .findOne({ _id: new Types.ObjectId(String(created.body.id)) });
+    expect(stored?.body).toBe(body);
+
+    const list = await newAgent(harness).get(`/api/posts?tag=${tag}`).expect(200);
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0]).toMatchObject({ id: created.body.id, excerpt: CLEAN_EXCERPT });
+    expect(list.body.data[0]).not.toHaveProperty('body');
+    expect(list.body.data[0].excerpt).not.toMatch(/[<>]/);
+
+    const detail = await newAgent(harness).get(`/api/posts/${created.body.id as string}`).expect(200);
+    expect(detail.body.body).toBe(body);
+    expect(detail.body.excerpt).toBe(CLEAN_EXCERPT);
+  });
+
+  it('sanitizes rich HTML on update and keeps the plain-text excerpt in sync', async () => {
+    const draft = await createPost(author, { title: 'Draft to enrich' });
+    const updated = await author
+      .patch(`/api/posts/${draft.id as string}`)
+      .send({
+        body: '<h3>Updated</h3><p>Safe <em>text</em></p><script>alert(1)</script><img src=x onerror=alert(1)>',
+      })
+      .expect(200);
+
+    expect(updated.body.body).toBe('<h3>Updated</h3><p>Safe <em>text</em></p>');
+    expect(updated.body.excerpt).toBe('Updated Safe text');
+
+    const stored = await harness.connection
+      .collection('posts')
+      .findOne({ _id: new Types.ObjectId(String(draft.id)) });
+    expect(stored?.body).toBe('<h3>Updated</h3><p>Safe <em>text</em></p>');
+  });
+
+  it('rejects a body with no visible text after sanitization on create and update', async () => {
+    const rejectedCreate = await author
+      .post('/api/posts')
+      .send({ title: 'Script only', body: '<script>alert(1)</script>' })
+      .expect(400);
+    expect(rejectedCreate.body.error).toBe('VALIDATION_FAILED');
+    expect(rejectedCreate.body.details).toEqual(
+      expect.arrayContaining([{ field: 'body', issue: 'must contain visible text' }]),
+    );
+
+    const draft = await createPost(author, { title: 'Keep my body' });
+    const rejectedUpdate = await author
+      .patch(`/api/posts/${draft.id as string}`)
+      .send({ body: '<img src=x onerror=alert(1)>' })
+      .expect(400);
+    expect(rejectedUpdate.body.error).toBe('VALIDATION_FAILED');
+    expect(rejectedUpdate.body.details).toEqual(
+      expect.arrayContaining([{ field: 'body', issue: 'must contain visible text' }]),
+    );
+
+    const detail = await author.get(`/api/posts/${draft.id as string}`).expect(200);
+    expect(detail.body.body).toBe('The temples open early.');
+    expect(detail.body.excerpt).toBe('The temples open early.');
+  });
+
+  it('keeps plain-text posts untouched, including & and quotes', async () => {
+    const tag = uniqueTag('plain');
+    const text = 'Tom & Jerry\'s café "quoted"';
+    const post = await createPost(author, {
+      title: 'Plain text café',
+      body: text,
+      tags: [tag],
+      status: 'published',
+    });
+
+    expect(post.body).toBe(text);
+    expect(post.excerpt).toBe(text);
+
+    const stored = await harness.connection
+      .collection('posts')
+      .findOne({ _id: new Types.ObjectId(String(post.id)) });
+    expect(stored?.body).toBe(text);
+
+    const list = await newAgent(harness).get(`/api/posts?tag=${tag}`).expect(200);
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0]).toMatchObject({ id: post.id, excerpt: text });
+
+    const detail = await newAgent(harness).get(`/api/posts/${post.id as string}`).expect(200);
+    expect(detail.body).toMatchObject({ body: text, excerpt: text });
+
+    const updated = await author
+      .patch(`/api/posts/${post.id as string}`)
+      .send({ body: 'Edited & exported' })
+      .expect(200);
+    expect(updated.body.body).toBe('Edited & exported');
+    expect(updated.body.excerpt).toBe('Edited & exported');
+  });
+});

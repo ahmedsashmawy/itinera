@@ -198,4 +198,22 @@ export class FlightBookingsController {
     });
     response.send(buffer);
   }
+
+  @Get(':id/ics')
+  @ApiProduces('text/calendar')
+  @ApiOperation({ summary: 'Download the calendar entry of a paid booking (FLT-23)' })
+  @ApiOkResponse({ description: 'An RFC 5545 calendar, with Content-Disposition: attachment.' })
+  async exportIcs(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentAuth() auth: AuthContext,
+    @Res() response: Response,
+  ): Promise<void> {
+    const { buffer, filename } = await this.bookings.exportIcs(id, auth.userId);
+    response.set({
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': String(buffer.length),
+    });
+    response.send(buffer);
+  }
 }

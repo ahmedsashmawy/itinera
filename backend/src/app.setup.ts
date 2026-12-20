@@ -4,10 +4,39 @@ import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import { existsSync, mkdirSync } from 'fs';
+import helmet from 'helmet';
 import { resolve } from 'path';
+import { requestContextMiddleware } from './common/http/request-context.middleware';
 import { MediaService } from './modules/media/media.service';
 
 const SEED_IMAGES_DIR = resolve(process.cwd(), 'seed', 'images');
+
+/**
+ * API responses are JSON or blobs, never documents, so the strictest policy is
+ * the right one: nothing may be loaded or framed from them.
+ */
+const API_SECURITY_HEADERS = helmet({
+  // Uploaded media lives on this origin and is embedded by the frontend on
+  // another origin, so CORP must allow cross-origin embedding.
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'none'"],
+      baseUri: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+  },
+});
+
+/**
+ * Swagger UI loads its bundle and styles from a CDN and inlines scripts, which
+ * a `default-src 'none'` policy would block, so the docs path keeps helmet's
+ * other headers and drops CSP only.
+ */
+const DOCS_SECURITY_HEADERS = helmet({
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  contentSecurityPolicy: false,
+});
 
 /**
  * Shared HTTP configuration used by both main.ts and the e2e test harness so
@@ -23,6 +52,18 @@ export function configureApp(app: INestApplication): OpenAPIObject {
   }
 
   app.setGlobalPrefix('api');
+
+  // First in the chain so every response, including static media and the docs,
+  // carries a correlation id and a security header set.
+  app.use(requestContextMiddleware);
+  const securityHeaders: express.RequestHandler = (req, res, next) => {
+    const middleware = req.path.startsWith('/api/docs')
+      ? DOCS_SECURITY_HEADERS
+      : API_SECURITY_HEADERS;
+    middleware(req, res, next);
+  };
+  app.use(securityHeaders);
+
   app.use(cookieParser());
   app.enableCors({
     origin: (config.get<string>('CORS_ORIGIN') ?? 'http://localhost:3000')

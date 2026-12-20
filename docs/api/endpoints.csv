@@ -9,6 +9,7 @@ PATCH,/api/admin/providers/:type/:id/deactivate,ACC-15,ACC-15,P2,Accounts & Admi
 PATCH,/api/admin/providers/:type/:id/reactivate,ACC-15,ACC-15,P2,Accounts & Admin,section8-mandatory
 POST,/api/admin/users/:id/reset-password,ACC-07a,ACC-07a,P1,Accounts & Admin,section8-mandatory
 PATCH,/api/auth/change-password,ACC-08,ACC-08,P1,Accounts & Admin,section8-mandatory
+POST,/api/auth/demo-login,ACC-04,ACC-04,P1,Accounts & Admin,added-bonus
 POST,/api/auth/forgot-password,ACC-07,ACC-07,P1,Accounts & Admin,section8-optional
 POST,/api/auth/login,"ACC-04, ACC-05",ACC-04,P1,Accounts & Admin,section8-mandatory
 POST,/api/auth/logout,ACC-06,ACC-06,P1,Accounts & Admin,section8-mandatory
@@ -73,6 +74,7 @@ GET,/api/flight-bookings/:id,FLT-25,FLT-25,P4,Flights,section8-mandatory
 POST,/api/flight-bookings/:id/cancel,FLT-26,FLT-26,P4,Flights,section8-mandatory
 PATCH,/api/flight-bookings/:id/change-flight,FLT-27,FLT-27,P4,Flights,section8-optional
 GET,/api/flight-bookings/:id/e-ticket,FLT-23,FLT-23,P4,Flights,section8-mandatory
+GET,/api/flight-bookings/:id/ics,FLT-23,FLT-23,P4,Flights,added-bonus
 PATCH,/api/flight-bookings/:id/seat,FLT-28,FLT-28,P3,Flights,section8-optional
 POST,/api/flight-bookings/hold,FLT-22,FLT-22,P4,Flights,section8-mandatory
 GET,/api/flights,"FLT-03, FLT-05, FLT-29",FLT-03,P3,Flights,added-mandatory
@@ -133,6 +135,7 @@ PATCH,/api/itineraries/:id/days/reorder,ITN-08,ITN-08,P8,Itineraries,section8-ma
 GET,/api/itineraries/:id/flights,ITN-26,ITN-26,P8,Itineraries,section8-mandatory
 GET,/api/itineraries/:id/hotels,ITN-25,ITN-25,P8,Itineraries,section8-mandatory
 GET,/api/itineraries/:id/pdf,ITN-28,ITN-28,P5,Itineraries,section8-optional
+GET,/api/itineraries/:id/ics,ITN-28,ITN-28,P8,Itineraries,added-bonus
 POST,/api/itineraries/:id/transport-costs,ITN-16,ITN-16,P8,Itineraries,section8-mandatory
 GET,/api/itineraries/public/:id,ITN-21,ITN-21,P8,Itineraries,section8-mandatory
 GET,/api/itineraries/public/search,"ITN-20, ITN-21",ITN-20,P8,Itineraries,section8-mandatory

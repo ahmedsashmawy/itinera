@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { CommonModule } from './common/common.module';
+import { AppThrottlerGuard } from './common/throttling/app-throttler.guard';
 import { FavouritesModule } from './modules/favourites/favourites.module';
 import { ErrorFilter } from './common/filters/error.filter';
 import { AppValidationPipe } from './common/validation/app-validation.pipe';
@@ -47,6 +49,10 @@ import { ItinerariesModule } from './itineraries/itineraries.module';
     // ENABLE_SCHEDULER itself, and the job lease (PLAN.md 8.7) makes a second
     // machine a no-op rather than a duplicate run.
     ScheduleModule.forRoot(),
+    // GEN-11: one fixed window per route and client; `@Throttle` tightens the
+    // expensive search and payment routes, `@SkipThrottle` exempts webhooks and
+    // the health probe.
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
     CommonModule,
     MailModule,
     MediaModule,
@@ -73,6 +79,7 @@ import { ItinerariesModule } from './itineraries/itineraries.module';
   providers: [
     { provide: APP_FILTER, useClass: ErrorFilter },
     { provide: APP_PIPE, useClass: AppValidationPipe },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
   ],
 })
 export class AppModule {}

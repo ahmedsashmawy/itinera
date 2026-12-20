@@ -18,6 +18,7 @@ import {
   PasswordResetTokenDocument,
 } from '../../database/schemas/password-reset-token.schema';
 import { User, UserDocument } from '../../database/schemas/user.schema';
+import { DEMO_ACCOUNTS, DemoRole } from '../../seed/demo-accounts';
 import { MailService } from '../mail/mail.service';
 import { toUserProfile, UserProfile } from '../users/user-profile';
 import { LoginDto } from './dto/login.dto';
@@ -49,11 +50,12 @@ export class AuthService {
     private readonly sessionService: SessionsService,
     private readonly tokens: SessionTokensService,
     private readonly mail: MailService,
-    config: ConfigService,
+    private readonly config: ConfigService,
   ) {
-    this.platformCurrency = platformCurrency(config);
-    this.emailVerificationRequired = config.get<boolean>('EMAIL_VERIFICATION_REQUIRED') ?? false;
-    this.appBaseUrl = (config.get<string>('APP_BASE_URL') ?? 'http://localhost:3000').replace(
+    this.platformCurrency = platformCurrency(this.config);
+    this.emailVerificationRequired =
+      this.config.get<boolean>('EMAIL_VERIFICATION_REQUIRED') ?? false;
+    this.appBaseUrl = (this.config.get<string>('APP_BASE_URL') ?? 'http://localhost:3000').replace(
       /\/+$/,
       '',
     );
@@ -163,6 +165,29 @@ export class AuthService {
         { $set: { failedLoginAttempts: reset.failedLoginAttempts }, $unset: { lockedUntil: '' } },
       )
       .exec();
+
+    const tokens = await this.sessionService.start(user, request);
+    return { profile: toUserProfile(user), tokens };
+  }
+
+  /**
+   * ACC-04 bonus. One-click sign-in for the showcase personas. The gate is
+   * read on every call so a deployment without DEMO_MODE answers 404 instead
+   * of leaking that the route exists.
+   */
+  async demoLogin(role: DemoRole, request: Request): Promise<AuthenticatedResult> {
+    if (this.config.get<boolean>('DEMO_MODE') !== true) {
+      throw new AppError('NOT_FOUND', 'Not found.');
+    }
+
+    const account = DEMO_ACCOUNTS[role];
+    const user = await this.users.findOne({ email: account.email.toLowerCase() }).exec();
+    if (!user || user.status === 'deactivated') {
+      throw new AppError('NOT_FOUND', 'Demo account not found.');
+    }
+    if (user.status === 'suspended') {
+      throw new AppError('ACCOUNT_SUSPENDED', 'This account is suspended.');
+    }
 
     const tokens = await this.sessionService.start(user, request);
     return { profile: toUserProfile(user), tokens };

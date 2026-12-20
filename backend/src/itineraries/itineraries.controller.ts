@@ -174,6 +174,25 @@ export class ItinerariesController {
     response.end(buffer);
   }
 
+  @Get(':id/ics')
+  @ApiCookieAuth('access')
+  @ApiProduces('text/calendar')
+  @ApiOperation({ summary: 'ITN-28 - Export an itinerary as an RFC 5545 calendar' })
+  @ApiOkResponse({ description: 'An .ics download with Content-Disposition: attachment.' })
+  async exportIcs(
+    @CurrentAuth() user: AuthContext,
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    const { buffer, filename } = await this.itineraries.exportIcs(user, id);
+    response.set({
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': String(buffer.length),
+    });
+    response.end(buffer);
+  }
+
   @Get(':id')
   @ApiCookieAuth('access')
   @ApiOperation({

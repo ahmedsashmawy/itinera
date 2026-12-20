@@ -531,6 +531,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/flight-bookings/{id}/ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the calendar entry of a paid booking (FLT-23) */
+        get: operations["FlightBookingsController_exportIcs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/payments": {
         parameters: {
             query?: never;
@@ -1349,6 +1366,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/demo-login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** One-click demo sign-in for showcase roles when DEMO_MODE=true (ACC-04) */
+        post: operations["AuthController_demoLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/refresh": {
         parameters: {
             query?: never;
@@ -1931,6 +1965,23 @@ export interface paths {
         };
         /** ITN-28 - Export an itinerary as PDF */
         get: operations["ItinerariesController_exportPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/itineraries/{id}/ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ITN-28 - Export an itinerary as an RFC 5545 calendar */
+        get: operations["ItinerariesController_exportIcs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2839,7 +2890,10 @@ export interface components {
         CreatePostDto: {
             /** @example Three days in Kyoto */
             title: string;
-            /** @example The temples open early, and the light is worth it. */
+            /**
+             * @description Sanitized rich HTML (headings, lists, blockquote, bold, italic, links, code, hr) or plain text.
+             * @example <h2>Kyoto at dawn</h2><p>The temples open <strong>early</strong>, and the <em>light</em> is worth it.</p><ul><li>Fushimi Inari</li></ul>
+             */
             body: string;
             /**
              * @description At most 5 tags, each at most 30 characters.
@@ -2860,7 +2914,10 @@ export interface components {
         UpdatePostDto: {
             /** @example Three days in Kyoto */
             title?: string;
-            /** @example The temples open early, and the light is worth it. */
+            /**
+             * @description Sanitized rich HTML (headings, lists, blockquote, bold, italic, links, code, hr) or plain text.
+             * @example <h2>Kyoto at dawn</h2><p>The temples open <strong>early</strong>, and the <em>light</em> is worth it.</p><ul><li>Fushimi Inari</li></ul>
+             */
             body?: string;
             /**
              * @description At most 5 tags, each at most 30 characters.
@@ -2919,6 +2976,14 @@ export interface components {
             email: string;
             /** @example Cairo2026 */
             password: string;
+        };
+        DemoLoginDto: {
+            /**
+             * @description Demo persona to sign in as when DEMO_MODE=true.
+             * @example traveler
+             * @enum {string}
+             */
+            role: "traveler" | "airline_moderator" | "hotel_moderator" | "admin";
         };
         ChangePasswordDto: {
             /** @example Cairo2026 */
@@ -4354,6 +4419,26 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description A PDF, with Content-Disposition: attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FlightBookingsController_exportIcs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An RFC 5545 calendar, with Content-Disposition: attachment. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6487,6 +6572,30 @@ export interface operations {
             };
         };
     };
+    AuthController_demoLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemoLoginDto"];
+            };
+        };
+        responses: {
+            /** @description The demo account profile; httpOnly access and refresh cookies are set. Returns 404 when DEMO_MODE is not true. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     AuthController_refresh: {
         parameters: {
             query?: never;
@@ -7362,6 +7471,26 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Binary PDF download with Content-Disposition: attachment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ItinerariesController_exportIcs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An .ics download with Content-Disposition: attachment. */
             200: {
                 headers: {
                     [name: string]: unknown;

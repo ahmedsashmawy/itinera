@@ -1825,6 +1825,35 @@
         ]
       }
     },
+    "/api/flight-bookings/{id}/ics": {
+      "get": {
+        "operationId": "FlightBookingsController_exportIcs",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An RFC 5545 calendar, with Content-Disposition: attachment."
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "Download the calendar entry of a paid booking (FLT-23)",
+        "tags": [
+          "Flights"
+        ]
+      }
+    },
     "/api/payments": {
       "post": {
         "operationId": "PaymentsController_create",
@@ -4834,6 +4863,7 @@
                   "example": {
                     "status": "ok",
                     "db": "connected",
+                    "latencyMs": 1.42,
                     "timestamp": "2026-12-07T19:00:00.000Z"
                   }
                 }
@@ -4935,6 +4965,51 @@
           }
         },
         "summary": "Log in with email and password and set the auth cookies (ACC-04, ACC-05)",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/demo-login": {
+      "post": {
+        "operationId": "AuthController_demoLogin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoLoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The demo account profile; httpOnly access and refresh cookies are set. Returns 404 when DEMO_MODE is not true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "id": "6751f2a6b3c4d5e6f7a8b9c0",
+                    "name": "Nour Hassan",
+                    "email": "nour@example.com",
+                    "role": "user",
+                    "providerType": null,
+                    "providerId": null,
+                    "status": "active",
+                    "phone": null,
+                    "preferredCurrency": "USD",
+                    "mustChangePassword": false,
+                    "emailVerifiedAt": "2026-11-18T09:00:00.000Z",
+                    "createdAt": "2026-11-18T09:00:00.000Z"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "One-click demo sign-in for showcase roles when DEMO_MODE=true (ACC-04)",
         "tags": [
           "Auth"
         ]
@@ -6825,6 +6900,35 @@
           }
         ],
         "summary": "ITN-28 - Export an itinerary as PDF",
+        "tags": [
+          "Itineraries"
+        ]
+      }
+    },
+    "/api/itineraries/{id}/ics": {
+      "get": {
+        "operationId": "ItinerariesController_exportIcs",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An .ics download with Content-Disposition: attachment."
+          }
+        },
+        "security": [
+          {
+            "access": []
+          }
+        ],
+        "summary": "ITN-28 - Export an itinerary as an RFC 5545 calendar",
         "tags": [
           "Itineraries"
         ]
@@ -8810,7 +8914,8 @@
           },
           "body": {
             "type": "string",
-            "example": "The temples open early, and the light is worth it."
+            "example": "<h2>Kyoto at dawn</h2><p>The temples open <strong>early</strong>, and the <em>light</em> is worth it.</p><ul><li>Fushimi Inari</li></ul>",
+            "description": "Sanitized rich HTML (headings, lists, blockquote, bold, italic, links, code, hr) or plain text."
           },
           "tags": {
             "example": [
@@ -8850,7 +8955,8 @@
           },
           "body": {
             "type": "string",
-            "example": "The temples open early, and the light is worth it."
+            "example": "<h2>Kyoto at dawn</h2><p>The temples open <strong>early</strong>, and the <em>light</em> is worth it.</p><ul><li>Fushimi Inari</li></ul>",
+            "description": "Sanitized rich HTML (headings, lists, blockquote, bold, italic, links, code, hr) or plain text."
           },
           "tags": {
             "example": [
@@ -8970,6 +9076,25 @@
         "required": [
           "email",
           "password"
+        ]
+      },
+      "DemoLoginDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "traveler",
+              "airline_moderator",
+              "hotel_moderator",
+              "admin"
+            ],
+            "example": "traveler",
+            "description": "Demo persona to sign in as when DEMO_MODE=true."
+          }
+        },
+        "required": [
+          "role"
         ]
       },
       "ChangePasswordDto": {

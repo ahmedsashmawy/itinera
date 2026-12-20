@@ -32,11 +32,16 @@ export class CreatePostDto {
   @MaxLength(200)
   title: string;
 
-  @ApiProperty({ example: 'The temples open early, and the light is worth it.' })
+  @ApiProperty({
+    example:
+      '<h2>Kyoto at dawn</h2><p>The temples open <strong>early</strong>, and the <em>light</em> is worth it.</p><ul><li>Fushimi Inari</li></ul>',
+    description:
+      'Sanitized rich HTML (headings, lists, blockquote, bold, italic, links, code, hr) or plain text.',
+  })
   @Transform(trimString)
   @IsString()
   @IsNotEmpty()
-  @MaxLength(20_000)
+  @MaxLength(50_000)
   body: string;
 
   @ApiPropertyOptional({

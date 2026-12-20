@@ -19,6 +19,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
 import { CurrentAuth, Public } from '../../common/auth/auth.decorators';
 import type { AuthContext } from '../../common/auth/auth.decorators';
@@ -38,6 +39,7 @@ export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
   @Post()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiCookieAuth('access')
   @ApiOperation({ summary: 'PAY-01: create the booking’s PaymentIntent (owner)' })
   @ApiCreatedResponse({
@@ -59,6 +61,7 @@ export class PaymentsController {
 
   @Post('webhook')
   @Public()
+  @SkipThrottle()
   @HttpCode(200)
   @ApiOperation({ summary: 'PAY-01: confirm a booking from a signed Stripe event (signature only)' })
   @ApiOkResponse({ description: 'Always { received: true } once the signature verifies, including replays.' })
@@ -98,6 +101,7 @@ export class PaymentsController {
 
   @Post(':id/retry')
   @HttpCode(200)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiCookieAuth('access')
   @ApiOperation({ summary: 'PAY-01: retry a failed payment on the same intent (owner)' })
   @ApiOkResponse({ description: 'The same paymentId and clientSecret; a second intent is never created.' })

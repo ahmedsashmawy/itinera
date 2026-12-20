@@ -197,6 +197,8 @@ function codeForStatus(status: number): ErrorCode {
       return 'DUPLICATE';
     case 413:
       return 'UPLOAD_REJECTED';
+    case 429:
+      return 'RATE_LIMITED';
     default:
       return 'INTERNAL';
   }

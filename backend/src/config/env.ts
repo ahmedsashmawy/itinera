@@ -21,6 +21,7 @@ export interface Env {
   EMAIL_VERIFICATION_REQUIRED: boolean;
   ENABLE_SCHEDULER: boolean;
   ENABLE_PAYMENT_RECONCILE: boolean;
+  DEMO_MODE: boolean;
   UPLOAD_DIR: string;
   MAX_UPLOAD_MB: number;
   SEED_ADMIN_EMAIL?: string;
@@ -103,6 +104,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     EMAIL_VERIFICATION_REQUIRED: readBool(raw.EMAIL_VERIFICATION_REQUIRED, false),
     ENABLE_SCHEDULER: readBool(raw.ENABLE_SCHEDULER, false),
     ENABLE_PAYMENT_RECONCILE: readBool(raw.ENABLE_PAYMENT_RECONCILE, false),
+    DEMO_MODE: readBool(raw.DEMO_MODE, false),
     UPLOAD_DIR: uploadDir,
     MAX_UPLOAD_MB: maxUploadMb,
     SEED_ADMIN_EMAIL: readString(raw.SEED_ADMIN_EMAIL),

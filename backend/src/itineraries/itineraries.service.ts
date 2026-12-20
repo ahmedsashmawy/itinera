@@ -4,6 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 
 import type { AuthContext } from '../common/auth/auth.decorators';
+import { buildItineraryIcs } from '../common/calendar/ics.builder';
 import { AppError } from '../common/errors/app-error';
 import { platformCurrency } from '../config/env';
 import { DELETED_USER } from '../modules/users/user-profile';
@@ -635,6 +636,50 @@ export class ItinerariesService {
     });
 
     return { buffer, filename: `itinerary-${id}.pdf` };
+  }
+
+  /**
+   * ITN-28: the same owned or public itinerary as an RFC 5545 calendar. One
+   * VEVENT per day keeps every day of the trip visible; the day date is the
+   * computed `dayDate`, so no FX cache is needed here.
+   */
+  async exportIcs(caller: AuthContext, id: string): Promise<{ buffer: Buffer; filename: string }> {
+    const doc = await this.model.findById(id).lean().exec();
+    if (!doc) throw this.notFound('Itinerary');
+
+    const isOwner = String(doc.userId) === String(caller.userId);
+    if (!isOwner) {
+      const isPublic =
+        doc.visibility === 'public' && !doc.isHidden && (await this.ownerIsActive(doc.userId));
+      if (!isPublic && !(await this.adminMayModerate(caller, doc))) {
+        throw new AppError('FORBIDDEN', 'This itinerary is private.');
+      }
+    }
+
+    const ordered = [...doc.days].sort((left, right) => left.order - right.order);
+    const cityIds = [...new Set(ordered.map((day) => day.cityId))];
+    const cityRows = cityIds.length
+      ? await this.cities.find({ _id: { $in: cityIds } }).lean<City[]>().exec()
+      : [];
+    const cityNames = new Map(cityRows.map((city) => [city._id, city.name]));
+
+    const ics = buildItineraryIcs({
+      id,
+      title: doc.title,
+      days: ordered.map((day) => ({
+        order: day.order,
+        date: addCalendarDays(doc.startDate, day.order - 1),
+        city: cityNames.get(day.cityId) ?? day.cityId,
+        notes: day.notes,
+        activities: (day.activities ?? []).map((activity) => ({
+          name: activity.name,
+          time: activity.time,
+          description: activity.description,
+        })),
+      })),
+    });
+
+    return { buffer: Buffer.from(ics, 'utf8'), filename: `itinerary-${id}.ics` };
   }
 
   /* --------------------------------------------------------- ITN-16 */

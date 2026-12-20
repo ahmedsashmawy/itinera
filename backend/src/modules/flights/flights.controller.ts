@@ -1,5 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 
 import { Public } from '../../common/auth/auth.decorators';
 import { SearchFlightsQueryDto } from './dto/search-flights.dto';
@@ -16,6 +17,7 @@ export class FlightsController {
 
   @Public()
   @Get('search')
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({
     summary: 'Search scheduled flights by route, local departure date and seats (FLT-11, FLT-12, FLT-15)',
   })

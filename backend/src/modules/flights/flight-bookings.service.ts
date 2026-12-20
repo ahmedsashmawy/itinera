@@ -2,6 +2,7 @@ import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Collection, Connection, Model, Types } from 'mongoose';
 
+import { buildFlightBookingIcs } from '../../common/calendar/ics.builder';
 import { AppError } from '../../common/errors/app-error';
 import { buildPage, pageQuery } from '../../common/pagination/pagination';
 import { PdfDocumentService } from '../../common/pdf/pdf-document.service';
@@ -1117,17 +1118,7 @@ export class FlightBookingsService {
    * (`api-conventions.md` 1), and only a paid booking has a reference.
    */
   async eTicket(bookingId: string, userId: string): Promise<{ buffer: Buffer; filename: string }> {
-    const booking = await this.findOwned(bookingId, userId);
-    if (
-      !booking.reference ||
-      booking.status === 'pending_payment' ||
-      booking.status === 'expired' ||
-      booking.status === 'cancelled'
-    ) {
-      throw new AppError('NOT_FOUND', 'That booking has no active e-ticket.', [
-        { bookingId: String(booking._id), status: booking.status },
-      ]);
-    }
+    const booking = await this.activeBooking(bookingId, userId);
 
     const flightsById = await this.flightsFor([booking]);
     const airlineIds = [
@@ -1183,6 +1174,72 @@ export class FlightBookingsService {
     });
 
     return { buffer, filename: `e-ticket-${booking.reference}.pdf` };
+  }
+
+  /**
+   * FLT-23: the same paid booking as the e-ticket, as an RFC 5545 calendar
+   * entry — one VEVENT per segment, so a round trip lands twice in the calendar.
+   * It reads the segment snapshot's UTC instants, so a schedule change is
+   * reflected exactly as the booking shows it.
+   */
+  async exportIcs(bookingId: string, userId: string): Promise<{ buffer: Buffer; filename: string }> {
+    const booking = await this.activeBooking(bookingId, userId);
+
+    const flightsById = await this.flightsFor([booking]);
+    const airlineIds = [
+      ...new Set([...flightsById.values()].map((flight) => String(flight.airlineId))),
+    ].filter((id) => Types.ObjectId.isValid(id));
+    const airlineRows = airlineIds.length
+      ? await this.airlines
+          .find({ _id: { $in: airlineIds.map((id) => new Types.ObjectId(id)) } })
+          .toArray()
+      : [];
+    const airlinesById = new Map(airlineRows.map((airline) => [String(airline._id), airline]));
+
+    const ics = buildFlightBookingIcs({
+      reference: booking.reference,
+      passengers: booking.passengers.map((passenger) => ({ name: passenger.name })),
+      segments: booking.segments.map((segment) => {
+        const flight = flightsById.get(String(segment.flightId));
+        return {
+          flightNumber: flight?.flightNumber,
+          airlineName: airlinesById.get(String(flight?.airlineId))?.name,
+          departureAirportId: flight?.departureAirportId ?? '',
+          arrivalAirportId: flight?.arrivalAirportId ?? '',
+          departureUtc: segment.departureUtc,
+          arrivalUtc: segment.arrivalUtc,
+          cabinClass: segment.cabinClass,
+        };
+      }),
+    });
+
+    return {
+      buffer: Buffer.from(ics, 'utf8'),
+      filename: `flight-booking-${booking.reference}.ics`,
+    };
+  }
+
+  /**
+   * FLT-23's one access rule, shared by the e-ticket and the calendar export:
+   * the caller's own booking, paid, and carrying a reference. Anything else —
+   * including someone else's id — is a 404, never a hint that it exists.
+   */
+  private async activeBooking(
+    bookingId: string,
+    userId: string,
+  ): Promise<FlightBookingRecord & { reference: string }> {
+    const booking = await this.findOwned(bookingId, userId);
+    if (
+      !booking.reference ||
+      booking.status === 'pending_payment' ||
+      booking.status === 'expired' ||
+      booking.status === 'cancelled'
+    ) {
+      throw new AppError('NOT_FOUND', 'That booking has no active e-ticket.', [
+        { bookingId: String(booking._id), status: booking.status },
+      ]);
+    }
+    return booking as FlightBookingRecord & { reference: string };
   }
 
   /** The segment snapshot the booking keeps, taken inside the hold transaction. */
