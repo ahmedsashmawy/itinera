@@ -46,7 +46,7 @@ describe('Vertical spec 4 - parallel holds on one flight', () => {
     const flight = await harness.connection
       .collection('flights')
       .findOne({ _id: seeds.outboundFlightId });
-    const economy = (flight?.cabins as Array<Record<string, number>>).find(
+    const economy = ((flight?.cabins ?? []) as Array<Record<string, number>>).find(
       (cabin) => String(cabin._id) === String(seeds.outboundCabinId),
     );
 

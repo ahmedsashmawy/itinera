@@ -2,7 +2,7 @@
   "name": "travel-platform-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "Milestone 1 backend: auth, reference data, flights, hotels, payments, itineraries and blog",
+  "description": "Itinera backend API (NestJS 11 + MongoDB + Stripe)",
   "license": "UNLICENSED",
   "engines": {
     "node": "26.x"
@@ -14,8 +14,6 @@
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
     "seed": "ts-node src/seed/seed.ts",
-    "seed:eval": "ts-node src/seed/eval-seed.ts",
-    "seed:reset": "ts-node src/seed/eval-reset.ts",
     "export:openapi": "ts-node scripts/export-openapi.ts",
     "test": "jest --config test/jest-unit.json",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand",

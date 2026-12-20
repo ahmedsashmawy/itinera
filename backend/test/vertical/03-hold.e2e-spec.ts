@@ -50,7 +50,7 @@ describe('Vertical spec 3 - hold seats', () => {
     const flight = await harness.connection
       .collection('flights')
       .findOne({ _id: seeds.outboundFlightId });
-    const economy = (flight?.cabins as Array<Record<string, number>>).find(
+    const economy = ((flight?.cabins ?? []) as Array<Record<string, number>>).find(
       (cabin) => cabin._id.toString() === String(seeds.outboundCabinId),
     );
     expect(economy).toMatchObject({ capacity: 5, available: 2, held: 3 });
@@ -102,7 +102,7 @@ describe('Vertical spec 3 - hold seats', () => {
     const flight = await harness.connection
       .collection('flights')
       .findOne({ _id: seeds.secondOutboundFlightId });
-    const economy = (flight?.cabins as Array<Record<string, number>>).find(
+    const economy = ((flight?.cabins ?? []) as Array<Record<string, number>>).find(
       (cabin) => cabin._id.toString() === String(seeds.secondOutboundCabinId),
     );
     expect(economy).toMatchObject({ capacity: 5, available: 4, held: 1 });

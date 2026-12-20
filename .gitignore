@@ -53,6 +53,8 @@ docs/requirements/Project Description PNGs/
 .impeccable/
 .ui-review/
 .agents/skills/
+plans/
+skills-lock.json
 .aider*
 *.swp
 *.swo
@@ -68,5 +70,3 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 ~$*
-
-travel-booking-platform-submission.zip

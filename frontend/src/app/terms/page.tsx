@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Demo copy for the course submission. The platform does not process real
- * payments (Stripe test mode only); replace before any production use.
+ * Demo copy for the Itinera portfolio environment. The platform does not process real
+ * payments (Stripe test mode only); replace before any commercial launch.
  */
 export default function TermsPage() {
   return (
@@ -18,7 +18,7 @@ export default function TermsPage() {
         <CardHeader>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Terms of Service</h1>
           <CardDescription>
-            Demo terms for the Itinera course submission; they are not a commercial contract.
+            Demo terms for Itinera; they are not a commercial contract.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5 text-sm leading-relaxed text-muted-foreground">

@@ -185,7 +185,7 @@ describe('Flight change — FLT-27 (e2e)', () => {
     const flight = await harness.connection
       .collection('flights')
       .findOne({ _id: new Types.ObjectId(flightId) });
-    return (flight?.cabins as Array<{ _id: Types.ObjectId; capacity: number; available: number; held: number }>)
+    return ((flight?.cabins ?? []) as Array<{ _id: Types.ObjectId; capacity: number; available: number; held: number }>)
       .find((c) => c._id.equals(new Types.ObjectId(cabinId)))!;
   }
 

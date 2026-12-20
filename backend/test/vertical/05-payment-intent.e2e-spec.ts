@@ -287,7 +287,7 @@ describe('Vertical spec 5 - complete the held booking', () => {
     const before = await harness.connection
       .collection('flights')
       .findOne({ _id: seeds.outboundFlightId });
-    const beforeEconomy = (before?.cabins as Array<Record<string, number>>).find(
+    const beforeEconomy = ((before?.cabins ?? []) as Array<Record<string, number>>).find(
       (cabin) => String(cabin._id) === String(seeds.outboundCabinId),
     );
     const bookingsBefore = await harness.connection
@@ -323,7 +323,7 @@ describe('Vertical spec 5 - complete the held booking', () => {
     const after = await harness.connection
       .collection('flights')
       .findOne({ _id: seeds.outboundFlightId });
-    const afterEconomy = (after?.cabins as Array<Record<string, number>>).find(
+    const afterEconomy = ((after?.cabins ?? []) as Array<Record<string, number>>).find(
       (cabin) => String(cabin._id) === String(seeds.outboundCabinId),
     );
     expect(afterEconomy?.available).toBe(beforeEconomy?.available);

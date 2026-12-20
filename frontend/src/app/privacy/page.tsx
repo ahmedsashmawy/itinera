@@ -8,8 +8,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Demo copy for the course submission. Describes the data this workspace
- * actually stores; replace with reviewed legal copy before production use.
+ * Demo copy for the Itinera portfolio environment. Describes the data this workspace
+ * actually stores; replace with reviewed legal copy before any commercial launch.
  */
 export default function PrivacyPage() {
   return (
@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <CardHeader>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Privacy Policy</h1>
           <CardDescription>
-            Demo privacy notice for the Itinera course submission: what this workspace stores and why.
+            Demo privacy notice for Itinera: what this portfolio workspace stores and why.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5 text-sm leading-relaxed text-muted-foreground">
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
           <section className="flex flex-col gap-1.5">
             <h2 className="font-display text-base font-semibold text-foreground">Your controls</h2>
             <p>
-              You can edit your profile and currency, change your password, and keep itineraries private. Deactivated accounts are hidden from public views. Contact the project team through your course channel about data in this demo workspace.
+              You can edit your profile and currency, change your password, and keep itineraries private. Deactivated accounts are hidden from public views. Use synthetic test data only in this demo environment.
             </p>
           </section>
           <div className="flex flex-wrap gap-3 pt-2">

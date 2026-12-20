@@ -329,6 +329,7 @@ export function FlightChangeDrawer({
   const roundTrip = booking.type === 'round_trip';
 
   const [open, setOpen] = useState(false);
+  const [todayIso] = useState(() => new Date().toISOString().slice(0, 10));
   const [departureDate, setDepartureDate] = useState(() =>
     localDateIso(first?.departureUtc ?? new Date().toISOString(), first?.departureTimeZone ?? 'UTC'),
   );
@@ -471,7 +472,7 @@ export function FlightChangeDrawer({
           <DatePicker
             label="New departure date"
             value={departureDate}
-            minDate={new Date().toISOString().slice(0, 10)}
+            minDate={todayIso}
             onChange={(value) => setDepartureDate(value ?? '')}
           />
           {roundTrip && (

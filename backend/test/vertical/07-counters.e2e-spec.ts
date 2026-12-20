@@ -49,7 +49,7 @@ describe('Vertical spec 7 - seat counters after confirm, expiry and cancel', () 
 
   async function counter(flightId: Types.ObjectId, cabinId: Types.ObjectId) {
     const flight = await harness.connection.collection('flights').findOne({ _id: flightId });
-    return (flight?.cabins as Array<Record<string, number>>).find(
+    return ((flight?.cabins ?? []) as Array<Record<string, number>>).find(
       (cabin) => String(cabin._id) === String(cabinId),
     ) as { capacity: number; available: number; held: number };
   }

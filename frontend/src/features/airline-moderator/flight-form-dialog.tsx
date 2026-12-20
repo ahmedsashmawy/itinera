@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -368,9 +369,9 @@ export function FlightFormDialog({
                 {bannerError.toLowerCase().includes('baggage') ? (
                   <>
                     {' '}
-                    <a className="font-medium underline underline-offset-2" href="/moderator/airline">
+                    <Link className="font-medium underline underline-offset-2" href="/moderator/airline">
                       Set the baggage policy
-                    </a>
+                    </Link>
                     .
                   </>
                 ) : null}
