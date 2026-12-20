@@ -1,4 +1,4 @@
-import { validateEnv } from '../../src/config/env';
+import { platformCurrency, validateEnv } from '../../src/config/env';
 
 const VALID_ENV = {
   MONGODB_URI: 'mongodb+srv://user:pass@cluster.mongodb.net/?retryWrites=true',
@@ -49,5 +49,19 @@ describe('validateEnv', () => {
         CORS_ORIGIN: 'http://localhost:3000, *',
       }),
     ).toThrow(/CORS_ORIGIN cannot contain wildcard/);
+  });
+});
+
+describe('platformCurrency', () => {
+  it('uppercases configured values, trims whitespace, and defaults to USD when unset or blank', () => {
+    const configWith = (value: string | undefined) => ({
+      get: () => value,
+    });
+
+    expect(platformCurrency(configWith('egp'))).toBe('EGP');
+    expect(platformCurrency(configWith(' eur '))).toBe('EUR');
+    expect(platformCurrency(configWith(''))).toBe('USD');
+    expect(platformCurrency(configWith('   '))).toBe('USD');
+    expect(platformCurrency(configWith(undefined))).toBe('USD');
   });
 });

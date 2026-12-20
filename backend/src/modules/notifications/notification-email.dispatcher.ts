@@ -5,7 +5,7 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
 
 import { JobLeaseService } from '../../common/leases/job-lease.service';
-import { Env } from '../../config/env';
+import { Env, platformCurrency } from '../../config/env';
 import { Notification } from '../../database/schemas/notification.schema';
 import { MailService } from '../mail/mail.service';
 import { renderNotificationEmail } from './notification-email';
@@ -77,7 +77,7 @@ export class NotificationEmailDispatcher implements OnModuleInit {
   /** Public so e2e can run one pass with the scheduler off and assert the outbox state. */
   async drain(limit = 50): Promise<MailDrainResult> {
     const since = new Date(Date.now() - RETRY_WINDOW_MS);
-    const platformCurrency = (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
+    const currency = platformCurrency(this.config);
     const rows = await this.notifications
       .find({
         $or: [{ emailStatus: 'pending' }, { emailStatus: 'failed', createdAt: { $gte: since } }],
@@ -101,7 +101,7 @@ export class NotificationEmailDispatcher implements OnModuleInit {
         row.type,
         row.payload ?? {},
         recipient.name ?? 'there',
-        platformCurrency,
+        currency,
       );
       try {
         await this.mail.send({ to: recipient.email, ...body });

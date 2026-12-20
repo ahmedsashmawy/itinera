@@ -4,6 +4,7 @@ import { randomBytes } from 'crypto';
 import { Connection, Model, Schema, Types } from 'mongoose';
 
 import { TimezoneService } from '../../common/timezone/timezone.service';
+import { DEFAULT_PLATFORM_CURRENCY } from '../../config/env';
 import { HotelSchema, RoomSchema } from '../../database/schemas/hotel-catalog.schema';
 import { User, UserDocument, UserSchema } from '../../database/schemas/user.schema';
 import { HOTEL_MODEL, HotelRecord } from '../hotel-fields';
@@ -148,7 +149,7 @@ async function ensureSeededPayment(
         bookingId,
         userId,
         amountMinor,
-        currency: (process.env.PLATFORM_CURRENCY ?? 'USD').toUpperCase(),
+        currency: (process.env.PLATFORM_CURRENCY?.trim() || DEFAULT_PLATFORM_CURRENCY).toUpperCase(),
         stripePaymentIntentId: `pi_seed_${reference.toLowerCase()}`,
         status: 'succeeded',
         purpose: 'booking',
@@ -170,7 +171,7 @@ async function ensureGuest(users: Model<UserDocument>, logger: Logger): Promise<
     name: 'Nour Hassan',
     email: DEMO_GUEST_EMAIL,
     passwordHash: await hashPassword(password),
-    preferredCurrency: (process.env.PLATFORM_CURRENCY ?? 'USD').toUpperCase(),
+    preferredCurrency: (process.env.PLATFORM_CURRENCY?.trim() || DEFAULT_PLATFORM_CURRENCY).toUpperCase(),
     role: 'user',
     status: 'active',
     mustChangePassword: false,

@@ -92,3 +92,50 @@ export function formatDuration(totalMinutes: number): string {
   if (mins === 0) return `${hours}h`;
   return `${hours}h ${mins}m`;
 }
+
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_MS = 86_400_000;
+
+/**
+ * True only for a real calendar date in `YYYY-MM-DD` (rejects impossible days
+ * such as `2027-02-30` or `2027-13-01`).
+ */
+export function isIsoDate(value: string | null | undefined): value is string {
+  const match = value ? ISO_DATE_RE.exec(value) : null;
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+/** Local calendar date formatted as `YYYY-MM-DD` (no UTC shift). */
+export function toIsoDate(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Local `Date` for a valid `YYYY-MM-DD` calendar date (no UTC shift). */
+export function parseIsoDate(value: string | null | undefined): Date | undefined {
+  if (!isIsoDate(value)) return undefined;
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+/** Nights in the half-open stay `[checkIn, checkOut)`; 0 when invalid or reversed. */
+export function nightsBetween(
+  checkIn: string | null | undefined,
+  checkOut: string | null | undefined,
+): number {
+  if (!isIsoDate(checkIn) || !isIsoDate(checkOut)) return 0;
+  const utc = (iso: string) => {
+    const [year, month, day] = iso.split('-').map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.max(0, Math.round((utc(checkOut) - utc(checkIn)) / DAY_MS));
+}

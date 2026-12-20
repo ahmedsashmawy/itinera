@@ -1,4 +1,5 @@
 import { createLoader, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs/server';
+import { isIsoDate } from '@/lib/format/dates';
 import { BOOKING_STATUSES, type ReservationFilters } from './hotel-booking-model';
 
 /**
@@ -15,16 +16,8 @@ export const reservationParsers = {
 
 export const loadReservationParams = createLoader(reservationParsers);
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
 /** `YYYY-MM-DD` that names a real day: `2027-02-30` and `2027-13-01` are rejected (the backend would 400). */
-export function isCalendarDate(value: string | null | undefined): value is string {
-  const match = value ? ISO_DATE.exec(value) : null;
-  if (!match) return false;
-  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
-}
+export const isCalendarDate = isIsoDate;
 
 /** Drops malformed or impossible dates, a reversed range and bad pages before they reach the backend. */
 export function normalizeReservationFilters(raw: {

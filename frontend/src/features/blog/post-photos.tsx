@@ -8,16 +8,8 @@ import { ImageUploadField } from '@/features/media/image-upload-field';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
+import { normalizeUploadPath } from '@/lib/format/media';
 import { refreshPostPhotos } from './post-actions';
-
-function uploadPath(value: string) {
-  try {
-    const path = new URL(value, 'https://x.local').pathname;
-    return path.startsWith('/uploads/') ? path : null;
-  } catch {
-    return null;
-  }
-}
 
 async function removeStoredImage(endpoint: string, url: string, filename: string) {
   let imageId = filename;
@@ -75,7 +67,7 @@ export function PostPhotos({ postId, initialImages }: { postId: string; initialI
   }
   async function remove() {
     if (!selected || busy.current) return;
-    const filename = uploadPath(selected)?.split('/').pop();
+    const filename = normalizeUploadPath(selected)?.split('/').pop();
     if (!filename) return;
     busy.current = true;
     setRemoving(true);
@@ -100,7 +92,7 @@ export function PostPhotos({ postId, initialImages }: { postId: string; initialI
       {images.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {images.map((url, i) => {
-            const src = uploadPath(url);
+            const src = normalizeUploadPath(url);
             return (
               <li key={url} className="min-w-0">
                 {src && (

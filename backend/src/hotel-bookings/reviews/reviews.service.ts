@@ -9,7 +9,7 @@ import { TransactionRunner } from '../../common/transactions/transaction-runner.
 import { parseObjectId } from '../../common/validation/object-id';
 import { User } from '../../database/schemas/user.schema';
 import { HotelAccessService } from '../../modules/hotels/hotel-access.service';
-import { displayUserName } from '../../modules/users/user-profile';
+import { DELETED_USER, displayUserName } from '../../modules/users/user-profile';
 import { HotelBookingService } from '../booking/hotel-booking.service';
 import { StoredBooking } from '../booking/booking-view';
 import { RATING_MAX, RATING_MIN, REVIEW_COMMENT_MAX, REVIEW_REPLY_MAX } from '../hotel-booking.constants';
@@ -52,7 +52,7 @@ function toReviewView(review: StoredReview, authors: Map<string, string>): Revie
     bookingId: String(review.bookingId),
     userId: String(review.userId),
     // Accounts are deactivated, never deleted (ACC-12), so a missing author is a broken reference.
-    author: authors.get(String(review.userId)) ?? 'Deleted user',
+    author: authors.get(String(review.userId)) ?? DELETED_USER,
     rating: review.rating,
     ...(review.comment !== undefined && { comment: review.comment }),
     ...(review.reply && { reply: { body: review.reply.body, at: review.reply.at } }),

@@ -4,6 +4,7 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, Types } from 'mongoose';
 
 import { buildDateRangeFilter } from '../../common/dates/date-range';
+import { platformCurrency } from '../../config/env';
 import { AnalyticsQueryDto, AnalyticsView, ProviderAnalyticsView } from './dto/admin.dto';
 
 interface GroupRow {
@@ -90,7 +91,7 @@ export class AdminAnalyticsService {
     return {
       from: query.from ?? null,
       to: query.to ?? null,
-      currency: (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase(),
+      currency: platformCurrency(this.config),
       totals: {
         bookings: flightBookings + hotelBookings,
         revenueMinor:

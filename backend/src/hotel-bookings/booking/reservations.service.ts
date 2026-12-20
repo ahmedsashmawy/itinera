@@ -9,7 +9,7 @@ import { TimezoneService } from '../../common/timezone/timezone.service';
 import { parseObjectId } from '../../common/validation/object-id';
 import { User } from '../../database/schemas/user.schema';
 import { HotelAccessService } from '../../modules/hotels/hotel-access.service';
-import { displayUserName } from '../../modules/users/user-profile';
+import { DELETED_USER, displayUserName } from '../../modules/users/user-profile';
 import { CancellationQuote } from '../cancellation/refund';
 import { BookingGroup } from '../hotel-booking.constants';
 import { HOTEL_MODEL, hotelClock, HotelRecord } from '../hotel-fields';
@@ -171,7 +171,7 @@ export class HotelReservationsService {
         id: String(b._id),
         ...(b.reference !== undefined && { reference: b.reference }),
         status: b.status,
-        guest: { userId: String(b.userId), ...(guests.get(String(b.userId)) ?? { name: 'Deleted user' }) },
+        guest: { userId: String(b.userId), ...(guests.get(String(b.userId)) ?? { name: DELETED_USER }) },
         checkIn: b.checkIn,
         checkOut: b.checkOut,
         rooms: b.rooms.map((r) => ({ roomId: String(r.roomId), roomNumber: r.roomNumber, guests: r.guests })),

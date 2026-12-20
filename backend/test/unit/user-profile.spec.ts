@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { displayUserName, toUserProfile } from '../../src/modules/users/user-profile';
+import { DELETED_USER, displayUserName, toUserProfile } from '../../src/modules/users/user-profile';
 import { User } from '../../src/database/schemas/user.schema';
 
 describe('UserProfile helpers (ACC-04, ACC-12, ACC-13)', () => {
@@ -45,6 +45,6 @@ describe('UserProfile helpers (ACC-04, ACC-12, ACC-13)', () => {
   it('masks only deactivated users as Deleted user while keeping suspended users names', () => {
     expect(displayUserName({ name: 'Nour', status: 'active' })).toBe('Nour');
     expect(displayUserName({ name: 'Nour', status: 'suspended' })).toBe('Nour');
-    expect(displayUserName({ name: 'Nour', status: 'deactivated' })).toBe('Deleted user');
+    expect(displayUserName({ name: 'Nour', status: 'deactivated' })).toBe(DELETED_USER);
   });
 });

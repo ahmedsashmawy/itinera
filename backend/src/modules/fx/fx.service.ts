@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { JobLeaseService } from '../../common/leases/job-lease.service';
+import { platformCurrency } from '../../config/env';
 import { ExchangeRate } from '../../database/schemas/exchange-rate.schema';
 import { CurrencyService } from '../reference/currency.service';
 
@@ -157,7 +158,7 @@ export class FxService {
   }
 
   private async fetchRates(codes: string[]): Promise<RatesSnapshot | null> {
-    const base = (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
+    const base = platformCurrency(this.config);
     const apiBase = this.config.get<string>('FX_API_BASE') ?? 'https://api.fxratesapi.com';
     const apiKey = this.config.get<string>('FX_API_KEY');
     const url = new URL('/latest', apiBase);

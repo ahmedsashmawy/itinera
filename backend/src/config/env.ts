@@ -29,6 +29,15 @@ export interface Env {
 
 const CURRENCY_CODE_PATTERN = /^[A-Z]{3}$/;
 
+export const DEFAULT_PLATFORM_CURRENCY = 'USD';
+
+/** Reads the uppercased platform currency (PAY-04) from Nest ConfigService. */
+export function platformCurrency(config: {
+  get(propertyPath: 'PLATFORM_CURRENCY'): string | undefined;
+}): string {
+  return (config.get('PLATFORM_CURRENCY')?.trim() || DEFAULT_PLATFORM_CURRENCY).toUpperCase();
+}
+
 /**
  * Validates the 26 variables from PLAN.md section 7 at startup so missing or
  * invalid configuration fails fast with all issues listed together.

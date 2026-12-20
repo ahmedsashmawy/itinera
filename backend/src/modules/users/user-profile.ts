@@ -55,10 +55,13 @@ function safeIso(value: unknown): string {
   return Number.isNaN(date.getTime()) ? new Date(0).toISOString() : date.toISOString();
 }
 
+/** ACC-12 / ACC-16: public display name shown for deactivated accounts. */
+export const DELETED_USER = 'Deleted user';
+
 /**
  * ACC-12 / ACC-16: deactivated authors appear as "Deleted user" on comments
  * and reviews, while suspended accounts keep their display name.
  */
 export function displayUserName(user: Pick<User, 'name' | 'status'>): string {
-  return user.status === 'deactivated' ? 'Deleted user' : user.name;
+  return user.status === 'deactivated' ? DELETED_USER : user.name;
 }

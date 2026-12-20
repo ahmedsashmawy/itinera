@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { AppError } from '../../common/errors/app-error';
+import { platformCurrency } from '../../config/env';
 import { extractDuplicateFields, isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
 import {
@@ -87,7 +88,7 @@ export class PaymentsService {
 
     const intent = await this.stripe.createIntent({
       amountMinor: booking.totalMinor,
-      currency: this.platformCurrency(),
+      currency: platformCurrency(this.config),
       bookingType: booking.type,
       bookingId: booking.id,
       userId,
@@ -100,7 +101,7 @@ export class PaymentsService {
         bookingId: new Types.ObjectId(booking.id),
         userId: new Types.ObjectId(userId),
         amountMinor: booking.totalMinor,
-        currency: intent.currency || this.platformCurrency(),
+        currency: intent.currency || platformCurrency(this.config),
         stripePaymentIntentId: intent.id,
         status: intentStatusToPaymentStatus(intent.status),
         purpose: BOOKING_PURPOSE,
@@ -165,7 +166,7 @@ export class PaymentsService {
 
     const intent = await this.stripe.createIntent({
       amountMinor: input.amountMinor,
-      currency: this.platformCurrency(),
+      currency: platformCurrency(this.config),
       bookingType: 'flight',
       bookingId: input.bookingId,
       userId: input.userId,
@@ -178,7 +179,7 @@ export class PaymentsService {
       bookingId: new Types.ObjectId(input.bookingId),
       userId: new Types.ObjectId(input.userId),
       amountMinor: input.amountMinor,
-      currency: intent.currency || this.platformCurrency(),
+      currency: intent.currency || platformCurrency(this.config),
       stripePaymentIntentId: intent.id,
       status: intentStatusToPaymentStatus(intent.status),
       purpose: 'fare_difference',
@@ -422,10 +423,6 @@ export class PaymentsService {
     const payment = id ? await this.payments.findById(id) : null;
     if (!payment) throw new AppError('NOT_FOUND', 'No payment with that id.');
     return payment;
-  }
-
-  private platformCurrency(): string {
-    return (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
   }
 }
 

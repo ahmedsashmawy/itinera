@@ -5,6 +5,7 @@ import { verify as verifyHash, hash as hashPassword } from '@node-rs/argon2';
 import { Model } from 'mongoose';
 import { Request } from 'express';
 import { AppError } from '../../common/errors/app-error';
+import { platformCurrency } from '../../config/env';
 import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { IDLE_TIMEOUT_MS, SessionTokensService } from '../../common/auth/session-tokens.service';
 import { hashToken, randomToken } from '../../common/security/tokens';
@@ -50,7 +51,7 @@ export class AuthService {
     private readonly mail: MailService,
     config: ConfigService,
   ) {
-    this.platformCurrency = config.get<string>('PLATFORM_CURRENCY') ?? 'USD';
+    this.platformCurrency = platformCurrency(config);
     this.emailVerificationRequired = config.get<boolean>('EMAIL_VERIFICATION_REQUIRED') ?? false;
     this.appBaseUrl = (config.get<string>('APP_BASE_URL') ?? 'http://localhost:3000').replace(
       /\/+$/,

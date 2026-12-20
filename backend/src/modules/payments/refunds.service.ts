@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { ClientSession, Model, Types } from 'mongoose';
 import { AppError } from '../../common/errors/app-error';
+import { platformCurrency } from '../../config/env';
 import { UserRole } from '../../database/schemas/user.schema';
 import {
   BookingType,
@@ -401,7 +402,7 @@ export class RefundsService {
       if (remainingToRefund <= 0) break;
       const available = candidate.amountMinor - (refundedByPayment.get(String(candidate._id)) ?? 0);
       if (available <= 0) continue;
-      assertPlatformCurrency(candidate.currency, this.platformCurrency());
+      assertPlatformCurrency(candidate.currency, platformCurrency(this.config));
       const slice = Math.min(available, remainingToRefund);
       slices.push({ payment: candidate, amountMinor: slice });
       remainingToRefund -= slice;
@@ -543,7 +544,7 @@ export class RefundsService {
 
     // PAY-04: a refund settles in the currency the payment was charged in, and
     // that currency is the platform currency by construction.
-    assertPlatformCurrency(payment.currency, this.platformCurrency());
+    assertPlatformCurrency(payment.currency, platformCurrency(this.config));
 
     let refund: StripeRefundView;
     let status: RefundStatus;
@@ -607,10 +608,6 @@ export class RefundsService {
     }
 
     return { refundId: String(row._id), stripeRefundId: refund.id, amountMinor, status };
-  }
-
-  private platformCurrency(): string {
-    return (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
   }
 }
 

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { PdfDocumentService } from '../../common/pdf/pdf-document.service';
+import { platformCurrency } from '../../config/env';
 import {
   Flight,
   FlightSchema,
@@ -88,7 +89,7 @@ import {
       useFactory: (money: CurrencyService, config: ConfigService) =>
         new PdfDocumentService(
           money,
-          config.get<string>('PLATFORM_CURRENCY') ?? 'USD',
+          platformCurrency(config),
         ),
     },
     { provide: FLIGHT_INVENTORY, useExisting: FlightInventoryService },

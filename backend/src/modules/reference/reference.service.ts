@@ -7,6 +7,7 @@ import {
   paginate,
   paginateArray,
 } from '../../common/pagination/pagination';
+import { platformCurrency } from '../../config/env';
 import { City, Country } from '../../database/schemas/reference.schemas';
 import { CurrencyService } from './currency.service';
 import { ReferenceConfigDto } from './dto/reference-config.dto';
@@ -43,7 +44,7 @@ export class ReferenceService {
   /** Public configuration every client needs before it renders an amount. */
   getConfig(): ReferenceConfigDto {
     return {
-      platformCurrency: (this.config.get<string>('PLATFORM_CURRENCY') ?? 'EGP').toUpperCase(),
+      platformCurrency: platformCurrency(this.config),
     };
   }
 }

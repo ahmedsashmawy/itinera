@@ -1,4 +1,5 @@
 import type { KiboGalleryImage } from '@/components/kibo/image-zoom';
+import { isIsoDate, nightsBetween } from '@/lib/format/dates';
 import { normalizeMediaUrl } from '@/lib/format/media';
 import type { CancellationTier, HotelView } from './hotel-types';
 
@@ -6,12 +7,12 @@ import type { CancellationTier, HotelView } from './hotel-types';
 export { PLATFORM_CURRENCY } from '@/lib/format/money';
 /** Re-exported from the shared media helper so hotel code has one source of truth. */
 export { normalizeMediaUrl } from '@/lib/format/media';
+/** Re-exported from the shared calendar-date helper so hotel code has one source of truth. */
+export { nightsBetween };
+export const isCalendarDate = isIsoDate;
 
 /** HTL-02 / HTL-08: the backend rejects stays and status windows longer than this. */
 export const MAX_STAY_NIGHTS = 92;
-
-const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Builds the `<KiboImageZoom images={...} />` gallery from the hotel's photo list. */
 export function toGalleryImages(hotel: Pick<HotelView, 'name' | 'photos'>): KiboGalleryImage[] {
@@ -25,19 +26,6 @@ export function toGalleryImages(hotel: Pick<HotelView, 'name' | 'photos'>): Kibo
         ? `${hotel.name}, photo ${index + 1} of ${sources.length}`
         : `${hotel.name}, photo`,
   }));
-}
-
-export function isCalendarDate(value: string | undefined | null): value is string {
-  if (!value || !CALENDAR_DATE.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}
-
-/** Nights in the half-open stay `[checkIn, checkOut)`. */
-export function nightsBetween(checkIn: string, checkOut: string): number {
-  const start = Date.parse(`${checkIn}T00:00:00Z`);
-  const end = Date.parse(`${checkOut}T00:00:00Z`);
-  return Math.round((end - start) / DAY_MS);
 }
 
 export interface StaySearchParams {

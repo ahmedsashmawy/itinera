@@ -5,6 +5,8 @@ import { Model, Types } from 'mongoose';
 
 import type { AuthContext } from '../common/auth/auth.decorators';
 import { AppError } from '../common/errors/app-error';
+import { platformCurrency } from '../config/env';
+import { DELETED_USER } from '../modules/users/user-profile';
 import { PdfDocumentService } from '../common/pdf/pdf-document.service';
 import {
   PageMeta,
@@ -207,7 +209,7 @@ export class ItinerariesService {
       computed.sourceAuthorId ? [computed.sourceAuthorId] : [],
     );
     return computed.sourceAuthorId
-      ? { ...computed, sourceAuthorName: names.get(String(computed.sourceAuthorId)) ?? 'Deleted user' }
+      ? { ...computed, sourceAuthorName: names.get(String(computed.sourceAuthorId)) ?? DELETED_USER }
       : computed;
   }
 
@@ -593,7 +595,7 @@ export class ItinerariesService {
       if (isOwner && row.actualMinor > 0) {
         totals.push({
           label: `${humaniseLabel(row.category)} (linked bookings)`,
-          amount: this.currency.format(row.actualMinor, this.platformCurrency),
+          amount: this.currency.format(row.actualMinor, platformCurrency(this.config)),
         });
       }
     }
@@ -745,10 +747,10 @@ export class ItinerariesService {
       ...computed,
       author: {
         id: String(doc.userId),
-        name: names.get(String(doc.userId)) ?? 'Deleted user',
+        name: names.get(String(doc.userId)) ?? DELETED_USER,
       },
       ...(computed.sourceAuthorId
-        ? { sourceAuthorName: names.get(String(computed.sourceAuthorId)) ?? 'Deleted user' }
+        ? { sourceAuthorName: names.get(String(computed.sourceAuthorId)) ?? DELETED_USER }
         : {}),
     };
   }
@@ -827,10 +829,10 @@ export class ItinerariesService {
           ...view,
           author: {
             id: String(row.userId),
-            name: names.get(String(row.userId)) ?? 'Deleted user',
+            name: names.get(String(row.userId)) ?? DELETED_USER,
           },
           ...(view.sourceAuthorId
-            ? { sourceAuthorName: names.get(String(view.sourceAuthorId)) ?? 'Deleted user' }
+            ? { sourceAuthorName: names.get(String(view.sourceAuthorId)) ?? DELETED_USER }
             : {}),
         };
       }),
@@ -903,7 +905,7 @@ export class ItinerariesService {
     const names = await this.userNamesByIds([String(source.userId)]);
     return {
       ...view,
-      sourceAuthorName: names.get(String(source.userId)) ?? 'Deleted user',
+      sourceAuthorName: names.get(String(source.userId)) ?? DELETED_USER,
     };
   }
 
@@ -1081,7 +1083,7 @@ export class ItinerariesService {
       throw this.invalid('bookingId', 'must be a confirmed booking');
     }
 
-    const currency = await this.currency.assertSupported(this.platformCurrency);
+    const currency = await this.currency.assertSupported(platformCurrency(this.config));
     const updated = await this.model.updateOne(
       { _id: id, userId: caller.userId, version: doc.version, 'days._id': day._id },
       {
@@ -1237,10 +1239,6 @@ export class ItinerariesService {
 
   /* --------------------------------------------------------- helpers */
 
-  private get platformCurrency(): string {
-    return (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
-  }
-
   /** ACC-09: the display currency is the user's preference, not a client claim. */
   private async userCurrency(caller: AuthContext): Promise<string> {
     const user = await this.users
@@ -1248,7 +1246,7 @@ export class ItinerariesService {
       .select('preferredCurrency')
       .lean<{ preferredCurrency?: string }>()
       .exec();
-    return user?.preferredCurrency?.toUpperCase() ?? this.platformCurrency;
+    return user?.preferredCurrency?.toUpperCase() ?? platformCurrency(this.config);
   }
 
   /** The one error shape a module raises; ErrorFilter supplies the status and envelope. */
@@ -1297,7 +1295,7 @@ export class ItinerariesService {
     return {
       data: page.data.map((item) =>
         item.sourceAuthorId
-          ? { ...item, sourceAuthorName: names.get(String(item.sourceAuthorId)) ?? 'Deleted user' }
+          ? { ...item, sourceAuthorName: names.get(String(item.sourceAuthorId)) ?? DELETED_USER }
           : item,
       ),
       meta: page.meta,
@@ -1391,15 +1389,15 @@ export class ItinerariesService {
 
   /** The read-time rate table: one snapshot per request, never a second cache. */
   private async quote(display?: string, caller?: AuthContext): Promise<RateQuote> {
-    const fallback = caller ? await this.userCurrency(caller) : this.platformCurrency;
+    const fallback = caller ? await this.userCurrency(caller) : platformCurrency(this.config);
     const code = await this.currency.assertSupported(display ?? fallback);
     const snapshot = await this.fx.getRates();
     if (!snapshot) {
-      return { displayCurrency: code, platformCurrency: this.platformCurrency, rates: {}, available: false };
+      return { displayCurrency: code, platformCurrency: platformCurrency(this.config), rates: {}, available: false };
     }
     return {
       displayCurrency: code,
-      platformCurrency: this.platformCurrency,
+      platformCurrency: platformCurrency(this.config),
       rates: snapshot.rates,
       rateDate: snapshot.date,
       available: true,

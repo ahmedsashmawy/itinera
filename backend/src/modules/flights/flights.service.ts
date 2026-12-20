@@ -5,6 +5,7 @@ import { Response } from 'express';
 import { Model, Types } from 'mongoose';
 import { AuthContext } from '../../common/auth/auth.decorators';
 import { AppError } from '../../common/errors/app-error';
+import { platformCurrency } from '../../config/env';
 import { isDuplicateKeyError } from '../../common/errors/mongo-errors';
 import { buildMeta, PageQueryDto, pageQuery } from '../../common/pagination/pagination';
 import { TimezoneService } from '../../common/timezone/timezone.service';
@@ -444,7 +445,7 @@ export class FlightsService {
       };
     }
 
-    const currency = (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
+    const currency = platformCurrency(this.config);
 
     // Status and inventory commit first; the Stripe calls run after commit
     // because external calls must not sit inside the session.

@@ -1,5 +1,9 @@
+import { isIsoDate, nightsBetween, parseIsoDate, toIsoDate } from '@/lib/format/dates';
 import { normalizeMediaUrl } from '@/lib/format/media';
 import type { HotelSort, SortOrder } from './search-params';
+
+/** Re-exported from the shared calendar-date helper so hotel-search keeps its public API. */
+export { isIsoDate, nightsBetween, parseIsoDate, toIsoDate };
 
 /** Re-exported from the canonical money helper so hotel code has one source of truth. */
 export { PLATFORM_CURRENCY } from '@/lib/format/money';
@@ -14,7 +18,6 @@ export const MAX_ROOMS = 20;
 /** The backend rejects longer stays (`MAX_STAY_NIGHTS` in hotel-booking.constants.ts). */
 export const MAX_STAY_NIGHTS = 92;
 
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 
 /** `GET /api/hotels/search` result row (`HotelSearchResult`, P6.md §4). Keyed by `id`. */
@@ -98,14 +101,6 @@ export function normalizeCriteria(raw: RawHotelSearchParams): HotelSearchCriteri
 /** True once the visitor has started a search (a place or a date is in the URL). */
 export function hasSearchIntent(criteria: HotelSearchCriteria): boolean {
   return Boolean(criteria.cityId || criteria.countryCode || criteria.checkIn || criteria.checkOut);
-}
-
-export function isIsoDate(value: string | null | undefined): value is string {
-  if (!value) return false;
-  const match = ISO_DATE.exec(value);
-  if (!match) return false;
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
-  return date.getUTCMonth() === Number(match[2]) - 1 && date.getUTCDate() === Number(match[3]);
 }
 
 /**
@@ -209,29 +204,4 @@ export function hotelDetailHref(
   params.set('guests', String(stay.guests));
   params.set('rooms', String(stay.rooms));
   return `/hotels/${encodeURIComponent(hotelId)}?${params.toString()}`;
-}
-
-/** `YYYY-MM-DD` for a local calendar date. */
-export function toIsoDate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-/** Local `Date` for a `YYYY-MM-DD` calendar date (no UTC shift). */
-export function parseIsoDate(value: string | null | undefined): Date | undefined {
-  if (!isIsoDate(value)) return undefined;
-  const [y, m, d] = value.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-/** Nights in the half-open stay `[checkIn, checkOut)`; 0 when the range is invalid. */
-export function nightsBetween(checkIn: string | null | undefined, checkOut: string | null | undefined): number {
-  if (!isIsoDate(checkIn) || !isIsoDate(checkOut)) return 0;
-  const utc = (iso: string) => {
-    const [y, m, d] = iso.split('-').map(Number);
-    return Date.UTC(y, m - 1, d);
-  };
-  return Math.max(0, Math.round((utc(checkOut) - utc(checkIn)) / 86_400_000));
 }

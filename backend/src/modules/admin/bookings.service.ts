@@ -4,6 +4,7 @@ import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, PipelineStage, Types } from 'mongoose';
 
 import { buildDateRangeFilter } from '../../common/dates/date-range';
+import { platformCurrency } from '../../config/env';
 import { BookingStatus } from '../../common/enums/booking-status';
 import { buildPage, pageQuery } from '../../common/pagination/pagination';
 import { AdminBookingView, AdminBookingsQueryDto, BookingKind } from './dto/admin.dto';
@@ -38,7 +39,7 @@ export class AdminBookingsService {
     @InjectConnection() private readonly connection: Connection,
     config: ConfigService,
   ) {
-    this.currency = config.get<string>('PLATFORM_CURRENCY') ?? 'EGP';
+    this.currency = platformCurrency(config);
   }
 
   async list(query: AdminBookingsQueryDto) {

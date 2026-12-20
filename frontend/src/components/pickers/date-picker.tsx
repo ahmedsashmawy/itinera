@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Calendar as CalendarBlankIcon } from 'lucide-react';
 import { DayPicker } from 'react-day-picker';
 import { Button } from '@/components/ui/button';
+import { parseIsoDate, toIsoDate } from '@/lib/format/dates';
 import { CalendarChevron, calendarClassNames } from './calendar-classnames';
 import { PickerField } from './picker-field';
 import { PickerSurface } from './picker-surface';
@@ -44,19 +45,6 @@ function startOfToday(): Date {
 
 function startOfMonth(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
-}
-
-/** Parse as a local calendar date — `new Date(iso)` would shift the day. */
-function parseIsoDate(iso?: string): Date | undefined {
-  const match = iso ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso) : null;
-  if (!match) return undefined;
-  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-}
-
-function toIsoDate(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 /** `Fri 12 Dec`, with the year only when it is not the current one (en-GB). */

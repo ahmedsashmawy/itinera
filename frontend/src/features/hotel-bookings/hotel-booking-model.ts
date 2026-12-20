@@ -7,6 +7,8 @@
 
 /** Re-exported from the canonical money helper so hotel code has one source of truth. */
 export { PLATFORM_CURRENCY } from '@/lib/format/money';
+/** Re-exported from the shared calendar-date helper so hotel bookings share one source of truth. */
+export { parseIsoDate, toIsoDate } from '@/lib/format/dates';
 
 export const REVIEW_COMMENT_MAX = 1000;
 /** HTL-26: `ReplyToReviewDto.body` is trimmed, then must be 1 to 500 characters. */
@@ -152,21 +154,6 @@ export function formatCalendarDate(isoDate: string, options: { weekday?: boolean
     day: 'numeric',
     year: 'numeric',
   }).format(date);
-}
-
-/** A calendar day picked in the browser as `YYYY-MM-DD` (local date, no zone shift). */
-export function toIsoDate(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-/** `YYYY-MM-DD` as a local `Date` for date pickers; `undefined` when malformed. */
-export function parseIsoDate(isoDate: string | null | undefined): Date | undefined {
-  const match = isoDate ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate) : null;
-  if (!match) return undefined;
-  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
 }
 
 export function formatStay(checkIn: string, checkOut: string): string {

@@ -6,6 +6,7 @@ import { randomBytes } from 'crypto';
 import { readFile } from 'fs/promises';
 import { Connection, Model } from 'mongoose';
 import { resolve } from 'path';
+import { platformCurrency } from '../config/env';
 import { PASSWORD_MESSAGE, passwordMeetsRule } from '../common/security/password.rules';
 import { TimezoneService } from '../common/timezone/timezone.service';
 import { Airline, Flight } from '../database/schemas/flight-catalog.schema';
@@ -137,10 +138,10 @@ export class SeedService {
     const supported = [...new Set(countryRows.map((row) => row.currency?.toUpperCase()).filter(Boolean))].sort();
     this.logger.log(`Supported currencies: ${supported.join(', ')}`);
 
-    const platformCurrency = (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase();
-    if (!supported.includes(platformCurrency)) {
+    const currency = platformCurrency(this.config);
+    if (!supported.includes(currency)) {
       throw new Error(
-        `PLATFORM_CURRENCY=${platformCurrency} is not in Countries.csv (${supported.join(', ')}).`,
+        `PLATFORM_CURRENCY=${currency} is not in Countries.csv (${supported.join(', ')}).`,
       );
     }
 
@@ -150,7 +151,7 @@ export class SeedService {
     // P6's demo bookings sit on the hotel and rooms seeded just above (HTL-20, HTL-23, HTL-24).
     await seedHotelBookingsDemo(this.connection);
     // F38: the flagship public plan links one of those Confirmed bookings (ITN-27).
-    await seedFlagshipItinerary(this.connection, platformCurrency);
+    await seedFlagshipItinerary(this.connection, currency);
   }
 
   /**
@@ -310,7 +311,7 @@ export class SeedService {
       name: 'Nile View Moderator',
       email: DEMO_HOTEL_MODERATOR_EMAIL,
       passwordHash: await hashPassword(password),
-      preferredCurrency: (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase(),
+      preferredCurrency: platformCurrency(this.config),
       role: 'moderator',
       providerType: 'hotel',
       providerId: hotel._id,
@@ -365,7 +366,7 @@ export class SeedService {
       name: 'Platform Administrator',
       email,
       passwordHash: await hashPassword(password),
-      preferredCurrency: (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase(),
+      preferredCurrency: platformCurrency(this.config),
       role: 'admin',
       status: 'active',
       mustChangePassword: false,

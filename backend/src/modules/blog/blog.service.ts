@@ -23,6 +23,7 @@ import {
   PostStatus,
 } from '../../database/schemas/post.schema';
 import { UserStatus } from '../../database/schemas/user.schema';
+import { DELETED_USER } from '../users/user-profile';
 import { CreateCommentDto, CreatePostDto, PostListQueryDto, UpdatePostDto } from './dto/post.dto';
 import { MEDIA } from './ports/media.port';
 import type { MediaPort, UploadedFileLike } from './ports/media.port';
@@ -94,9 +95,6 @@ export interface LikeResult {
   liked: boolean;
   likeCount: number;
 }
-
-/** The public name a deactivated account is shown under (ACC-12). */
-const DELETED_USER = 'Deleted user';
 
 /**
  * The blog: posts with drafts (BLG-01..04), tags (BLG-08), keyword search

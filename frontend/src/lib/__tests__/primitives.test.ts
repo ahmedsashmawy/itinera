@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { formatMoney } from '../format/money';
-import { formatDuration, formatInTimeZone } from '../format/dates';
+import {
+  formatDuration,
+  formatInTimeZone,
+  isIsoDate,
+  nightsBetween,
+  parseIsoDate,
+  toIsoDate,
+} from '../format/dates';
+import { normalizeUploadPath } from '../format/media';
 import { roleHomePath, sanitizeNextPath } from '../auth/safe-next';
 
 describe('frontend shared primitives', () => {
@@ -32,5 +40,31 @@ describe('frontend shared primitives', () => {
     expect(roleHomePath('admin')).toBe('/admin');
     expect(roleHomePath('moderator', 'airline')).toBe('/moderator/airline');
     expect(roleHomePath('moderator', 'hotel')).toBe('/moderator/hotel');
+  });
+
+  it('validates, converts, and diffs calendar ISO dates without shifting days', () => {
+    expect(isIsoDate('2028-02-29')).toBe(true);
+    expect(isIsoDate('2027-02-29')).toBe(false);
+    expect(isIsoDate('2027-02-30')).toBe(false);
+    expect(isIsoDate('2027-3-1')).toBe(false);
+    expect(isIsoDate(null)).toBe(false);
+
+    const parsed = parseIsoDate('2027-01-31');
+    expect(parsed).toBeDefined();
+    expect(toIsoDate(parsed!)).toBe('2027-01-31');
+    expect(parseIsoDate('2027-02-30')).toBeUndefined();
+
+    expect(nightsBetween('2027-01-31', '2027-02-02')).toBe(2);
+    expect(nightsBetween('2027-01-10', '2027-01-10')).toBe(0);
+    expect(nightsBetween('2027-01-12', '2027-01-10')).toBe(0);
+    expect(nightsBetween(null, '2027-01-10')).toBe(0);
+  });
+
+  it('normalizes upload-only media paths consistently', () => {
+    expect(normalizeUploadPath('/uploads/posts/a.png')).toBe('/uploads/posts/a.png');
+    expect(normalizeUploadPath('https://api.example/uploads/posts/b.png')).toBe('/uploads/posts/b.png');
+    expect(normalizeUploadPath('https://cdn.example/images/c.png')).toBeNull();
+    expect(normalizeUploadPath('/uploads/')).toBeNull();
+    expect(normalizeUploadPath('javascript:alert(1)')).toBeNull();
   });
 });

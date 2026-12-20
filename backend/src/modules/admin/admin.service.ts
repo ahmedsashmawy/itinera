@@ -9,7 +9,7 @@ import { Paginated, paginate } from '../../common/pagination/pagination';
 import { TimezoneService } from '../../common/timezone/timezone.service';
 import { parseObjectId } from '../../common/validation/object-id';
 import { TransactionRunner } from '../../common/transactions/transaction-runner.service';
-import { Env } from '../../config/env';
+import { Env, platformCurrency } from '../../config/env';
 import { User, UserDocument } from '../../database/schemas/user.schema';
 import { AuditWriter } from '../audit/audit-writer.service';
 import { SessionsService } from '../auth/sessions.service';
@@ -183,7 +183,7 @@ export class AdminService {
             name: dto.name,
             email,
             passwordHash,
-            preferredCurrency: (this.config.get<string>('PLATFORM_CURRENCY') ?? 'USD').toUpperCase(),
+            preferredCurrency: platformCurrency(this.config),
             role: 'moderator',
             providerType: dto.providerType,
             providerId,
