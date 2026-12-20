@@ -156,7 +156,7 @@ export default async function HomePage() {
                     7-day itinerary
                     <ArrowRightIcon
                       aria-hidden="true"
-                      className="size-4 transition-transform duration-150 [transition-timing-function:var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                      className="size-4 transition-transform duration-150 [transition-timing-function:var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
                     />
                   </span>
                 </div>
@@ -188,7 +188,7 @@ export default async function HomePage() {
                     Find flights
                     <ArrowRightIcon
                       aria-hidden="true"
-                      className="size-4 transition-transform duration-150 [transition-timing-function:var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                      className="size-4 transition-transform duration-150 [transition-timing-function:var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
                     />
                   </span>
                 </div>
@@ -220,7 +220,7 @@ export default async function HomePage() {
                     Read the story
                     <ArrowRightIcon
                       aria-hidden="true"
-                      className="size-4 transition-transform duration-150 [transition-timing-function:var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                      className="size-4 transition-transform duration-150 [transition-timing-function:var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
                     />
                   </span>
                 </div>

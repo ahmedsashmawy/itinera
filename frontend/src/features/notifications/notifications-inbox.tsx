@@ -12,7 +12,9 @@ import { toast } from 'sonner';
 import { KiboDataTable } from '@/components/kibo/data-table';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/shared/empty-state';
+import { RelativeTime } from '@/components/shared/relative-time';
 import { PaginationBar } from '@/components/shared/pagination-bar';
+import { Spinner } from '@/components/shared/spinner';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -174,11 +176,17 @@ export function NotificationsInbox({
       {
         accessorKey: 'createdAt',
         header: 'Received',
-        cell: ({ row }) => (
-          <span className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
-            {displayDate(row.original.createdAt)}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const absolute = displayDate(row.original.createdAt);
+          return (
+            <RelativeTime
+              iso={row.original.createdAt}
+              fallback={absolute}
+              title={absolute}
+              className="whitespace-nowrap text-xs text-muted-foreground tabular-nums"
+            />
+          );
+        },
       },
       {
         id: 'state',
@@ -274,12 +282,16 @@ export function NotificationsInbox({
           onClick={() => markAllRead.mutate()}
           {...triggerProps}
         >
-          <CircleCheckIcon
-            ref={ref}
-            size={16}
-            aria-hidden="true"
-            className="size-4"
-          />
+          {markAllRead.isPending ? (
+            <Spinner />
+          ) : (
+            <CircleCheckIcon
+              ref={ref}
+              size={16}
+              aria-hidden="true"
+              className="size-4"
+            />
+          )}
           Mark all as read
         </Button>
       </div>

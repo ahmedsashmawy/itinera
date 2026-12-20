@@ -92,7 +92,7 @@ export function KiboImageZoom({
             fill
             priority={priority}
             sizes="(max-width: 768px) 100vw, 50vw"
-            className="object-cover transition-transform duration-300 [transition-timing-function:var(--ease-out)] group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            className="object-cover transition-transform duration-300 [transition-timing-function:var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.02] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
           />
           <span
             aria-hidden="true"
@@ -100,7 +100,7 @@ export function KiboImageZoom({
           />
           <span
             aria-hidden="true"
-            className="absolute bottom-3 right-3 flex size-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-xs backdrop-blur-xs transition-opacity group-hover:opacity-100 sm:opacity-0"
+            className="absolute bottom-3 right-3 flex size-8 items-center justify-center rounded-full border border-border bg-card/90 text-foreground shadow-xs backdrop-blur-xs transition-opacity [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 group-focus-visible:opacity-100"
           >
             <ArrowsOutSimpleIcon aria-hidden="true" className="size-3.5" />
           </span>

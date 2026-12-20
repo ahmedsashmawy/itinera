@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/shared/confirm-dialog';
 import { EmptyState } from '@/components/shared/empty-state';
 import { FieldError } from '@/components/shared/field-error';
 import { PaginationBar } from '@/components/shared/pagination-bar';
+import { Spinner } from '@/components/shared/spinner';
 import { FilterSelect } from './filter-controls';
 import { apiFetch } from '@/lib/api/client';
 import type { PageMeta } from '@/lib/api/types';
@@ -58,6 +59,7 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
   const [directId, setDirectId] = React.useState('');
   const [directIdError, setDirectIdError] = React.useState<string | null>(null);
   const [isPending, setIsPending] = React.useState(false);
+  const [pendingDismissId, setPendingDismissId] = React.useState<string | null>(null);
 
   const goToPage = (page: number) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -72,6 +74,9 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
     action: ReportDecision,
   ) => {
     setIsPending(true);
+    if (action === 'dismiss') {
+      setPendingDismissId(report._id);
+    }
     try {
       await apiFetch(`/api/admin/reports/${encodeURIComponent(report._id)}`, {
         method: 'PATCH',
@@ -94,6 +99,7 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
       // Every failed decision is visible — including a one-click Dismiss.
       toast.error(error instanceof Error ? error.message : 'Could not resolve this report.');
     } finally {
+      setPendingDismissId(null);
       setIsPending(false);
     }
   }, [router]);
@@ -176,6 +182,7 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
           if (report.status !== 'open') {
             return <span className="text-xs capitalize text-muted-foreground">{report.status}</span>;
           }
+          const dismissing = pendingDismissId === report._id;
           return (
             <div className="flex min-w-44 flex-wrap items-center justify-end gap-1.5">
               <Button
@@ -183,8 +190,10 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
                 variant="outline"
                 size="sm"
                 disabled={isPending}
+                aria-busy={dismissing || undefined}
                 onClick={() => void runDecision(report, 'dismiss')}
               >
+                {dismissing && <Spinner />}
                 Dismiss
               </Button>
               <Button
@@ -212,7 +221,7 @@ export function ReportsTable({ rows, meta, status, hasFilters = false }: Reports
         },
       },
     ],
-    [isPending, runDecision],
+    [isPending, pendingDismissId, runDecision],
   );
 
   return (

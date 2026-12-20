@@ -24,6 +24,7 @@ import { Progress } from '@/components/ui/progress';
 import { BookingStatusBadge } from '@/components/shared/booking-status-badge';
 import { EmptyState } from '@/components/shared/empty-state';
 import { PaginationBar } from '@/components/shared/pagination-bar';
+import { Spinner } from '@/components/shared/spinner';
 import type { FlightDetail } from '@/features/flights/flight-detail';
 import { CABIN_LABELS, type FlightBookingRow, type FlightBookingsResponse } from './types';
 
@@ -204,7 +205,11 @@ export function BookingsManifest({ flight, initialBookings }: BookingsManifestPr
             disabled={exporting}
             aria-busy={exporting}
           >
-            <DownloadSimpleIcon aria-hidden="true" className="size-4" />
+            {exporting ? (
+              <Spinner />
+            ) : (
+              <DownloadSimpleIcon aria-hidden="true" className="size-4" />
+            )}
             {exporting ? 'Preparing CSV…' : 'Export CSV'}
           </Button>
         </div>

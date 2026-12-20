@@ -399,6 +399,7 @@ export function EditorDayCard({
                       );
                     }}
                     label="Add images"
+                    cropAspect={4 / 3}
                   />
                 </div>
               </AnimatedListItem>

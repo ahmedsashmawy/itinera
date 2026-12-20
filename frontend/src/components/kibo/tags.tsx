@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { X as XIcon } from 'lucide-react';
+import { Plus as PlusIcon, X as XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -21,6 +21,8 @@ export interface KiboTagsInputProps {
   className?: string;
   ariaLabel?: string;
   ariaDescribedBy?: string;
+  /** Optional known tags offered as one-click add buttons (e.g. published blog tags). */
+  suggestions?: string[];
 }
 
 /**
@@ -39,6 +41,7 @@ export function KiboTagsInput({
   className,
   ariaLabel,
   ariaDescribedBy,
+  suggestions,
 }: KiboTagsInputProps) {
   const [draft, setDraft] = React.useState('');
 
@@ -64,6 +67,21 @@ export function KiboTagsInput({
   const removeTag = (tag: string) => {
     onChange(value.filter((t) => t !== tag));
   };
+
+  const selectedKeys = new Set(value.map((tag) => (preserveCase ? tag : tag.toLowerCase())));
+  const seenSuggestions = new Set<string>();
+  const visibleSuggestions: string[] = [];
+  if (suggestions && suggestions.length > 0 && !disabled && value.length < maxTags) {
+    for (const raw of suggestions) {
+      const cleaned = normalizeTag(raw);
+      if (!cleaned) continue;
+      const key = preserveCase ? cleaned : cleaned.toLowerCase();
+      if (selectedKeys.has(key) || seenSuggestions.has(key)) continue;
+      seenSuggestions.add(key);
+      visibleSuggestions.push(cleaned);
+      if (visibleSuggestions.length >= 6) break;
+    }
+  }
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
@@ -106,6 +124,23 @@ export function KiboTagsInput({
         }}
         onBlur={() => addTag(draft)}
       />
+      {visibleSuggestions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Suggested tags">
+          <span className="text-xs text-muted-foreground">Suggested</span>
+          {visibleSuggestions.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => addTag(tag)}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full border border-border bg-card px-3 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:border-primary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:min-h-10"
+            >
+              <PlusIcon aria-hidden="true" className="size-3" />
+              {prefix}
+              {tag}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

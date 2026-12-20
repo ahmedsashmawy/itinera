@@ -149,7 +149,9 @@ export function FavouriteToggle({ targetType, targetId, initialFavouriteId }: Fa
       }
       if (!current()) return;
       setFavouriteId(null);
-      toast.success('Removed from your favourites.');
+      toast.success('Removed from your favourites.', {
+        action: { label: 'Undo', onClick: () => void save() },
+      });
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 404) {
         // Already gone (removed in another tab): the end state is what was asked for.

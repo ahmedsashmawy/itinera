@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { m, useReducedMotion } from 'motion/react';
 import { useQuery } from '@tanstack/react-query';
 import { KiboStatus } from '@/components/kibo/status';
 import { Button } from '@/components/ui/button';
 import { CopyButton } from '@/components/shared/copy-button';
+import { Spinner } from '@/components/shared/spinner';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -33,6 +35,8 @@ export function PaymentMonitor({
 }) {
   const router = useRouter();
   const { redirectToLogin } = useAuth();
+  const shouldReduceMotion = useReducedMotion();
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const status = useQuery({
     queryKey: ['checkout-payment', bookingType, bookingId, paymentId],
     queryFn: async ({ signal }) => {
@@ -73,6 +77,23 @@ export function PaymentMonitor({
     }
   }, [status.data, status.error, bookingId, bookingType, router, redirectToLogin]);
 
+  const paymentStatus = status.data ?? 'pending';
+  const statusMessage =
+    status.data === 'failed'
+      ? 'The payment failed.'
+      : status.data === 'succeeded'
+        ? 'Payment succeeded. Opening your booking…'
+        : 'Waiting for payment confirmation…';
+
+  const handleCheckStatus = async () => {
+    setCheckingStatus(true);
+    try {
+      await status.refetch();
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
   if (status.error) {
     const noPayment = status.error instanceof ApiRequestError && status.error.status === 404;
     return (
@@ -82,7 +103,13 @@ export function PaymentMonitor({
             ? 'This payment reference could not be matched to your booking.'
             : 'Could not check payment status. Keep this page open or check again.'}
         </p>
-        <Button variant="outline" onClick={noPayment ? onDismiss : () => void status.refetch()}>
+        <Button
+          variant="outline"
+          disabled={checkingStatus}
+          aria-busy={checkingStatus || undefined}
+          onClick={noPayment ? onDismiss : () => void handleCheckStatus()}
+        >
+          {checkingStatus && <Spinner />}
           {noPayment ? 'Return to booking summary' : 'Check payment status'}
         </Button>
       </div>
@@ -91,15 +118,22 @@ export function PaymentMonitor({
   return (
     <div className="space-y-3">
       <p role="status">
-        {status.data === 'failed'
-          ? 'The payment failed.'
-          : status.data === 'succeeded'
-            ? 'Payment succeeded. Opening your booking…'
-            : 'Waiting for payment confirmation…'}
+        <m.span
+          key={paymentStatus}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{
+            duration: shouldReduceMotion ? 0.12 : 0.14,
+            ease: [0.23, 1, 0.32, 1],
+          }}
+        >
+          {statusMessage}
+        </m.span>
       </p>
       <CopyButton value={paymentId} label="Copy payment reference" size="sm" />
       {canRetry && (status.data === 'failed' || (recovered && status.data === 'pending')) && (
-        <Button disabled={busy} onClick={onRetry}>
+        <Button disabled={busy} aria-busy={busy || undefined} onClick={onRetry}>
+          {busy && <Spinner />}
           {status.data === 'failed' ? 'Try another card' : 'Resume card payment'}
         </Button>
       )}

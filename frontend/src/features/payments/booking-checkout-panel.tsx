@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PageLoading } from '@/components/shared/page-loading';
+import { Spinner } from '@/components/shared/spinner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { apiFetch } from '@/lib/api/client';
@@ -342,6 +343,7 @@ function Checkout({
                       {stage.message}
                     </p>
                     <Button variant="accent" disabled={busy || !canPay} onClick={() => startPayment(stage.id)}>
+                      {busy && <Spinner />}
                       Try another card
                     </Button>
                   </>
@@ -359,6 +361,7 @@ function Checkout({
                   />
                 ) : (
                   <Button variant="accent" disabled={!canPay || busy} onClick={() => startPayment()}>
+                    {busy && <Spinner />}
                     Continue to card payment
                   </Button>
                 )}

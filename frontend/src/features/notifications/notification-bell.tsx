@@ -16,6 +16,8 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { EmptyState } from '@/components/shared/empty-state';
+import { RelativeTime } from '@/components/shared/relative-time';
+import { Spinner } from '@/components/shared/spinner';
 import { apiFetch } from '@/lib/api/client';
 import type { PageMeta } from '@/lib/api/types';
 import { useAuth } from '@/lib/auth/auth-context';
@@ -193,8 +195,10 @@ export function NotificationBell() {
                 size="sm"
                 className="h-7 px-2 text-xs"
                 disabled={markAllRead.isPending}
+                aria-busy={markAllRead.isPending || undefined}
                 onClick={() => markAllRead.mutate()}
               >
+                {markAllRead.isPending && <Spinner />}
                 Mark all as read
               </Button>
             </div>
@@ -224,7 +228,7 @@ export function NotificationBell() {
             <AnimatePresence mode="popLayout" initial={false}>
               {unreadRows.map((row) => {
                 const href = bookingNotificationHref(row);
-                const date = displayDate(row.createdAt);
+                const absolute = displayDate(row.createdAt);
                 const details = (
                   <>
                     <p className="text-sm font-medium text-foreground">
@@ -233,11 +237,17 @@ export function NotificationBell() {
                     <p className="truncate text-xs text-muted-foreground">
                       {payloadSummary(row)}
                     </p>
-                    {date ? (
-                      <p className="text-xs text-muted-foreground tabular-nums">{date}</p>
+                    {absolute ? (
+                      <RelativeTime
+                        iso={row.createdAt}
+                        fallback={absolute}
+                        title={absolute}
+                        className="text-xs text-muted-foreground tabular-nums"
+                      />
                     ) : null}
                   </>
                 );
+                const markingRow = markRead.isPending && markRead.variables === row._id;
                 return (
                   <m.li
                     key={row._id}
@@ -270,10 +280,15 @@ export function NotificationBell() {
                       size="icon"
                       className="size-11 shrink-0"
                       disabled={markRead.isPending}
+                      aria-busy={markingRow || undefined}
                       aria-label={`Mark ${NOTIFICATION_LABELS[row.type]} as read`}
                       onClick={() => markRead.mutate(row._id)}
                     >
-                      <CheckIcon aria-hidden="true" className="size-4" />
+                      {markingRow ? (
+                        <Spinner />
+                      ) : (
+                        <CheckIcon aria-hidden="true" className="size-4" />
+                      )}
                     </Button>
                   </m.li>
                 );

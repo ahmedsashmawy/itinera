@@ -181,6 +181,7 @@ export function HotelPhotosManager({ hotelId, hotelName, photos: initialPhotos }
         existingCount={photos.length}
         onUploaded={handleUploaded}
         label="Add hotel photos"
+        cropAspect={3 / 2}
       />
 
       <ConfirmDialog

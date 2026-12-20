@@ -1,7 +1,6 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   Plane as AirplaneTiltIcon,
@@ -25,7 +24,10 @@ import { useTheme, type ThemeMode } from '@/lib/theme/theme-context';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RoutePendingIndicator } from '@/components/shared/motion-primitives';
+import {
+  RoutePendingIndicator,
+  ViewTransitionLink,
+} from '@/components/shared/motion-primitives';
 import { NAV_SECTIONS, SiteNav, isSectionActive } from '@/components/shared/site-nav';
 import { CommandPalette } from '@/components/shared/command-palette';
 import { ItineraLogo } from '@/components/shared/itinera-logo';
@@ -98,7 +100,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         Skip to main content
       </a>
-      <header className="sticky top-0 z-40 border-b border-border bg-card/96 pt-[env(safe-area-inset-top,0px)] md:bg-card/92 md:backdrop-blur-md">
+      <header
+        style={{ viewTransitionName: 'site-header' }}
+        className="sticky top-0 z-40 border-b border-border bg-card/96 pt-[env(safe-area-inset-top,0px)] md:bg-card/92 md:backdrop-blur-md"
+      >
         <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 px-2.5 sm:gap-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-1.5 lg:gap-6">
             <div className="flex items-center lg:hidden">
@@ -141,7 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         {section.links.map((link, linkIndex) => {
                           const current = pathname === link.href;
                           return (
-                            <Link
+                            <ViewTransitionLink
                               key={`${link.href}-${link.title}`}
                               ref={sectionIndex === 0 && linkIndex === 0 ? firstMobileLinkRef : undefined}
                               href={link.href}
@@ -158,7 +163,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                 className="size-5 text-primary"
                               />
                               {link.title}
-                            </Link>
+                            </ViewTransitionLink>
                           );
                         })}
                       </div>
@@ -167,7 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <>
                         <div className="my-2 h-px bg-border" />
                         {MOBILE_ACCOUNT_NAV.map((item) => (
-                          <Link
+                          <ViewTransitionLink
                             key={item.href}
                             href={item.href}
                             onClick={() => setMobileOpen(false)}
@@ -180,10 +185,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             )}
                           >
                             {item.label}
-                          </Link>
+                          </ViewTransitionLink>
                         ))}
                         {roleWorkspace && (
-                          <Link
+                          <ViewTransitionLink
                             href={roleWorkspace.href}
                             onClick={() => setMobileOpen(false)}
                             aria-current={isActive(roleWorkspace.href) ? 'page' : undefined}
@@ -195,33 +200,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             )}
                           >
                             {roleWorkspace.label}
-                          </Link>
+                          </ViewTransitionLink>
                         )}
                       </>
                     )}
                     {!user && !isLoading && (
                       <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
                         <Button asChild variant="outline" size="sm" className="min-h-11">
-                          <Link href="/login" onClick={() => setMobileOpen(false)}>
+                          <ViewTransitionLink href="/login" onClick={() => setMobileOpen(false)}>
                             Sign in
-                          </Link>
+                          </ViewTransitionLink>
                         </Button>
                         <Button asChild variant="accent" size="sm" className="min-h-11">
-                          <Link href="/register" onClick={() => setMobileOpen(false)}>
+                          <ViewTransitionLink href="/register" onClick={() => setMobileOpen(false)}>
                             Create account
-                          </Link>
+                          </ViewTransitionLink>
                         </Button>
                       </div>
                     )}
                     <div className="mt-auto border-t border-border pt-4">
-                      <Link
+                      <ViewTransitionLink
                         href="/help"
                         onClick={() => setMobileOpen(false)}
                         className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-foreground hover:text-primary"
                       >
                         <QuestionIcon aria-hidden="true" className="size-4" />
                         Help
-                      </Link>
+                      </ViewTransitionLink>
                       <p className="mb-2 text-xs font-medium text-muted-foreground">Appearance</p>
                       <div className="grid grid-cols-3 gap-1.5">
                         {(
@@ -254,18 +259,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Sheet>
             </div>
 
-            <Link
+            <ViewTransitionLink
               href="/"
               aria-label="Itinera home"
               className="flex shrink-0 items-center rounded-md py-2 focus-visible:outline-2 focus-visible:outline-ring"
             >
               {/* Keep the wordmark clear of the icon cluster at 320px. */}
               <ItineraLogo title={null} animated className="h-6 w-auto max-w-[4rem] sm:h-8 sm:max-w-none" />
-            </Link>
+            </ViewTransitionLink>
 
             <SiteNav pathname={pathname} />
             {roleWorkspace && (
-              <Link
+              <ViewTransitionLink
                 href={roleWorkspace.href}
                 aria-current={isActive(roleWorkspace.href) ? 'page' : undefined}
                 className={cn(
@@ -278,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <ShieldIcon aria-hidden="true" fill={isActive(roleWorkspace.href) ? "currentColor" : "none"} className="size-3.5" />
                 {roleWorkspace.label}
                 <RoutePendingIndicator className="pointer-events-none absolute inset-x-2.5 bottom-0.5 h-0.5 w-auto rounded-full bg-accent" />
-              </Link>
+              </ViewTransitionLink>
             )}
           </div>
 
@@ -315,13 +320,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>
                       <DropdownMenuItem asChild>
-                        <Link href="/bookings">
+                        <ViewTransitionLink href="/bookings">
                           <AirplaneTiltIcon aria-hidden="true" className="size-4" />
                           <span>My Bookings</span>
-                        </Link>
+                        </ViewTransitionLink>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/itineraries" {...itinerariesTriggerProps}>
+                        <ViewTransitionLink href="/itineraries" {...itinerariesTriggerProps}>
                           <CompassIcon
                             ref={itinerariesRef}
                             size={16}
@@ -329,16 +334,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             className="size-4"
                           />
                           <span>My Itineraries</span>
-                        </Link>
+                        </ViewTransitionLink>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/blog/mine">
+                        <ViewTransitionLink href="/blog/mine">
                           <BookOpenIcon aria-hidden="true" className="size-4" />
                           <span>My Stories</span>
-                        </Link>
+                        </ViewTransitionLink>
                       </DropdownMenuItem>
                       <DropdownMenuItem asChild>
-                        <Link href="/favourites" {...favouritesTriggerProps}>
+                        <ViewTransitionLink href="/favourites" {...favouritesTriggerProps}>
                           <HeartIcon
                             ref={favouritesRef}
                             size={16}
@@ -346,7 +351,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             className="size-4"
                           />
                           <span>Favourites</span>
-                        </Link>
+                        </ViewTransitionLink>
                       </DropdownMenuItem>
                     </DropdownMenuGroup>
                     {roleWorkspace && (
@@ -354,10 +359,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         <DropdownMenuSeparator />
                         <DropdownMenuGroup>
                           <DropdownMenuItem asChild>
-                            <Link href={roleWorkspace.href}>
+                            <ViewTransitionLink href={roleWorkspace.href}>
                               <BriefcaseIcon aria-hidden="true" className="size-4" />
                               <span>{roleWorkspace.label}</span>
-                            </Link>
+                            </ViewTransitionLink>
                           </DropdownMenuItem>
                         </DropdownMenuGroup>
                       </>
@@ -365,10 +370,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <DropdownMenuSeparator />
                     <DropdownMenuGroup>
                       <DropdownMenuItem asChild>
-                        <Link href="/profile">
+                        <ViewTransitionLink href="/profile">
                           <UserIcon aria-hidden="true" className="size-4" />
                           <span>Profile and currency</span>
-                        </Link>
+                        </ViewTransitionLink>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onSelect={() => {
@@ -390,7 +395,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ) : (
                   <>
                     <Button asChild variant="ghost" size="sm" className="hidden min-h-11 px-2.5 sm:inline-flex sm:px-3">
-                      <Link href="/login">Sign in</Link>
+                      <ViewTransitionLink href="/login">Sign in</ViewTransitionLink>
                     </Button>
                     <Button
                       asChild
@@ -398,13 +403,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       size="sm"
                       className="min-h-11 px-2 text-xs sm:px-3 sm:text-sm"
                     >
-                      <Link
+                      <ViewTransitionLink
                         href="/register"
                         aria-current={isActive('/register') ? 'page' : undefined}
                       >
                         <span className="hidden min-[375px]:inline">Create account</span>
                         <span className="min-[375px]:hidden">Join</span>
-                      </Link>
+                      </ViewTransitionLink>
                     </Button>
                   </>
                 )}
@@ -429,27 +434,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
-            <Link href="/flights" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
+            <ViewTransitionLink href="/flights" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Search Flights
-            </Link>
-            <Link href="/hotels" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
+            </ViewTransitionLink>
+            <ViewTransitionLink href="/hotels" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Find Hotels
-            </Link>
-            <Link
+            </ViewTransitionLink>
+            <ViewTransitionLink
               href="/itineraries/explore"
               className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground"
             >
               Explore Itineraries
-            </Link>
-            <Link href="/blog" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
+            </ViewTransitionLink>
+            <ViewTransitionLink href="/blog" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Stories
-            </Link>
-            <Link href="/profile" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
+            </ViewTransitionLink>
+            <ViewTransitionLink href="/profile" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Profile
-            </Link>
-            <Link href="/help" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
+            </ViewTransitionLink>
+            <ViewTransitionLink href="/help" className="inline-flex min-h-11 min-w-11 items-center py-1 hover:text-foreground">
               Help
-            </Link>
+            </ViewTransitionLink>
           </div>
         </div>
       </footer>

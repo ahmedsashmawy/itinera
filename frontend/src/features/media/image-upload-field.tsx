@@ -7,6 +7,7 @@ import { KiboDropzone } from '@/components/kibo/dropzone';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { apiFetch } from '@/lib/api/client';
 import { ApiRequestError } from '@/lib/api/types';
+import { ImageCropDialog } from './image-crop-dialog';
 
 export interface ImageUploadFieldProps {
   uploadUrl: string;
@@ -14,12 +15,18 @@ export interface ImageUploadFieldProps {
   existingCount: number;
   onUploaded: (result: unknown) => void;
   label?: string;
+  /**
+   * Width divided by height (for example 3 / 2) to offer a crop step before
+   * uploading each photo. Omit for logos or media that should stay uncropped.
+   */
+  cropAspect?: number;
 }
 
 /**
  * GEN-08: Shared upload wrapper over KiboDropzone. Sends one file per request
  * under Multer's `file` field name, sequentially, and reports each result back
- * to the consuming lane so it can own the media state.
+ * to the consuming lane so it can own the media state. When `cropAspect` is
+ * set, each selected photo is framed in ImageCropDialog before the batch uploads.
  */
 export function ImageUploadField({
   uploadUrl,
@@ -27,11 +34,16 @@ export function ImageUploadField({
   existingCount,
   onUploaded,
   label = 'Upload images',
+  cropAspect,
 }: ImageUploadFieldProps) {
   const remaining = Math.max(0, maxFiles - existingCount);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [uploading, setUploading] = React.useState(false);
   const [batch, setBatch] = React.useState(0);
+  const [cropQueue, setCropQueue] = React.useState<File[]>([]);
+  const [cropToken, setCropToken] = React.useState(0);
+  const cropResultsRef = React.useRef<File[]>([]);
+  const activeCrop = cropQueue[0] ?? null;
 
   const reportError = React.useCallback((message: string) => {
     setErrorMessage(message);
@@ -82,6 +94,45 @@ export function ImageUploadField({
     [onUploaded, remaining, reportError, uploadUrl, uploading],
   );
 
+  const handleFilesAccepted = React.useCallback(
+    (files: File[]) => {
+      if (files.length === 0) return;
+      if (!cropAspect) {
+        void uploadSequentially(files);
+        return;
+      }
+      setErrorMessage(null);
+      cropResultsRef.current = [];
+      setCropQueue(files);
+      setCropToken((current) => current + 1);
+    },
+    [cropAspect, uploadSequentially],
+  );
+
+  const finishCrop = React.useCallback(
+    (cropped: File | null, cancelled = false) => {
+      if (cancelled) {
+        cropResultsRef.current = [];
+        setCropQueue([]);
+        setErrorMessage(null);
+        setBatch((current) => current + 1);
+        return;
+      }
+      const results = cropped ? [...cropResultsRef.current, cropped] : cropResultsRef.current;
+      const rest = cropQueue.slice(1);
+      if (rest.length === 0) {
+        cropResultsRef.current = [];
+        setCropQueue([]);
+        void uploadSequentially(results);
+        return;
+      }
+      cropResultsRef.current = results;
+      setCropQueue(rest);
+      setCropToken((current) => current + 1);
+    },
+    [cropQueue, uploadSequentially],
+  );
+
   return (
     <div className="flex flex-col gap-3">
       {errorMessage ? (
@@ -100,13 +151,25 @@ export function ImageUploadField({
         <KiboDropzone
           key={`${uploadUrl}-${batch}`}
           maxFiles={remaining}
-          disabled={uploading}
+          disabled={uploading || activeCrop !== null}
           label={uploading ? 'Uploading images…' : label}
-          helperText={`${remaining} image${remaining === 1 ? '' : 's'} remaining. JPEG or PNG, up to 5 MB each.`}
-          onFilesAccepted={uploadSequentially}
+          helperText={`${remaining} image${remaining === 1 ? '' : 's'} remaining. JPEG or PNG, up to 5 MB each.${
+            cropAspect ? ' You can frame each photo before upload.' : ''
+          }`}
+          onFilesAccepted={handleFilesAccepted}
           onError={reportError}
         />
       )}
+
+      {cropAspect && activeCrop ? (
+        <ImageCropDialog
+          key={`${cropToken}-${activeCrop.name}-${activeCrop.size}`}
+          file={activeCrop}
+          aspect={cropAspect}
+          onCropped={(cropped) => finishCrop(cropped)}
+          onCancel={() => finishCrop(null, true)}
+        />
+      ) : null}
 
       {uploading ? (
         <p role="status" className="text-xs text-muted-foreground">

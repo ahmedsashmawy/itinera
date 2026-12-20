@@ -54,6 +54,36 @@ export function formatInTimeZone(
   }).format(date);
 }
 
+/**
+ * Human relative label for a UTC instant, e.g. "3 hours ago" / "in 2 days".
+ * Mirrors `formatInTimeZone`'s tolerance for missing or malformed values.
+ * Callers that render on both server and client should pass a fixed `now`
+ * (or defer to the client) to avoid a hydration mismatch.
+ */
+export function formatRelativeTime(
+  utcIso: string | Date,
+  now: number | Date = Date.now(),
+  locale = 'en-US',
+): string {
+  if (utcIso === null || utcIso === undefined || utcIso === '') return '—';
+  const date = typeof utcIso === 'string' ? new Date(utcIso) : utcIso;
+  if (Number.isNaN(date.getTime())) return '—';
+  const nowMs = typeof now === 'number' ? now : now.getTime();
+  if (Number.isNaN(nowMs)) return '—';
+
+  const diffSeconds = (date.getTime() - nowMs) / 1000;
+  const absSeconds = Math.abs(diffSeconds);
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+
+  if (absSeconds < 60) return rtf.format(Math.round(diffSeconds), 'second');
+  if (absSeconds < 3_600) return rtf.format(Math.round(diffSeconds / 60), 'minute');
+  if (absSeconds < 86_400) return rtf.format(Math.round(diffSeconds / 3_600), 'hour');
+  if (absSeconds < 604_800) return rtf.format(Math.round(diffSeconds / 86_400), 'day');
+  if (absSeconds < 2_592_000) return rtf.format(Math.round(diffSeconds / 604_800), 'week');
+  if (absSeconds < 31_536_000) return rtf.format(Math.round(diffSeconds / 2_592_000), 'month');
+  return rtf.format(Math.round(diffSeconds / 31_536_000), 'year');
+}
+
 export function formatDuration(totalMinutes: number): string {
   if (!Number.isFinite(totalMinutes) || totalMinutes < 0) return '0m';
   const hours = Math.floor(totalMinutes / 60);

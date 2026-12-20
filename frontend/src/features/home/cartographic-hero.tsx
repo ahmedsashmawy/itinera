@@ -232,7 +232,7 @@ export function CartographicHero({ departureDate }: { departureDate: string }) {
                         {corridor.zone}
                       </span>
                     </div>
-                    <ArrowUpRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform duration-200 [transition-timing-function:var(--ease-out)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0" />
+                    <ArrowUpRightIcon aria-hidden="true" className="size-4 text-muted-foreground transition-transform duration-200 [transition-timing-function:var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:-translate-y-0.5 group-hover:text-accent motion-reduce:transition-none motion-reduce:group-hover:translate-x-0 motion-reduce:group-hover:translate-y-0" />
                   </div>
                 </ViewTransitionLink>
               </li>

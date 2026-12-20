@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
@@ -128,6 +128,14 @@ it('preserves a new draft after session expiry and creates it with the itinerary
     title: 'Train ride', body: 'The trip.', tags: [], status: 'draft',
   }, 'trip');
   expect(savePostItinerary).not.toHaveBeenCalled();
+});
+
+it('offers tag suggestions and adds a clicked suggestion as a chip', () => {
+  render(<PostComposer post={post} tagSuggestions={['nubia', 'luxor']} />);
+  const group = screen.getByRole('group', { name: 'Suggested tags' });
+  fireEvent.click(within(group).getByRole('button', { name: /nubia/i }));
+  expect(screen.getByRole('button', { name: 'Remove tag nubia' })).toBeInTheDocument();
+  expect(within(group).queryByRole('button', { name: /nubia/i })).toBeNull();
 });
 
 it('autosaves edits to a debounced, post-keyed draft', async () => {

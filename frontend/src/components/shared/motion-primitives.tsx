@@ -165,19 +165,20 @@ export type ViewTransitionLinkProps = LinkProps &
 
 /**
  * Thin `<Link>` wrapper forwarding React 19.3 / Next 16.5 `transitionTypes`.
+ * Forwards its ref so Radix `asChild` triggers (NavigationMenu.Link) keep working.
  */
-export function ViewTransitionLink({
-  transitionTypes = ['itinera-nav'],
-  children,
-  className,
-  ...props
-}: ViewTransitionLinkProps) {
-  return (
-    <Link transitionTypes={transitionTypes} className={className} {...props}>
-      {children}
-    </Link>
-  );
-}
+export const ViewTransitionLink = React.forwardRef<HTMLAnchorElement, ViewTransitionLinkProps>(
+  function ViewTransitionLink(
+    { transitionTypes = ['itinera-nav'], children, className, ...props },
+    ref,
+  ) {
+    return (
+      <Link ref={ref} transitionTypes={transitionTypes} className={className} {...props}>
+        {children}
+      </Link>
+    );
+  },
+);
 
 const listVariants = {
   hidden: {},

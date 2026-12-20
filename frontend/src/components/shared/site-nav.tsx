@@ -1,8 +1,8 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import Image from 'next/image';
+import { ViewTransitionLink as Link } from '@/components/shared/motion-primitives';
 import { NavigationMenu } from 'radix-ui';
 import {
   Plane as AirplaneTiltIcon,
@@ -256,7 +256,7 @@ function MegaPanel({ section }: { section: NavSection }) {
             {section.feature.cta}
             <ArrowRightIcon
               aria-hidden="true"
-              className="size-4 transition-transform duration-150 group-hover/feature:translate-x-0.5 motion-reduce:transition-none"
+              className="size-4 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover/feature:translate-x-0.5 motion-reduce:transition-none"
             />
           </span>
         </Link>

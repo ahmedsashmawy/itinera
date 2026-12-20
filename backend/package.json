@@ -19,7 +19,8 @@
     "export:openapi": "ts-node scripts/export-openapi.ts",
     "test": "jest --config test/jest-unit.json",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand",
-    "e2e:vertical": "jest --config test/jest-vertical.json --runInBand"
+    "e2e:vertical": "jest --config test/jest-vertical.json --runInBand",
+    "lint:oxlint": "oxlint"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.6",
@@ -51,13 +52,14 @@
     "@types/jest": "^29.5.14",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/multer": "^2.0.0",
-    "@types/nodemailer": "^6.4.24",
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^6.4.24",
     "@types/supertest": "^6.0.3",
     "eslint": "^10.15.0",
     "globals": "^17.14.0",
     "jest": "^30.5.2",
     "mongodb-memory-server": "^11.3.0",
+    "oxlint": "^1.98.0",
     "supertest": "^7.1.4",
     "ts-jest": "^29.4.4",
     "ts-node": "^10.9.2",

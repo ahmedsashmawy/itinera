@@ -133,6 +133,7 @@ export function PostPhotos({ postId, initialImages }: { postId: string; initialI
         maxFiles={5}
         onUploaded={uploaded}
         label="Add photos"
+        cropAspect={3 / 2}
       />
       {error && (
         <p role="alert" className="text-sm text-destructive">

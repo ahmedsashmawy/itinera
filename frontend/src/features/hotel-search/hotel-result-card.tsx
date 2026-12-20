@@ -39,7 +39,7 @@ export function HotelResultCard({ hotel, href, cityName, countryName, nights }: 
             alt=""
             fill
             sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-            className="object-cover transition-transform duration-500 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+            className="object-cover transition-transform duration-300 [transition-timing-function:var(--ease-out)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
           />
         ) : (
           <div className="flex size-full items-center justify-center text-primary">

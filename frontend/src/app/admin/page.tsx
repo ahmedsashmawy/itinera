@@ -120,7 +120,7 @@ export default async function AdminOverviewPage({
                 </span>
                 <ArrowRightIcon
                   aria-hidden="true"
-                  className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                  className="size-4 text-muted-foreground transition-transform [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 motion-reduce:transition-none"
                 />
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">

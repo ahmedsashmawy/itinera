@@ -9,6 +9,7 @@ import { formatInTimeZone } from '@/lib/format/dates';
 import { AttachedItineraryPreview } from '@/features/blog/attached-itinerary-preview';
 import type { PublicPostResponse } from '@/features/blog/detail-types';
 import { PostInteractions } from '@/features/blog/post-interactions';
+import { ReadingProgress } from '@/features/blog/reading-progress';
 import { normalizeUpload } from '@/features/blog/post-summary';
 
 export const revalidate = 60;
@@ -52,6 +53,7 @@ export default async function PublicPostPage({ params }: PageProps<'/blog/[id]'>
 
   return (
     <article className="mx-auto w-full max-w-4xl space-y-8 px-4 py-8 sm:px-6 sm:py-12">
+      <ReadingProgress />
       <header className="space-y-4">
         <Link
           href="/blog"

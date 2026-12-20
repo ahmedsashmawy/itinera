@@ -12,6 +12,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Spinner } from '@/components/shared/spinner';
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -127,7 +128,8 @@ function HoldConfirmAction({
         className="pointer-events-none absolute inset-0 bg-white/25"
         style={fillStyle}
       />
-      <span className="relative z-10">
+      <span className="relative z-10 inline-flex items-center gap-2">
+        {disabled && <Spinner />}
         {disabled ? 'Working...' : `Hold ${confirmLabel}`}
       </span>
     </AlertDialogAction>
@@ -186,6 +188,7 @@ export function ConfirmDialog({
                 void onConfirm();
               }}
             >
+              {isPending && <Spinner />}
               {isPending ? 'Working...' : confirmLabel}
             </AlertDialogAction>
           )}

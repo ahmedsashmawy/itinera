@@ -639,6 +639,22 @@ html:active-view-transition-type(itinera-nav)::view-transition-new(root) {
   animation: itinera-fade-in 200ms var(--ease-out) both;
 }
 
+/* Anchor the sticky header during nav crossfades; the root snapshot includes it.
+   The old snapshot is hidden so it does not stack over the live header. */
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+::view-transition {
+  pointer-events: none;
+}
+
 /* ── Logo motion ───────────────────────────────────────────────────────────
    Frame-driven by ItineraLogo (animated). CSS only sets pivots and hides the
    route before the intro's first frame; reduced motion keeps it visible. */

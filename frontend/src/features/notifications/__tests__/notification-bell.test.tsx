@@ -123,6 +123,37 @@ describe('NotificationBell', () => {
     expect(screen.queryByText(/¥/)).not.toBeInTheDocument();
   });
 
+  it('shows unread rows with relative time and the absolute timestamp in the title', async () => {
+    const createdAt = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+    const absolute = new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(createdAt));
+    const fetchMock = vi.fn(async () =>
+      jsonResponse({
+        data: [
+          {
+            _id: 'notif-time',
+            type: 'booking_confirmed',
+            payload: { reference: 'TB-TIME', bookingType: 'hotel', status: 'confirmed' },
+            createdAt,
+          },
+        ],
+        meta: { page: 1, limit: 10, total: 1, totalPages: 1, unreadCount: 1 },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderBell();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const relative = await screen.findByText('3 hours ago', { selector: 'time' });
+
+    expect(relative).toHaveAttribute('datetime', createdAt);
+    expect(relative).toHaveAttribute('title', absolute);
+  });
+
   it('does not claim the user is caught up while the unread counter is positive', async () => {
     const fetchMock = vi.fn(async () =>
       jsonResponse({

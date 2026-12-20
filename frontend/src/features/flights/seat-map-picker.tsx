@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import { CircleAlert as WarningCircleIcon } from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
@@ -18,6 +19,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SlidingPill } from '@/components/shared/motion-primitives';
 
 interface SeatRow {
   seatNo: string;
@@ -115,6 +117,7 @@ export function SeatMapPicker({
   onAssigned,
 }: SeatMapPickerProps) {
   const { redirectToLogin } = useAuth();
+  const shouldReduceMotion = useReducedMotion();
   const [activeSegment, setActiveSegment] = React.useState(0);
   const [passengerIndex, setPassengerIndex] = React.useState<number | null>(null);
   const [selectedSeat, setSelectedSeat] = React.useState<string | null>(null);
@@ -239,10 +242,16 @@ export function SeatMapPicker({
                 // for pointer and test interactions as well.
                 onClick={() => changeSegment(index)}
                 className={cn(
-                  'min-h-0 min-w-0 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 hover:text-foreground active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring',
-                  'data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none',
+                  'relative z-0 min-h-0 min-w-0 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 hover:text-foreground active:scale-[0.98] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring',
+                  'data-[state=active]:border-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none',
+                  shouldReduceMotion
+                    ? 'data-[state=active]:bg-primary'
+                    : 'data-[state=active]:bg-transparent',
                 )}
               >
+                {!shouldReduceMotion && activeSegment === index && (
+                  <SlidingPill layoutId="seat-map-tab-pill" className="rounded-lg bg-primary" />
+                )}
                 {segmentLabel(row, index)}
               </TabsTrigger>
             ))}

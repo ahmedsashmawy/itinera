@@ -11,6 +11,36 @@ const toastMock = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast: toastMock }));
 
+vi.mock('../image-crop-dialog', () => ({
+  ImageCropDialog: ({
+    file,
+    aspect,
+    onCropped,
+    onCancel,
+  }: {
+    file: File;
+    aspect: number;
+    onCropped: (file: File) => void;
+    onCancel: () => void;
+  }) => (
+    <div role="dialog" aria-label={`Crop ${file.name}`}>
+      <span data-testid="crop-aspect">{aspect}</span>
+      <button
+        type="button"
+        onClick={() => onCropped(new File(['cropped'], `cropped-${file.name}`, { type: file.type }))}
+      >
+        Use cropped photo
+      </button>
+      <button type="button" onClick={() => onCropped(file)}>
+        Use original
+      </button>
+      <button type="button" onClick={onCancel}>
+        Cancel crop
+      </button>
+    </div>
+  ),
+}));
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -180,6 +210,67 @@ describe('ImageUploadField', () => {
       expect(toastMock.error).toHaveBeenCalledWith('Only JPEG and PNG image files are allowed.'),
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('crops each selected photo before uploading the batch sequentially', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ url: '/uploads/example.png' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(
+      <ImageUploadField
+        uploadUrl="/api/posts/abc/images"
+        maxFiles={3}
+        existingCount={0}
+        onUploaded={vi.fn()}
+        cropAspect={3 / 2}
+      />,
+    );
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [pngFile('one.png'), pngFile('two.png')] },
+    });
+
+    expect(await screen.findByRole('dialog', { name: 'Crop one.png' })).toBeInTheDocument();
+    expect(screen.getByTestId('crop-aspect')).toHaveTextContent('1.5');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use cropped photo' }));
+    expect(await screen.findByRole('dialog', { name: 'Crop two.png' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use original' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const uploaded = fetchMock.mock.calls.map((call) => {
+      const [, init] = call as unknown as [string, RequestInit];
+      return ((init.body as FormData).get('file') as File).name;
+    });
+    expect(uploaded).toEqual(['cropped-one.png', 'two.png']);
+    expect(toastMock.success).toHaveBeenCalledWith('2 images uploaded.');
+  });
+
+  it('cancels the crop batch without uploading and clears the dropzone selection', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(
+      <ImageUploadField
+        uploadUrl="/api/posts/abc/images"
+        maxFiles={3}
+        existingCount={0}
+        onUploaded={vi.fn()}
+        cropAspect={3 / 2}
+      />,
+    );
+    fireEvent.change(container.querySelector('input[type="file"]')!, {
+      target: { files: [pngFile('one.png'), pngFile('two.png')] },
+    });
+    expect(await screen.findByRole('dialog', { name: 'Crop one.png' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel crop' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Remove one.png' })).not.toBeInTheDocument();
+    expect(container.querySelectorAll('input[type="file"]')).toHaveLength(1);
   });
 
   it('disables selection when every allowed image already exists', () => {

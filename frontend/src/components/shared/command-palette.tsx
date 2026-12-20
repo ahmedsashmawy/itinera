@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { SearchIcon } from '@/components/icons/search-icon';
 import { useIconTrigger } from '@/components/icons/use-icon-trigger';
+import { Kbd } from '@/components/shared/kbd';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -166,12 +167,7 @@ export function CommandPalette() {
         />
         <span className="hidden items-center gap-2 lg:inline-flex">
           <span>Search…</span>
-          <kbd
-            aria-hidden="true"
-            className="rounded border border-border bg-surface-subtle px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground"
-          >
-            {isMac ? '⌘K' : 'Ctrl K'}
-          </kbd>
+          <Kbd aria-hidden="true">{isMac ? '⌘K' : 'Ctrl K'}</Kbd>
         </span>
         {/* Name from content so the accessible name contains the visible text
             ("label-content-name-mismatch"), with context for icon-only sizes. */}

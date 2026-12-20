@@ -83,7 +83,7 @@ export function KiboRating({
                 moveSelection(max);
               }
             }}
-            className="relative inline-flex size-9 cursor-pointer items-center justify-center rounded-xs transition-transform duration-150 [transition-timing-function:var(--ease-out)] hover:scale-110 active:scale-90 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring before:absolute before:-inset-1 before:content-['']"
+            className="relative inline-flex size-9 cursor-pointer items-center justify-center rounded-xs transition-transform duration-150 [transition-timing-function:var(--ease-out)] [@media(hover:hover)_and_(pointer:fine)]:hover:scale-110 active:scale-90 motion-reduce:transition-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-ring before:absolute before:-inset-1 before:content-['']"
           >
             <StarIcon
               aria-hidden="true"

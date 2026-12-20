@@ -205,7 +205,7 @@ function HotelBookingCard({ booking }: { booking: HotelBookingListItem }) {
           View details
           <ArrowRightIcon
             aria-hidden="true"
-            className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+            className="size-4 transition-transform duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 motion-reduce:transition-none"
           />
         </span>
       </div>

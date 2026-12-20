@@ -3,6 +3,13 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionHeader,
+  AccordionItem,
+  AccordionTrigger,
+} from '@/components/ui/accordion';
 
 const SECTIONS = [
   {
@@ -60,8 +67,24 @@ type Section = (typeof SECTIONS)[number];
 export function HelpContent() {
   const [query, setQuery] = React.useState('');
   const [active, setActive] = React.useState<string>(SECTIONS[0].id);
+  const [openIds, setOpenIds] = React.useState<string[]>([]);
   const sectionRefs = React.useRef(new Map<string, HTMLElement>());
   const observerRef = React.useRef<IntersectionObserver | null>(null);
+
+  React.useEffect(() => {
+    const openHashTarget = () => {
+      const id = window.location.hash.slice(1);
+      if (!id || !SECTIONS.some((section) => section.id === id)) return;
+      setOpenIds((previous) => (previous.includes(id) ? previous : [...previous, id]));
+    };
+    // Defer the initial read out of the effect body; hashchange covers later navigation.
+    const frame = window.requestAnimationFrame(openHashTarget);
+    window.addEventListener('hashchange', openHashTarget);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('hashchange', openHashTarget);
+    };
+  }, []);
 
   React.useEffect(() => {
     const observer = new IntersectionObserver(
@@ -83,6 +106,7 @@ export function HelpContent() {
   }, []);
 
   const needle = query.trim().toLowerCase();
+  const searching = needle.length > 0;
   const matches = SECTIONS.filter(
     (section) =>
       !needle ||
@@ -91,6 +115,18 @@ export function HelpContent() {
       section.group.toLowerCase().includes(needle),
   );
   const groups = [...new Set(matches.map((section) => section.group))];
+
+  const handleOpenChange = (group: string, next: string[]) => {
+    // While searching, every match is forced open and cannot be collapsed.
+    if (searching) return;
+    const groupIds = new Set<string>(
+      SECTIONS.filter((section) => section.group === group).map((section) => section.id),
+    );
+    setOpenIds((previous) => [
+      ...previous.filter((id) => !groupIds.has(id)),
+      ...next,
+    ]);
+  };
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
@@ -117,6 +153,11 @@ export function HelpContent() {
             key={section.id}
             href={`#${section.id}`}
             aria-current={active === section.id ? 'true' : undefined}
+            onClick={() =>
+              setOpenIds((previous) =>
+                previous.includes(section.id) ? previous : [...previous, section.id],
+              )
+            }
             className="inline-flex min-h-11 min-w-11 items-center rounded-md border border-border px-3 text-sm text-foreground hover:bg-surface-subtle aria-[current=true]:border-primary aria-[current=true]:text-primary focus-visible:outline-2 focus-visible:outline-ring"
           >
             {section.title}
@@ -131,18 +172,28 @@ export function HelpContent() {
         </p>
       ) : (
         <div className="mt-8 flex flex-col gap-6">
-          {groups.map((group) => (
-            <section key={group} aria-labelledby={`help-group-${group}`}>
-              <h2
-                id={`help-group-${group}`}
-                className="font-display text-sm font-semibold text-muted-foreground"
-              >
-                {group}
-              </h2>
-              <div className="mt-3 flex flex-col gap-4">
-                {(matches as Section[])
-                  .filter((section) => section.group === group)
-                  .map((section) => (
+          {groups.map((group) => {
+            const groupSections = (matches as Section[]).filter(
+              (section) => section.group === group,
+            );
+            const openSections = searching
+              ? groupSections.map((section) => section.id)
+              : openIds.filter((id) => groupSections.some((section) => section.id === id));
+            return (
+              <section key={group} aria-labelledby={`help-group-${group}`}>
+                <h2
+                  id={`help-group-${group}`}
+                  className="font-display text-sm font-semibold text-muted-foreground"
+                >
+                  {group}
+                </h2>
+                <Accordion
+                  type="multiple"
+                  value={openSections}
+                  onValueChange={(next) => handleOpenChange(group, next)}
+                  className="mt-3 flex flex-col gap-4"
+                >
+                  {groupSections.map((section) => (
                     <article
                       key={section.id}
                       id={section.id}
@@ -156,17 +207,22 @@ export function HelpContent() {
                       }}
                       className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]"
                     >
-                      <h3 className="font-display text-lg font-semibold text-foreground">
-                        {section.title}
-                      </h3>
-                      <p className="mt-2 max-w-[480px] text-sm leading-relaxed text-muted-foreground">
-                        {section.body}
-                      </p>
+                      <AccordionItem value={section.id} className="border-b-0">
+                        <AccordionHeader>
+                          <AccordionTrigger>{section.title}</AccordionTrigger>
+                        </AccordionHeader>
+                        <AccordionContent>
+                          <p className="max-w-[480px] text-sm leading-relaxed text-muted-foreground">
+                            {section.body}
+                          </p>
+                        </AccordionContent>
+                      </AccordionItem>
                     </article>
                   ))}
-              </div>
-            </section>
-          ))}
+                </Accordion>
+              </section>
+            );
+          })}
         </div>
       )}
 

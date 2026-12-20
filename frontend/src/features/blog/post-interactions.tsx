@@ -231,9 +231,6 @@ function InteractionPanel({ post }: { post: PostDetail }) {
           {liked ? "Liked" : "Like"} <span aria-hidden="true">·</span>{" "}
           {data.likeCount}
         </Button>
-        <span className="sr-only" aria-live="polite">
-          {data.likeCount} {data.likeCount === 1 ? "like" : "likes"}
-        </span>
         <CopyButton
           value={shareUrl}
           label="Copy link"

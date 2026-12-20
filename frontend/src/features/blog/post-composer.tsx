@@ -119,7 +119,13 @@ function parseDraft(raw: string | null): DraftValues | null {
   }
 }
 
-export function PostComposer({ post }: { post?: ComposerPost }) {
+export function PostComposer({
+  post,
+  tagSuggestions,
+}: {
+  post?: ComposerPost;
+  tagSuggestions?: string[];
+}) {
   const id = useId();
   const router = useRouter();
   const draftKey = draftKeyFor(post?.id);
@@ -379,6 +385,7 @@ export function PostComposer({ post }: { post?: ComposerPost }) {
                 maxTags={5}
                 maxTagLength={30}
                 ariaDescribedBy={errors.tags ? `${id}-tags-error` : undefined}
+                suggestions={tagSuggestions}
               />
             )}
           />
